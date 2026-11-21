@@ -313,7 +313,7 @@ static uint32_t trk_nvoice(const track_t *t)
 /* the part's voice mode: P_VOICE, POLY for an engine of hits (engine_t.oneshot: DRUM) */
 static uint32_t trk_vmode(const track_t *t)
 {
-    return ENGINES[t->engine]->oneshot ? V_POLY : (uint32_t)t->p[P_VOICE];
+    return ENGINES[t->engine]->oneshot ? V_POLY : t->engine == ENGI_TB303 ? V_LEGATO : (uint32_t)t->p[P_VOICE];
 }
 
 /* ------------------------------------------------- the shared voice budget --- */
@@ -520,21 +520,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
     return voice_reuse(t, &t->v[best == np ? 0 : best]);
 }
 
-/* (VOICE) a glide sets out from where the voice sounds: the S-curve (eng_formant.c glide_sung) folded into pitch_cur (a
- * new note mid-glide: no jump) */
-static void glide_from(voice_t *v)
-{
-    v->pitch_cur = (glide_sung(v) + 128) >> 8;
-    v->gfrom = (int16_t)v->pitch_cur;
-}
-static __attribute__((noinline)) void glide_from_trk(const track_t *t, voice_t *v)   /* (a legato note, a chord glide) */
-{
-    if (ENGINES[t->engine % NENGINES] == &ENG_FORMANT)
-        glide_from(v);
-}
-
-/* glide: RATE = a fixed speed, TIME = the same time for any interval. (0.9.8) glide 2: VOICE singing words, a legato
- * note with GLIDE 0: a singer's ~60 ms */
+/* glide: RATE = a fixed speed, TIME = the same time for any interval */
 static void glide_set(track_t *t, voice_t *v, int glide)
 {
     if (!glide || !v->pitch_cur) {
@@ -542,8 +528,15 @@ static void glide_set(track_t *t, voice_t *v, int glide)
         v->gstep = 0;
         return;
     }
-    if (t->p[P_GLMODE] || glide == 2) {
-        int32_t d = v->pitch16 - v->pitch_cur, ticks = glide == 2 ? 80 : 1 + t->p[P_GLIDE] * t->p[P_GLIDE] / 8;
+    if (t->engine == ENGI_TB303 && t->slide_glide) {
+        int32_t d = v->pitch16 - v->pitch_cur;
+        /* 60 ms, any interval. Keep the gate open and leave the filter envelope alone. */
+        v->gstep = (d < 0 ? -d : d) * 256 / (60 * FS / (1000 * CTL));
+        v->gacc = 0;
+        return;
+    }
+    if (t->p[P_GLMODE]) {
+        int32_t d = v->pitch16 - v->pitch_cur, ticks = 1 + t->p[P_GLIDE] * t->p[P_GLIDE] / 8;
         d = d < 0 ? -d : d;
         v->gstep = d * 256 / ticks > 0 ? d * 256 / ticks : 1;
     } else {
@@ -571,8 +564,6 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     v->active = 1;
     v->stage = 1;
     v->age = ++vage;
-    if (e == &ENG_FORMANT)
-        glide_from(v);
     v->fin_d = 0;
     v->gacc = 0;
     v->pitch16 = ((int32_t)note + trk_trans(t)) * 16 + t->pfx_rpit;   /* (pfx.c RANDOM: 0 but while it is held) */
@@ -630,14 +621,12 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
             }
         } else {                                            /* legato: new pitch, same envelope */
             v->note = (uint8_t)note;
-            glide_from_trk(t, v);
             v->pitch16 = ((int32_t)note + trk_trans(t)) * 16 + t->pfx_rpit;
             v->mvel = t->m_vel;
             v->mrnd = t->m_rnd;
             if (vel > v->vel && nv == 1u)
                 v->vel = (uint8_t)vel;
-            /* (0.9.8) VOICE singing words: a legato note glides a little even with GLIDE 0 (a singer's ~60 ms) */
-            glide_set(t, v, glide ? glide : ENGINES[t->engine % NENGINES] == &ENG_FORMANT && t->p[P_VLANG] ? 2 : 0);
+            glide_set(t, v, glide);
         }
     }
     t->mono_note = (uint8_t)note;
@@ -722,8 +711,11 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
             mono_remove(t, t->mono_stack[0]);
         t->mono_stack[t->nmono++] = (uint8_t)note;
         want = mono_pick(t);
-        if (sounding && want == t->mono_note)
+        if (sounding && want == t->mono_note) {
+            if (t->engine == ENGI_TB303 && want == note)
+                t->v[0].mvel = (uint8_t)vel;
             return;                                     /* LOW / HIGH priority: this key does not win */
+        }
         if (mode == V_MONO)                             /* MONO: always retrigger, glide when GLIDE is set */
             mono_play(t, want, vel, 1, t->p[P_GLIDE] != 0 || t->slide_glide);
         else                                            /* LEGATO / UNISON: glide only between held notes */
@@ -820,10 +812,8 @@ static void engine_block(track_t *t)
                 continue;
             d = e->desc ? e->desc(t, i) : 0;
             d = d ? d : &e->edit[i];
-            /* (0.9.17) a value with names: only a new name dips; VOICE's THEME and LOOP never (the words, not the
-             * sound: a THEME swept dipped at every one of its values, a held note crackling) */
-            if (d->fmt == F_ENUM || (d->names && !(d >= FMT_WDESC && d < FMT_WDESC + 8) &&
-                                     name_of(d, t->p[P_E0 + i], &k) != name_of(d, t->pe_old[i], &k)))
+            /* A value with names dips only when its name changes. */
+            if (d->fmt == F_ENUM || (d->names && name_of(d, t->p[P_E0 + i], &k) != name_of(d, t->pe_old[i], &k)))
                 break;
             t->pe_old[i] = t->p[P_E0 + i];
         }
@@ -1089,6 +1079,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     }
     if (nr && e == &ENG_DRUM)                           /* (0.6.16) DRUM-X: DRV and the knee on the kit's sum */
         drum_bus(t, out, n);
+    if (e == &ENG_JUNO106)
+        juno_chorus(t, out, n, nr);
+    else if (juno_chor[ti].valid)
+        juno_chor[ti].valid = 0;
     if (nr && (t->p[P_FTYPE] || t->p[P_FCUT] < 127 || t->p[P_FRES] || tf_on[(uint32_t)(t - trk) % NTRK] ||
                ((e == &ENG_WHEEL || e == &ENG_DRUM) && (t->p[P_LD_FLT] || t->p[P_ED_FLT])) ||   /* (0.6.81: their
                                                          * only filter, for the LFO / ENV -> FILTER) */

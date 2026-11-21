@@ -48,8 +48,6 @@ static const int8_t FM1_KEYMAP[6][FM1_NCOL];
 static uint8_t fm1_led[FM1_NCOL], fm1_led_dim[FM1_NCOL], fm1_led_breath[FM1_NCOL], fm1_led_mid[FM1_NCOL], fm1_led_hi[FM1_NCOL];
 static uint32_t host_dim_lo;                      /* hal/fm1_input.h: the glow MENU > LEDS asked for (1: DIM LO) */
 static void fm1_led_dim_level(uint32_t lo) { host_dim_lo = lo; }
-static int host_anim;                             /* hal/fm1_input.h: the power-on sweep running (it has the LEDs) */
-static int fm1_led_anim_on(void) { return host_anim; }
 #define FM1_TICKS_PER_US 1u
 static uint32_t host_ticks, host_pressed, host_notes;
 static int32_t host_enc[7];
@@ -149,8 +147,6 @@ static int check(const char *what, int ok)
 static void ui_power_on(void)
 {
     uint32_t i;
-    if (!lyb_ok)
-        sing_init();                              /* (0.9.0: as felucca_init, VOICE's English generator words) */
     memset(trk, 0, sizeof trk);
     memset(&song, 0, sizeof song);
     memset(&chain, 0, sizeof chain);
@@ -2236,7 +2232,7 @@ static int test_preset_types(void)
             if (g < PT_N) n[g]++;
         }
     }
-    for (t = PT_BASS; t < PT_N; t++) ok &= n[t] > 0u;
+    for (t = PT_BASS; t < PT_N; t++) ok &= t == PT_VOX ? n[t] == 0u : n[t] > 0u;
     ok &= PR_MONO(&ENG_ANALOG.presets[0]) == 1u && PR_TAG(&ENG_ANALOG.presets[0]) == PT_LEAD &&   /* SAW LEAD, MONO */
           PR_MONO(&ENG_ANALOG.presets[1]) == 0u && PR_TAG(&ENG_ANALOG.presets[1]) == PT_PAD;    /* SOFT PAD, POLY */
     bad += check("0.9.12 every factory preset has a sound type (DRUM's kits DRUM), MONO still bit 0", ok);
@@ -2377,11 +2373,15 @@ static int test_display_preferences(void)
                  settings.palette == 6 && T_BG == UI_PALETTES[6].bg && ux.light && ui.menu == 1 && !song.octave &&
                  memcmp(before, host_screen, sizeof before) && !memcmp(sounds, trk, sizeof sounds));
     turn(EN_K1, 1);
-    bad += check("COLOR KNOB 1 steps on to HI-CON, NIGHT (#50: true black), MONO (1.0.2: black and white), JIANT, then wraps to GREY",
+    bad += check("COLOR steps through legacy and FM-1 enclosure themes, then wraps without changing the sound",
                  settings.palette == 7 && (turn(EN_K1, 1), settings.palette == 8u) && T_BG == 0u &&
                  str_eq(UI_PALETTES[8].name, "NIGHT") && (turn(EN_K1, 1), settings.palette == UI_BW_INDEX) &&
                  str_eq(UI_PALETTES[UI_BW_INDEX].name, "MONO") && T_BG == 0u && T_TEXT == 0xFFFFu &&
-                 (turn(EN_K1, 1), settings.palette == UI_JIANT_INDEX) && str_eq(UI_PALETTES[UI_JIANT_INDEX].name, "JIANT") &&
+                 (turn(EN_K1, 1), settings.palette == UI_JIANT_INDEX) && str_eq(UI_PALETTES[UI_JIANT_INDEX].name, "THERMAL") &&
+                 (turn(EN_K1, 1), str_eq(menu_vname(MI_COLOR, settings.palette), "FM GREEN")) &&
+                 (turn(EN_K1, 1), str_eq(menu_vname(MI_COLOR, settings.palette), "FM BLUE")) && ux.light &&
+                 (turn(EN_K1, 1), str_eq(menu_vname(MI_COLOR, settings.palette), "FM ORANGE")) && !ux.light &&
+                 !memcmp(sounds, trk, sizeof sounds) &&
                  (turn(EN_K1, 1), settings.palette == UI_GREY_INDEX) && str_eq(UI_PALETTES[UI_GREY_INDEX].name, "GREY"));
     settings.lowcut = 2;
     ui.menu_sel = MI_LOWCUT;
@@ -2779,8 +2779,8 @@ static int test_information(void)
 {
     uint16_t header[240 * H_HEAD], footer[240 * 19], battery[240 * H_HEAD];
     track_t sounds[NTRK];
-    int bad = 0, quiet = 1;
-    uint32_t x, y;
+    int bad = 0;
+    uint32_t x;
     ui_power_on();
     memcpy(sounds, trk, sizeof sounds);
     hold(B_HOME);
@@ -2788,11 +2788,6 @@ static int test_information(void)
     press(B_OCTUP);
     ui_draw();
     bad += check("ABOUT opens one document with scrollable license text and credits", ui.menu == 2 && !ui.menu_scroll && menu_scroll_max() > MENU_DOC_H);
-    for (y = 146; y < 220; y++)
-        for (x = 158; x < 232; x++)
-            if (x < 166 || x >= 224 || y < 154 || y >= 212)
-                quiet &= host_screen[y * 240 + x] == swap16(UI_QR_LIGHT);
-    bad += check("ABOUT QR keeps its complete white quiet zone above the fixed footer", quiet);
     memcpy(header, host_screen, sizeof header);
     memcpy(footer, host_screen + 221 * 240, sizeof footer);
     turn(EN_SELECT, 3);
@@ -3606,21 +3601,6 @@ static int test_product_ux(void)
     song.playing = song.rec = 1; ok = 1;
     for (i = 0; i < 120u; i++) { fm1_ms += 17; ui_leds(); ok &= (fm1_led[0] & 6u) == 4u && (fm1_led[8] & 2u); }
     bad += check("PLAY's green and REC LEDs stay lit across time and audio block phase", ok);
-    {   /* the power-on sweep (hal/fm1_input.h fm1_led_anim_on) has the LEDs: the UI writes none of them while it runs,
-         * all of its own picture on the next frame after */
-        uint8_t l0[FM1_NCOL], d0[FM1_NCOL];
-        memset(fm1_led, 0x5A, sizeof fm1_led);
-        memset(fm1_led_dim, 0xA5, sizeof fm1_led_dim);
-        memcpy(l0, fm1_led, sizeof l0);
-        memcpy(d0, fm1_led_dim, sizeof d0);
-        host_anim = 1;
-        ui_leds();
-        ok = !memcmp(l0, fm1_led, sizeof l0) && !memcmp(d0, fm1_led_dim, sizeof d0);
-        host_anim = 0;
-        ui_leds();
-        ok &= (fm1_led[0] & 6u) == 4u && (fm1_led[8] & 2u) && fm1_led[1] != 0x5A;
-        bad += check("the power-on LED sweep: the UI leaves the LEDs alone while it runs, takes them after", ok);
-    }
     led_pos_init();
     ok = 1;
     for (p = 0; p < NPALETTES; p++) for (b = 0; b < 1u; b++) {
@@ -5430,7 +5410,7 @@ static int test_bughunt_ui2(void)
 /* L is a sparse face (tools/gen_aa_font.py L_CHARS): every string drawn in it has all its glyphs */
 static int test_large_face(void)
 {
-    static const char *const FIXED[] = {"JIANT", "0123456789"};   /* ui_menu.c (ABOUT); ui_draw.c draw_uboot */
+    static const char *const FIXED[] = {"ABRAMS", "0123456789"};   /* ABOUT and update countdown */
     uint32_t i, missing = 0;
     const char *s;
     for (i = 0; i < NB + NE + 2u; i++)                              /* ui_input.c setup_show: the control names */
@@ -5545,7 +5525,8 @@ static int test_fm4_retired(void)
 {
     int bad = 0, ok = 1;
     uint32_t i, k, e, total, seen = 0, all = ((1u << NENGINES) - 1u) & ~(1u << ENGI_DIGITAL) & ~(1u << ENGI_PHYS) &
-        ~(1u << ENGI_SAMPLE) & ~(1u << ENGI_GRAIN) & ~(1u << ENGI_SLICE) & ~(1u << ENGI_TRIO);
+        ~(1u << ENGI_SAMPLE) & ~(1u << ENGI_GRAIN) & ~(1u << ENGI_SLICE) & ~(1u << ENGI_TRIO) &
+        ~(1u << ENGI_VOICE) & ~(1u << ENGI_ANIMAL) & ~(1u << ENGI_PREFS);
     int16_t p[P_COUNT];
     uint8_t v[FP_SIZE + 1u];
     ui_power_on();
@@ -5557,21 +5538,20 @@ static int test_fm4_retired(void)
         if (e < NENGINES)
             seen |= 1u << e;
     }
-    bad += check("PRESETS: the list holds every engine's presets but the retired ones' (DIGITAL PHYS SAMPLE GRAIN SLICE TRIO)",
-                 seen == all && NENG_SHOWN == NENGINES - 6u);
+    bad += check("PRESETS: all live engines, no retired engines", seen == all);
     go_page(GR_BROWSE);
     set_engine_of(TSEL, 0);
     for (i = 0, seen = 0; i < NENG_SHOWN; i++) {
         turn(EN_K2, 1);
         seen |= 1u << TSEL->eng_req;
     }
-    bad += check("PRESETS KNOB 2: the engines in order (0.9.9: DRUM first, NOISE last, round), DIGITAL skipped, back to the first",
+    bad += check("PRESETS KNOB 2: all engines in order and back to the first, DIGITAL skipped",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == ENGI_PHASE &&
-                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_LOFI && eng_step(ENGI_DRUM, 1) == ENGI_VOICE &&
-                 eng_step(ENGI_VOICE, 1) == ENGI_ANIMAL && eng_step(ENGI_DRUM, -1) == ENGI_NOISE && eng_step(ENGI_NOISE, 1) == ENGI_DRUM);
-    {   /* the display order (engines.c ENGINE_ORDER, 0.9.9): every engine one can pick once; the PRESETS list follows it
-         * (was ANALOG FM6 PHASE LOFI VOICE WHEEL NOISE DRUM ANIMAL: test_engine_order_099 has PROGRAM CHANGE's) */
-        static const char *const ORDER[] = {"DRUM", "VOICE", "ANIMAL", "LOFI", "ANALOG", "FM6", "PHASE", "WHEEL", "NOISE"};
+                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_LOFI && eng_step(ENGI_DRUM, 1) == ENGI_LOFI &&
+                 eng_step(ENGI_DRUM, -1) == ENGI_PROPHET5 && eng_step(ENGI_NOISE, 1) == ENGI_TB303);
+    {
+        static const char *const ORDER[] = {"DRUM", "LOFI", "ANALOG", "FM6", "PHASE", "WHEEL", "NOISE",
+                                          "TB-303", "TR-808", "TR-909", "JUNO-106", "PROPHET-5"};
         uint32_t last = 0xFFu, r = 0, n = 0;
         ok = NENG_SHOWN == NELEM(ORDER);
         for (i = 0; ok && i < NENG_SHOWN; i++)
@@ -5586,7 +5566,7 @@ static int test_fm4_retired(void)
             last = e;
             r++;
         }
-        bad += check("engines shown DRUM VOICE ANIMAL LOFI ANALOG FM6 PHASE WHEEL NOISE (ENGINE_ORDER); PRESETS lists them so",
+        bad += check("PRESETS lists live engines in browse order",
                      ok && r == NENG_SHOWN);
     }
     /* a user preset stored with engine 1: kept as it is, it loads as FM6 with the converted patch */
@@ -9212,27 +9192,31 @@ static int test_click_menu(void)
         ui.msg_t = 0; ui.msg[0] = 0; press(B_HOME); frame();
         bad += check("GLO > SYSTEM: KNOB 1 TRACKS 4 / 6, KNOB 2 LOAD ECO / LITE / FULL, the MENU's settings both ways", ok);
     }
-    {   /* (0.6.57) LOAD LITE / ECO: the panel's animation at most every 50 / 70 ms; FULL as it changes; a new page
-         * at once; the values snap (no rolling digits) */
+    {   /* LOAD LITE / ECO: visible HOME updates are rate-limited; FULL updates immediately. */
         uint8_t home0 = ui.home;
+        uint8_t flash0 = mut_flash[0];
         uint32_t s0;
         ui.home = 1;
         load_put(1u);
         ui.force = 1; draw_graph(); ui.force = 0; s0 = ui.graph_sig;
+        mut_flash[0] = !flash0;
         ui.frame += 2u; fm1_ms += 20u; draw_graph();
         ok = ui.graph_sig == s0 && ANIM_SNAP();         /* (20 ms later: not yet) */
         ui.frame += 2u; fm1_ms += 40u; draw_graph();
         ok &= ui.graph_sig != s0;                       /* (60 ms: drawn) */
         load_put(0u);
+        mut_flash[0] = flash0;
         s0 = ui.graph_sig; ui.frame += 2u; fm1_ms += 60u; draw_graph();
         ok &= ui.graph_sig == s0;                       /* ECO: 60 ms not yet */
         ui.frame += 2u; fm1_ms += 20u; draw_graph();
         ok &= ui.graph_sig != s0;
         load_put(2u);
+        mut_flash[0] = !flash0;
         s0 = ui.graph_sig; ui.frame += 2u; fm1_ms += 16u; draw_graph();
         ok &= ui.graph_sig != s0 && !ANIM_SNAP();       /* FULL: every change */
+        mut_flash[0] = flash0;
         ui.home = home0; ui.force = 1; frame();
-        bad += check("LOAD LITE / ECO: the panel animates at most every 50 / 70 ms, values snap; FULL as before", ok);
+        bad += check("LOAD LITE / ECO: HOME updates at most every 50 / 70 ms; FULL updates immediately", ok);
     }
     {   /* (0.6.29) 6 LITE: the heavy parts swapped while they sound, the project's values kept */
         int16_t rt0 = song.g[G_RTYPE], dp0 = song.g[G_DPIT];
@@ -9923,22 +9907,14 @@ static int test_large(void)
     /* HOME (0.8.5: a lens): tall cards under its tabs (rows 42..146) and the strip (150..212); the footer as it was */
     frame();
     ok = ui.home && large_kind() == LK_TALL && card_y() == LZ_CARD_Y && card_h() == LG_CARD_H && graph_y() == LZ_LG_Y_GRAPH &&
-         strip_kind() == SK_SCOPE;
+         strip_kind() == SK_NONE;
     ok &= lg_px(30, LZ_CARD_Y + LZ_CARD_H + 2) == T_SURF && off[(LZ_CARD_Y + LZ_CARD_H + 2) * 240 + 30] == swap16(T_BG);   /* a
                                                          * card where the gap was */
-    {   /* a gap in the panel: the old panel's row read across it (8 .. 231), at least half of it SURF: HOME's moving
-         * dust (ui_being.c) and the beings sit on that row here and there */
-        uint32_t x, n = 0;
-        for (x = 8; x < 232u; x++)
-            n += off[(LZ_LG_Y_GRAPH - 2) * 240 + x] == swap16(T_SURF);
-        ok &= lg_px(30, LZ_LG_Y_GRAPH - 2) == T_BG && n >= 112u;
-    }
-    ok &= lg_px(30, LZ_LG_Y_GRAPH + 1) == T_SURF;
     for (c = 0; c < 4u; c++)                                      /* each column's K pill, over its knob */
         ok &= lg_px(CARD_X(c) + 8, LZ_CARD_Y + LG_MY + LG_MH / 2) == T_KEY;
     ok &= !memcmp(off + LZ_FOOT_Y * 240, host_screen + LZ_FOOT_Y * 240, 240u * LZ_FOOT_H * sizeof *off);
     ok &= swap16(host_screen[(LT_Y + LT_H / 2) * 240 + LT_X(0) + 2]) == T_THEME;   /* (its tabs: ECO lit) */
-    bad += check("#15 LARGE ON: HOME's cards tall under its tabs (a K1..K4 pill over each column), the scope a strip, the footer kept", ok);
+    bad += check("LARGE HOME: tall knob cards, compact track overview and unchanged footer", ok);
 
     /* the value in L: GLOBAL's BPM 124 stands about twice as tall as in M */
     go_title("GLOBAL"); frame();
@@ -10103,27 +10079,6 @@ static int test_skin(void)
     ui_prefs &= ~PREF_LARGE; ui_skin = SKIN_COLORS; go_home(); frame();
     bad += check("SKIN geometry: COLORS cards on top; HUD the knob row 191..223, the panel 42..189 (its SEQ pages: AIR's); HUD's HOME full screen; "
                  "AIR the knob row 42..74 under the tabs, the panel 77..224 (HOME: full screen, the row 41..73); LARGE: COLORS'", ok);
-    {   /* HUD's HOME: the beings swim the whole screen, under the header, the tabs and the knobs (their outlines drawn) */
-        uint32_t top = 0, low = 0, k;
-        ui_power_on(); ui_skin = SKIN_HUD; song.playing = 1;
-        eco.init = 0; frame();                                    /* (0.9.1) from their power-on places, one sent under the
-                                                                   * knob row and one over the tabs' line: they stay there
-                                                                   * (HUD's floor and ceiling the screen's), whatever the
-                                                                   * tests before left (their swim had been carried from them:
-                                                                   * a track muted on the MIXER then moved them lower) */
-        eco.sy[0] = (LB_CARD_Y + 20) << 8; eco.vy[0] = 30;
-        eco.sy[1] = (LB_GRAPH_Y - 20) << 8; eco.vy[1] = -30;
-        for (k = 0; k < 400u; k++) {
-            uint32_t c;
-            frame();
-            for (c = 0; c < ECO_N; c++) {
-                top |= (eco.sy[c] >> 8) < LB_GRAPH_Y;
-                low |= (eco.sy[c] >> 8) > LB_CARD_Y;
-            }
-        }
-        ok = hud_home() && top && low && ui.graph_sig != 0u;
-        bad += check("SKIN HUD: HOME's beings over the whole screen (above the tabs' line, under the knob row), every strip on them", ok);
-    }
     {   /* HUD: the knob row whole for 3 s after a turn, then faded to 22 %, whole again at a turn (0.9.0: HOME's only) */
         uint16_t lit, faded, back;
         uint32_t c;
@@ -10340,114 +10295,34 @@ static uint32_t sc_rows(int32_t y0, int32_t y1, uint16_t c)   /* rows of x 122..
         n += sc_count(122, y, 228, y + 1, c, 1) >= 90u;
     return n;
 }
-/* (0.9.7) HOME variant A: the face (eco_face) drawn alone on a canvas: the rows its pixels span, the top one */
-static void ha_face(int32_t e, uint32_t fl, uint32_t *rows, int32_t *top)
-{
-    uint32_t x, y, n = 0;
-    cv_begin(64, 64, T_SURF);
-    cv_oy = 0;
-    eco_face(32 * 16, 32 * 16, 17 * 16, 159, e, fl);
-    *top = -1;
-    for (y = 0; y < 64u; y++) {
-        int any = 0;
-        for (x = 0; x < 64u; x++)
-            any |= cv_px[y * 64u + x] != swap16(T_SURF);
-        if (any && *top < 0) *top = (int32_t)y;
-        n += (uint32_t)any;
-    }
-    *rows = n;
-}
-static uint32_t ha_eye_rows(uint32_t fl)                /* .. the rows of its eyes' colour (vk_heat(248); asleep: dim) */
-{
-    uint32_t x, y, n = 0;
-    uint16_t c = swap16((fl & EF_SLEEP) ? T_DIM : vk_heat(248));
-    cv_begin(64, 64, T_SURF);
-    cv_oy = 0;
-    eco_face(32 * 16, 32 * 16, 17 * 16, 159, 0, fl);
-    for (y = 0; y < 64u; y++) {
-        int any = 0;
-        for (x = 0; x < 64u; x++)
-            any |= cv_px[y * 64u + x] == c;
-        n += (uint32_t)any;
-    }
-    return n;
-}
-/* .. ECO's panel (COLORS: the graph's rows) at frame f, the animation held: its pixels not SURF away from every being (2 r +
- * 14 px round it: its isotherms, face, number) */
-static uint32_t ha_loose(void)
-{
-    uint32_t x, y, c, n = 0;
-    for (y = graph_y() + 2u; y + 2u < graph_y() + graph_h(); y++)
-        for (x = 8; x < 232u; x++) {
-            int near = 0;
-            for (c = 0; c < ECO_N; c++) {
-                int32_t dx = (int32_t)x - (eco.sx[c] >> 8), dy = (int32_t)y - (int32_t)graph_y() - (eco.sy[c] >> 8);
-                int32_t rr = 2 * (eco.r[c] >> 4) + 14;
-                near |= dx * dx + dy * dy < rr * rr;
-            }
-            n += !near && lg_px((int32_t)x, (int32_t)y) != T_SURF;
-        }
-    return n;
-}
-static void ha_eco_at(uint32_t f) { ui.frame = f - 1u; ui.force = 1; frame(); }
 static int test_home_a(void)
 {
-    int bad = 0, ok;
-    uint32_t r0, r1, c, sk;
-    int32_t t0, t1;
-    ui_power_on();
-    ha_face(0, 0, &r0, &t0);
-    ha_face(256, 0, &r1, &t1);
-    ok = r1 >= r0 + 3u && t1 == t0;                              /* (the mouth opens with the level, the eyes stay) */
-    ha_face(0, EF_UP, &r1, &t1);
-    ok &= t1 < t0;                                                /* (MUTATE: it looks up) */
-    ok &= ha_eye_rows(0) == 2u && ha_eye_rows(EF_SHUT) == 1u && ha_eye_rows(EF_SLEEP) >= 1u;
-    bad += check("0.9.7 HOME A: the face: its mouth opens with the level, its eyes shut on a hit (one row), it looks up on MUTATE", ok);
-    {   /* the face as HOME runs it: a hit shuts the eyes 0.1 s, a mutation landed looks up, muted asleep */
-        ui_power_on(); ui.home = 1; ui.hlv = 0; ui.hset[0] = 0;
-        for (c = 0; c < NTRK; c++) trk[c].p[P_MUTE] = 0;
+    static uint16_t panel[240 * 148];
+    int bad = 0;
+    for (uint32_t sk = 0; sk < SKIN_N; sk++) {
+        uint32_t top, bytes;
+        uint16_t *pixels;
+        int ok;
+        ui_power_on();
+        ui_skin = (uint8_t)sk;
+        ui_rec_prefs |= PREF_SIX >> 8;
         frames(320);
-        ok = eco_fc.init && !(eco_fc.fl[0] & (EF_SHUT | EF_UP));
-        for (c = 0; c < 4u && eco.en[0] < 200; c++) { trk[0].peak = 9000; frame(); }   /* (the panel: every other frame) */
-        ok &= (eco_fc.fl[0] & EF_SHUT) && eco.en[0] > 77 && !(eco_fc.fl[1] & EF_SHUT);
-        for (c = 0; c < 12u; c++) { trk[0].peak = 9000; frame(); }
-        ok &= !(eco_fc.fl[0] & EF_SHUT);                          /* (0.1 s on: open again, the level held) */
-        mut_flash[2] = 12; frame(); frame();
-        ok &= (eco_fc.fl[2] & EF_UP) && !(eco_fc.fl[3] & EF_UP);
-        mut_flash[2] = 0; frame(); frame();
-        ok &= !(eco_fc.fl[2] & EF_UP);
-        bad += check("0.9.7 HOME A: a hit shuts its eyes 0.1 s (only its), a mutation landed: it looks up (only it)", ok);
-    }
-    for (sk = 0; sk < SKIN_N; sk++) {   /* no critters, no ring of MUTATE dots: MUTATE on draws nothing until one lands */
-        static uint16_t a[240 * 240];
-        ui_power_on(); ui_skin = (uint8_t)sk; ui.home = 1; ui.hlv = 0; ui.hset[0] = 0;
+        top = graph_y();
+        bytes = graph_h() * 240u * sizeof panel[0];
+        pixels = host_screen + top * 240u;
+        memcpy(panel, pixels, bytes);
         frames(320);
-        ui_prefs = PREF_ANIM_OFF;
-        for (c = 0; c < NTRK; c++) { trk[c].p[P_MSND] = 0; trk[c].p[P_MPAT] = 0; }
-        ha_eco_at(5000); ha_eco_at(5000);
-        memcpy(a, host_screen, sizeof a);
-        ha_eco_at(5000);
-        ok = !memcmp(a, host_screen, sizeof a);                   /* (control: the same frame, the same picture) */
-        for (c = 0; c < NTRK; c++) trk[c].p[P_MSND] = 1;          /* MUTATE SOUND every bar on every track */
-        ha_eco_at(5000);
-        {
-            uint32_t y, d = 0;
-            for (y = graph_y(); y < graph_y() + graph_h(); y++)
-                d += memcmp(a + y * 240u, host_screen + y * 240u, 480u) != 0;
-            ok &= d == 0u;
-        }
-        mut_flash[0] = 12;                                        /* .. one lands: its ring, its number white */
-        ha_eco_at(5000);
-        ok &= memcmp(a, host_screen, sizeof a) != 0;
-        mut_flash[0] = 0;
-        if (sk == SKIN_COLORS)
-            ok &= ha_loose() <= 22u * 4u;                         /* (away from the beings the granules only: 22, 4 px at most) */
-        bad += check(sk == SKIN_COLORS ? "0.9.7 HOME A (COLORS): no critters, no MUTATE ring until a mutation lands" :
-                     sk == SKIN_BOTTOM_OLD ? "0.9.7 HOME A (BOTTOM, read as AIR): no MUTATE ring until a mutation lands" :
-                     sk == SKIN_HUD ? "0.9.7 HOME A (HUD): no MUTATE ring until a mutation lands" :
-                     "0.9.7 HOME A (AIR): no MUTATE ring until a mutation lands", ok);
+        ok = !memcmp(panel, pixels, bytes);  /* no decorative movement during idle */
+        for (uint32_t k = 0; k < 4u; k++) { trk[5].peak = 16000; frame(); }
+        ok &= memcmp(panel, pixels, bytes) != 0;
+        trk[5].p[P_MUTE] = 1;
+        frames(120);
+        ok &= memcmp(panel, pixels, bytes) != 0;
+        memcpy(panel, pixels, bytes);
+        for (uint32_t k = 0; k < 4u; k++) { trk[5].peak = 16000; frame(); }
+        ok &= !memcmp(panel, pixels, bytes);  /* muted meter never lights */
+        bad += check("HOME idle is still; a live track meters, a muted track does not", ok);
     }
-    ui_prefs = 0;
     ui_power_on();
     return bad;
 }
@@ -10495,8 +10370,6 @@ static int test_scope(void)
                 continue;                                         /* (DIGITAL, FELUCCA_FM4=1: its OP pages, no creature) */
             ui_power_on(); ui_skin = (uint8_t)sk; set_engine_of(TSEL, e); TSEL->engine = TSEL->eng_req;
             go_title("EDIT 1"); ui.force = 1; frame(); frame();
-            if (trk_engp(TSEL) == &ENG_FORMANT && TSEL->p[P_VLANG])
-                continue;
             gy = graph_y();
             ui_scope = 1u; ui.force = 1; frame();
             on_tile = sc_rows((int32_t)gy + 2, (int32_t)gy + 60, T_RAISE);   /* (COLORS: the SCOPE card) */
@@ -10511,8 +10384,8 @@ static int test_scope(void)
             nseen += ok;
             bad += ok ? 0 : 1;
         }
-    bad += check("SCOPE: ON the creature left of the SCOPE card and the chips; OFF on the whole panel, no card, no chips (every engine, every skin)",
-                 nseen >= 4u * 7u);
+    bad += check("SCOPE: ON shows the scope and parameter values; OFF uses the entire edit panel",
+                 nseen == SKIN_N * 10u);
     ui_power_on(); frame();
     return bad;
 }
@@ -11054,17 +10927,9 @@ static int test_lz_home(void)
     ok = !ui.home;
     press(B_HOME); frame();                                         /* HOME from elsewhere: where it was left */
     ok &= ui.home && home_level() == 1u && home_set() == 0u;
-    {   /* the beings drawn: the ECO panel differs from frame to frame while the tracks sound (their life, their faces) */
-        static uint16_t a[240 * 140];
-        turn(EN_SELECT, -2); frame();
-        for (c = 0; c < NTRK; c++) trk[c].peak = 9000;
-        frames(64);
-        memcpy(a, host_screen + LZ_GRAPH_Y * 240, sizeof a);
-        for (c = 0; c < NTRK; c++) trk[c].peak = 9000;
-        frames(64);
-        ok &= memcmp(a, host_screen + LZ_GRAPH_Y * 240, sizeof a) != 0 && eco_fc.init;
-    }
-    bad += check("0.9.2 HOME: HOME from elsewhere the page left (rule 2); the beings live", ok);
+    turn(EN_SELECT, -2); frame();
+    ok &= ui.home && home_level() == 0u;
+    bad += check("HOME returns to the page left; SELECT still navigates to the track overview", ok);
     gp.page = 0;                                                    /* (GEN's page is kept: the next tests' start) */
     gp.genre = 0;
     ui_power_on();
@@ -11575,11 +11440,7 @@ static int test_fx_live(void)
     return bad;
 }
 
-/* ---------------------------------------------------------------------------- 0.9.4 the engines' creatures --- */
-/* (0.9.4, ui_engvis.c) VOICE's head (WORDS on and off), ANIMAL's creature, DRUM-X's kit on EDIT's SOUND / SOUND 1..4 and
- * HOME's BEING (0.9.6: ANALOG's cell, FM6's colony there and on OPERATOR / OP ENV / OPERATOR 2, WHEEL's worms, NOISE's
- * swarm, PHASE's snail, LOFI's caterpillar): drawn instead of the being (their own state read that frame), moving while the track sounds, still once
- * it is silent; ANIMAL's MODE turned in silence: the creature changes (a glide), then holds still */
+/* Instrument graphics on the remaining engines' EDIT pages. */
 static uint16_t vxt_a[240 * 140];
 static void vxt_run(uint32_t ms, int audio)               /* frames of 16 ms, the audio between them */
 {
@@ -11599,9 +11460,7 @@ static void vxt_run(uint32_t ms, int audio)               /* frames of 16 ms, th
 }
 static int vxt_same(void) { return !memcmp(vxt_a, host_screen + LZ_GRAPH_Y * 240, sizeof vxt_a); }
 static void vxt_snap(void) { memcpy(vxt_a, host_screen + LZ_GRAPH_Y * 240, sizeof vxt_a); }
-/* track 1 as engine e preset pre, a note every beat (DRUM: a beat), on page (0: HOME's BEING): moves while it plays
- * (*mv), still when silent (*st: the panel; HOME, whose beings swim on: the creature's time and level); k the
- * creature's slot in vxs (it ran) */
+/* Play a preset on an EDIT page and check for movement with audio and stillness after release. */
 static void vxt_case(uint32_t e, const char *pre, const char *page, uint32_t k, int *mv, int *st)
 {
     uint32_t i, j;
@@ -11622,7 +11481,7 @@ static void vxt_case(uint32_t e, const char *pre, const char *page, uint32_t k, 
         else if (i % 4u == 0u) { st->n = 1; st->note[0] = (uint8_t)(60 + (i & 7u)); } else st->time = ST_TIE;
     }
     vxt_run(160, 1);                                    /* (the engine's switch faded) */
-    if (page) go_title(page); else { ui.home = 1; ui.hlv = 1; ui.hset[1] = 0; }
+    go_title(page);
     transport_req = 1;
     vxt_run(1500, 1);
     j = vxs.fr[k];
@@ -11637,27 +11496,21 @@ static void vxt_case(uint32_t e, const char *pre, const char *page, uint32_t k, 
     memset(scope_buf, 0, sizeof scope_buf);
     vxt_run(600, 1);
     vxt_snap();
-    j = vxs.tm[k];
     vxt_run(600, 1);
-    *st = page ? vxt_same() : vxs.tm[k] == j && !vxs.en[k];   /* (HOME: its beings swim on; the creature holds) */
+    *st = vxt_same();
 }
 static int test_engvis(void)
 {
     static const struct { uint32_t e; const char *pre, *page; uint8_t k; const char *what; } C[] = {
-        {5, "CANTOR ES", "EDIT 1", 0, "VOICE WORDS, EDIT"}, {5, "TALK BOX", "EDIT 2", 0, "VOICE vowels, EDIT"},
-        {5, "SINGER EN", 0, 0, "VOICE, HOME BEING"}, {ENGI_ANIMAL, "CANARY", "EDIT 1", 1, "ANIMAL bird, EDIT"},
-        {ENGI_ANIMAL, "CRICKET", "EDIT 2", 1, "ANIMAL insect, EDIT"}, {ENGI_ANIMAL, "DOG BARK", 0, 1, "ANIMAL mammal, HOME BEING"},
-        {ENGI_DRUM, "DRUM-X", "SOUND", 2, "DRUM-X kit, EDIT SOUND"}, {ENGI_DRUM, "DRUM-X", "EDIT 1", 2, "DRUM-X kit, EDIT KIT"},
-        {ENGI_DRUM, "DRUM-X", 0, 2, "DRUM-X kit, HOME BEING"},
-        {ENGI_ANALOG, "ACID", "EDIT 1", 3, "ANALOG cell, EDIT"}, {ENGI_ANALOG, "SOFT PAD", 0, 3, "ANALOG cell, HOME BEING"},
-        {ENGI_FM6, "TINE EP", "EDIT 1", 4, "FM6 colony, EDIT"}, {ENGI_FM6, "TINE EP", "OPERATOR", 4, "FM6 colony, OPERATOR"},
-        {ENGI_FM6, "TINE EP", "OP ENV", 4, "FM6 envelope's bicho, OP ENV"}, {ENGI_FM6, "BRASS", "OPERATOR 2", 4, "FM6 colony, OPERATOR 2"},
-        {ENGI_FM6, "MARIMBA", 0, 4, "FM6 colony, HOME BEING"},
-        {7, "ROCK DRIVE", "EDIT 1", 5, "WHEEL worms, EDIT"}, {7, "GOSPEL", 0, 5, "WHEEL worms, HOME BEING"},
-        {11, "RAIN", "EDIT 1", 6, "NOISE swarm, EDIT"}, {11, "SEA", 0, 6, "NOISE swarm, HOME BEING"},
-        {2, "BRASS", "EDIT 1", 7, "PHASE snail, EDIT"}, {2, "CZ PIANO", 0, 7, "PHASE snail, HOME BEING"},
-        {3, "BYTEBEAT", "EDIT 1", 8, "LOFI caterpillar BYTE, EDIT"}, {3, "FLOAT PAD", "EDIT 2", 8, "LOFI caterpillar FLOAT, EDIT"},
-        {3, "PULSE LD", "EDIT 1", 8, "LOFI caterpillar PLS, EDIT"}, {3, "GB ARP", 0, 8, "LOFI caterpillar, HOME BEING"}};
+        {ENGI_DRUM, "DRUM-X", "SOUND", VX_DRUM, "DRUM-X kit, EDIT SOUND"}, {ENGI_DRUM, "DRUM-X", "EDIT 1", VX_DRUM, "DRUM-X kit, EDIT KIT"},
+        {ENGI_ANALOG, "ACID", "EDIT 1", VX_ANALOG, "ANALOG cell, EDIT"},
+        {ENGI_FM6, "TINE EP", "EDIT 1", VX_FM6, "FM6 colony, EDIT"}, {ENGI_FM6, "TINE EP", "OPERATOR", VX_FM6, "FM6 colony, OPERATOR"},
+        {ENGI_FM6, "TINE EP", "OP ENV", VX_FM6, "FM6 envelope, OP ENV"}, {ENGI_FM6, "BRASS", "OPERATOR 2", VX_FM6, "FM6 colony, OPERATOR 2"},
+        {ENGI_WHEEL, "ROCK DRIVE", "EDIT 1", VX_WHEEL, "WHEEL worms, EDIT"},
+        {ENGI_NOISE, "RAIN", "EDIT 1", VX_NOISE, "NOISE swarm, EDIT"},
+        {ENGI_PHASE, "BRASS", "EDIT 1", VX_PHASE, "PHASE snail, EDIT"},
+        {ENGI_LOFI, "BYTEBEAT", "EDIT 1", VX_LOFI, "LOFI caterpillar BYTE, EDIT"}, {ENGI_LOFI, "FLOAT PAD", "EDIT 2", VX_LOFI, "LOFI caterpillar FLOAT, EDIT"},
+        {ENGI_LOFI, "PULSE LD", "EDIT 1", VX_LOFI, "LOFI caterpillar PLS, EDIT"}};
     int bad = 0, ok = 1, mv, st;
     uint32_t c;
     for (c = 0; c < NELEM(C); c++) {
@@ -11665,67 +11518,7 @@ static int test_engvis(void)
         if (!mv || !st) printf("  %s: %s\n", C[c].what, !mv ? "still while it plays" : "moving in silence");
         ok &= mv && st;
     }
-    bad += check("0.9.4 / 0.9.6 the engines' creatures (VOICE ANIMAL DRUM-X ANALOG FM6 WHEEL NOISE PHASE LOFI; EDIT, FM6's OPERATOR "
-                 "pages, HOME): move with the sound, still in silence", ok);
-    {   /* (0.9.9) VOICE's tract (SCOPE OFF, the whole panel; WORDS on): an open vowel opens the jaw down (the chin
-         * drops; the condyle glides forward), the lips apart; a nasal drops the velum and the branch to the nose opens (its ink over the
-         * palate, where an open vowel leaves none); the pulses travel and the waves leave while it sings */
-        static const uint8_t PH3[3] = {PH_I, PH_A, PH_M};
-        uint32_t ink[3], x, y, f, k;
-        int32_t chin[3][2], cond[2], lips[3] = {0, 0, 0}, pul = 0, wav = 0;
-        sing_t *g = &sing[0];
-        ui_power_on();
-        ui_scope = 0;
-        for (x = 1; x < NTRK; x++) trk[x].p[P_MUTE] = 1;
-        song.sel = 0;
-        set_engine_of(TSEL, 5);
-        TSEL->p[P_VLANG] = LG_ES;
-        go_title("EDIT 1");
-        for (k = 0; k < 3u; k++) {
-            const phon_t *P = &PHON[PH3[k]];
-            vxs.init = 0;
-            for (f = 0; f < 24u; f++) {
-                memset(g, 0, sizeof *g);
-                g->lang = LG_ES; g->live = 1; g->np = 1; g->cd = 1; g->ph[0] = PH3[k]; g->st = 1;
-                g->f[0] = (int16_t)P->f1; g->f[1] = (int16_t)P->f2; g->gv = (int16_t)(P->av << 7);
-                TSEL->peak = 6500;
-                frame();
-                for (x = 0; x < 4u; x++) { pul |= vxs.pw[0][x] != 0; wav |= vxs.pw[1][x] != 0; }
-            }
-            vh_jaw(chin[k], -31 * 16, 54 * 16);         /* (the chin, turned with the jaw as it now is) */
-            lips[k] = vxs.art[5];
-            if (k == 1u) vh_jaw(cond, 14 * 16, 6 * 16);  /* (the condyle: gliding forward as it opens) */
-            for (ink[k] = 0, y = LZ_GRAPH_Y + 8; y < LZ_GRAPH_Y + 22; y++)   /* (over the palate, behind the nose: the
-                                                         * branch's middle, units -36 .. -12 x 10 .. 14) */
-                for (x = 88; x < 136u; x++)
-                    ink[k] += host_screen[y * 240 + x] != host_screen[(LZ_GRAPH_Y + 15) * 240 + 200];
-        }
-        ok = chin[1][1] > chin[0][1] + 24 && chin[0][1] >= 54 * 16 && cond[0] < 14 * 16 - 16 && lips[1] < 40 &&
-             vxs.art[6] > 200 && ink[2] > 20u && ink[1] < 4u && pul && wav;
-        if (!ok) printf("  chin I %d,%d A %d,%d; ink A %u M %u; pulses %d waves %d\n", chin[0][0], chin[0][1], chin[1][0],
-                        chin[1][1], ink[1], ink[2], pul, wav);
-        bad += check("0.9.9 VOICE's tract: an open vowel opens the jaw down (its condyle gliding forward); a nasal drops the velum and opens "
-                     "the branch to the nose; glottal pulses up the tube and waves out while it sings", ok);
-    }
-    {   /* MODE turned in silence: the creature glides to the mammal, then holds */
-        int32_t m0, m1;
-        int changed;
-        vxt_case(ENGI_ANIMAL, "CANARY", "EDIT 1", 1, &mv, &st);
-        m0 = vxs.w[0];
-        vxt_snap();
-        TSEL->p[P_E0] = AN_GLOTT;
-        vxt_run(64, 0);
-        changed = !vxt_same();
-        vxt_run(1500, 0);
-        m1 = vxs.w[0];
-        vxt_snap();
-        vxt_run(400, 0);
-        ok = changed && m0 < 160 && m1 > 230 && vxt_same();
-        bad += check("0.9.4 ANIMAL: MODE WHSTL -> GLOTT turns the bird into a mammal (a glide), then it holds still", ok);
-        TSEL->p[P_E3] = 0;                              /* SIZE all the way down: a mammal leaning back to the bird */
-        vxt_run(1500, 0);
-        bad += check("0.9.4 ANIMAL: SIZE leans GLOTT's mammal towards the bird", vxs.w[0] < m1 - 40);
-    }
+    bad += check("EDIT instrument graphics move with sound and hold in silence", ok);
     {   /* (0.9.10) LOFI's V1 "DIP": CHIP turned in silence glides the caterpillar (8BIT) into the chip (1BIT), then it
          * holds; 4BIT / STEP half way, 4B/2 nearly; the other knobs change the drawing (in silence too), which stays still */
         static const struct { uint8_t chip; int16_t m; } CH[] = {{3, 256}, {0, 102}, {1, 179}, {4, 115}, {2, 0}};
@@ -11785,9 +11578,9 @@ static int test_engvis(void)
             uint32_t f0;
             go_title(PG[k]);
             vxt_run(48, 0);
-            f0 = vxs.fr[2];
+            f0 = vxs.fr[VX_DRUM];
             vxt_run(48, 0);
-            ran[k] = vxs.fr[2] != f0;
+            ran[k] = vxs.fr[VX_DRUM] != f0;
         }
         ok = ran[0] && ran[1] && ran[2] && !ran[3] && !ran[4] && !ran[5];
         bad += check("0.9.4 DRUM-X: KIT and SOUND 1..4 draw the kit's beings, KIT 2 / KIT 3 / X-MOD the colony", ok);
@@ -11851,7 +11644,7 @@ static void rv_walk(uint32_t sec)                      /* the button from HOME, 
  * (0.9.1's numbering, the level the page is drawn as), its pages; each must be reached at that level */
 typedef struct { uint8_t fam, lv, kind; const char *t[13]; } old_lv_t;   /* kind: EDIT's (0 synth 1 FM6 2 DRUM), 9 any */
 static const old_lv_t OLD_LV[] = {
-    {FAM_EDIT, 0, 0, {"EDIT 1", "EDIT 2"}}, {FAM_EDIT, 1, 0, {"FILTER", "MORPH", "RETRIG", "ROTOR", "VOICE", "VOICE 2", "WORDS"}},
+    {FAM_EDIT, 0, 0, {"EDIT 1", "EDIT 2"}}, {FAM_EDIT, 1, 0, {"FILTER", "MORPH", "RETRIG", "ROTOR", "VOICE", "VOICE 2"}},
     {FAM_EDIT, 2, 0, {"FOCUS"}},
     {FAM_EDIT, 0, 1, {"EDIT 1", "EDIT 2"}}, {FAM_EDIT, 1, 1, {"FILTER", "VOICE", "VOICE 2"}},
     {FAM_EDIT, 2, 1, {"OPERATOR", "OP ENV", "OPERATOR 2"}},
@@ -12180,13 +11973,11 @@ static void ui_power_on_099(void)
     load_depth--;
     song.sel = 0;
 }
-/* (0.9.9) the power-on parts: T1 DRUM-X, T2 VOICE, T3 ANIMAL, T4 LOFI, T5 ANALOG, T6 FM6, each its preset, dry, every
- * sequencer empty; DRUM on T1 alone (the DRUM-X kit, the grid, GEN's drum track); INIT SYSTEM / NEW PROJECT the same;
- * each part sounds a note with no effects, none clipping */
+/* The six default parts each sound dry, start with empty sequences, and survive INIT SYSTEM / NEW PROJECT. */
 static int test_power_on_099(void)
 {
-    static const char *const ENG[NPART] = {"DRUM", "VOICE", "ANIMAL", "LOFI", "ANALOG", "FM6"};
-    static const char *const PRE[NPART] = {"DRUM-X", "SINGER EN", "CMOS BIRD", "BYTEBEAT", "FAT BASS", "TINE EP"};
+    static const char *const ENG[NPART] = {"DRUM", "PHASE", "WHEEL", "LOFI", "ANALOG", "FM6"};
+    static const char *const PRE[NPART] = {"DRUM-X", "BRASS", "FULL ORGAN", "BYTEBEAT", "FAT BASS", "TINE EP"};
     int bad = 0, ok = 1;
     uint32_t i, k, b, drums = 0, live;
     int16_t p0[NTRK][P_COUNT];
@@ -12202,12 +11993,9 @@ static int test_power_on_099(void)
         drums += drum_track(&trk[i]);
     }
     ok &= load_depth == 0 && song.sel == 0u && !memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-    bad += check("0.9.9 power-on: T1 DRUM-X, T2 VOICE SINGER EN, T3 ANIMAL CMOS BIRD, T4 LOFI BYTEBEAT, T5 ANALOG FAT BASS, T6 FM6 TINE EP", ok);
+    bad += check("power-on: DRUM-X, PHASE BRASS, WHEEL FULL ORGAN, BYTEBEAT, FAT BASS, TINE EP", ok);
     ok = drums == 1u && drum_track(&trk[0]) && drum_elsewhere(&trk[1]) == 1u && !drum_elsewhere(&trk[0]) && perc_kit(&trk[0]);
-    ok &= trk[1].p[P_VLANG] == LG_EN && trk[1].p[P_VLYR] != 0;     /* (VOICE sings English words, its LYRIC's) */
-    for (i = 0; i < NPART; i++)
-        ok &= TRK_DEF[i][0] == eng_vis(i);                     /* (the display order's first six) */
-    bad += check("  .. DRUM on T1 alone (its factory kit); VOICE sings words (EN); T1..T6 the display order's first six", ok);
+    bad += check("  .. DRUM on T1 alone (its factory kit)", ok);
     for (i = 0; i < NTRK; i++) memcpy(p0[i], trk[i].p, sizeof p0[i]);
     trk[0].p[P_REV] = 90; trk[4].p[P_E0] = 3; set_engine_of(&trk[2], ENGI_PHASE);
     system_init();
@@ -12277,8 +12065,9 @@ static int test_power_on_099(void)
  * saved on 0.9.8's parts loads as it was saved, whatever the power-on */
 static int test_engine_order_099(void)
 {
-    static const char *const IDX[NENGINES] = {"ANALOG", 0, "PHASE", "LOFI", "-", "VOICE", "-", "WHEEL", "-", "-", "DRUM",
-                                              "NOISE", "FM6", "-", "ANIMAL"};
+    static const char *const IDX[NENGINES] = {"ANALOG", 0, "PHASE", "LOFI", "-", "-", "-", "WHEEL", "-", "-", "DRUM",
+                                              "NOISE", "FM6", "-", "-", "-", "TB-303", "TR-808", "TR-909",
+                                              "JUNO-106", "PROPHET-5"};
     int bad = 0, ok = 1;
     uint32_t i, e, k, n, all, seen = 0;
     project_store_t st;
@@ -12288,7 +12077,7 @@ static int test_engine_order_099(void)
         ok &= !IDX[e] || str_eq(ENGINES[e]->name, IDX[e]);
     ok &= ENGI_DRUM == 10u && ENGI_VOICE == 5u && ENGI_ANIMAL == 14u && ENGI_LOFI == 3u && ENGI_ANALOG == 0u && ENGI_FM6 == 12u &&
           ENGI_PHASE == 2u && ENGI_WHEEL == 7u && ENGI_NOISE == 11u;
-    bad += check("0.9.9 engine order: ENGINES[] as before (0 ANALOG .. 10 DRUM 11 NOISE 12 FM6 14 ANIMAL)", ok);
+    bad += check("stored engine IDs remain stable, including reserved VOICE 5 and ANIMAL 14", ok);
     for (n = 0, ok = 1; n < NENG_SHOWN; n++) {         /* place -> engine -> place */
         e = eng_vis(n);
         ok &= eng_ok(e) && eng_rank(e) == n && !((seen >> e) & 1u);
@@ -12302,15 +12091,17 @@ static int test_engine_order_099(void)
         ok &= k == eng_vis(n);
         k = eng_step(k, 1);
     }
-    ok &= k == ENGI_DRUM && eng_step(eng_step(ENGI_ANIMAL, 1), -1) == ENGI_ANIMAL && eng_step(ENGI_DIGITAL, 1) == (FELUCCA_FM4 ? ENGI_DRUM : ENGI_PHASE);
+    ok &= k == ENGI_DRUM && !eng_ok(ENGI_VOICE) && !eng_ok(ENGI_ANIMAL) &&
+          eng_live(ENGI_VOICE) == ENGI_ANALOG && eng_live(ENGI_ANIMAL) == ENGI_ANALOG &&
+          eng_step(ENGI_DIGITAL, 1) == (FELUCCA_FM4 ? ENGI_DRUM : ENGI_PHASE);
     bad += check("  the selector: place <-> engine round trips (every engine once; DIGITAL / retired ones at FM6 / ANALOG's)", ok);
     preset_all_pos(&all);
     k = 0;
     ok = preset_all_at(0, &k) == ENGI_DRUM && k == 0u;            /* the PRESETS list: DRUM-X first */
     e = preset_all_at(preset_shown(ENGI_DRUM), &k);
-    ok &= e == ENGI_VOICE && k == preset_nth(ENGINES[ENGI_VOICE], 0);   /* the last kit, then VOICE's first */
+    ok &= e == ENGI_LOFI && k == preset_nth(ENGINES[ENGI_LOFI], 0);
     ok &= all > preset_shown(ENGI_DRUM);
-    bad += check("  PRESETS (and PROGRAM CHANGE's numbers) list DRUM-X first, then VOICE", ok);
+    bad += check("  PRESETS (and PROGRAM CHANGE) list DRUM-X first, then LOFI", ok);
     {   /* a project of 0.9.8's parts (T1 ANALOG ACID .. T4 DRUM-X): saved, then the 0.9.9 power-on, then loaded */
         int16_t p0[NTRK][P_COUNT];
         uint8_t e0[NTRK], pr0[NTRK];

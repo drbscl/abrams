@@ -162,8 +162,7 @@ int main(int argc, char **argv)
         }
         host_ticks += 1000000u / FPS; fm1_ms += 1000u / FPS;
         if (t < SPLASH_S) {
-            if (f == 0) { spl_anim = 1; draw_splash(); }
-            splash_write((uint32_t)(t * 1000.0));
+            if (f == 0) draw_splash();
         } else {
             if (first_screen) { ui.force = 1; first_screen = 0; go_home(); }
             ui_input();

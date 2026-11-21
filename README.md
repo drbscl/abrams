@@ -1,4 +1,17 @@
-# JIANT FM
+# Abrams
+
+Abrams is a fork of JIANT for the M-VAVE FM-1, based on the Jiant Classic v0.1 specification.
+Abrams adds TR-808, TR-909, TB-303, Juno-106 and Prophet-5 models alongside FM6
+and the other retained JIANT engines. The six tracks can select instruments independently.
+ANIMAL and VOICE sounds from older projects load as ANALOG.
+Use **ALGORITHM** to choose a track, hold **EDIT** and turn **PRESETS** to jump between
+engines, then tap **EDIT** for the instrument panel. New units start in four-track mode;
+use **GLO → SYSTEM → TRACKS → 6** to enable tracks 5 and 6.
+See [Building](BUILDING.md#browser-emulator) to run this fork's emulator and
+[the baseline procedure](docs/CLASSIC_BASELINE.md) for physical-device validation.
+The release links and history below describe upstream JIANT, not Abrams.
+
+## Upstream: JIANT FM
 
 **Bio-synthetic operating system for the M-VAVE FM-1** — synthesis, sequencing, mutation, performance.
 
@@ -1792,7 +1805,7 @@ The HUD skin, fixed (every finding of the HUD audit), and a faster screen there.
 - **Reading**: **Spanish** by rules (seseo, *ll y*, *rr*, *j ge gi*, *ch qu gu*, diphthongs and hiatus, the onset
   clusters *pl br tr* ..; ñ written NY), **Japanese** romaji to morae (Hepburn and kunrei, a note a mora, moraic *n*,
   doubled consonants as a stop, *ou* sung o-o), **English** through a dictionary of **2095 words** (the most common, from
-  the CMU Pronouncing Dictionary, BSD-2-Clause; syllabified by maximal onset at build time, `tools/gen_lyrics.py`) and
+  the CMU Pronouncing Dictionary, BSD-2-Clause; syllabified by maximal onset at build time in the upstream version) and
   rough letter rules for a word it lacks. In a lyric, "-" holds the vowel one more note, "_" joins words (*mi_amor*).
 - **LYRIC**: **TEXT** (the track's own lyric, up to 63 characters) or **W1–W16**, the dice: phrases of real words from
   the language's bank (**306 Spanish, 272 English, 169 Japanese words** in seven themes, THEME: LOVE NIGHT SEA SKY ROAD

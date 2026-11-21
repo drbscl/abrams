@@ -388,14 +388,13 @@ static void proj_fm4(project_t *q)
 #endif
 }
 
-/* tracks of a retired engine (PHYS 9 in TONIC; SAMPLE 4, GRAIN 8, SLICE 13 in JIANT: core.h eng_gone) -> ANALOG with its first preset's EDIT values
- * and envelope; the mix, the sends, the matrix and the steps stay. Their motion events on the EDIT values go (PHYS's
- * meanings do not carry over). After proj_phys and proj_perc (a PHYS DRUM of before 1.0, a SAMPLE PERC are DRUM by
- * then). Idempotent */
+/* Retired sound slots restore to ANALOG. Keep their mix, sends, matrix, and steps;
+ * drop automation tied to the old patch controls. PHYS DRUM and SAMPLE PERC
+ * have already been converted to DRUM. This conversion is idempotent. */
 static void proj_phys_gone(project_t *q)
 {
     const preset_t *pr = &ENGINES[ENGI_PHYS_TO]->presets[0];
-    uint32_t k, i, n, hit = 0;
+    uint32_t k, i, n, hit = 0, words = 0;
     for (k = 0; k < NTRK; k++) {
         proj_trk_t *d = &q->t[k];
         if (!eng_gone(d->engine))
@@ -406,6 +405,12 @@ static void proj_phys_gone(project_t *q)
                 d->preset = 0;
             hit |= 1u << k;
             continue;
+        }
+        if (d->engine == ENGI_VOICE) {
+            /* The old engine used these common slots for its language and lyric. */
+            d->p[P_LRTRG] = TP[P_LRTRG].def;
+            d->p[P_DXIMG] = TP[P_DXIMG].def;
+            words |= 1u << k;
         }
         d->engine = ENGI_PHYS_TO;
         for (i = 0; i < 8u; i++)
@@ -422,7 +427,8 @@ static void proj_phys_gone(project_t *q)
         return;
     for (i = n = 0; i < q->motion.count && i < MOTION_MAX; i++) {
         const motion_event_t *e = &q->motion.event[i];
-        if (((hit >> MOTION_TRK(e)) & 1u) && MOTION_ID(e) >= P_E0)
+        uint32_t bit = 1u << MOTION_TRK(e), id = MOTION_ID(e);
+        if (((hit & bit) && id >= P_E0) || ((words & bit) && (id == P_LRTRG || id == P_DXIMG)))
             continue;
         q->motion.event[n++] = *e;
     }

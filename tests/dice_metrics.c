@@ -272,10 +272,10 @@ int main(int argc, char **argv)
     }
     /* ---- EDIT + SELECT: the sound diced, N times a synth engine */
     {
-        static const uint8_t EN[5] = {EG_A, EG_FM, EG_PH, EG_LO, EG_VO};
+        static const uint8_t EN[] = {EG_A, EG_FM, EG_PH, EG_LO, ENGI_WHEEL, ENGI_NOISE};
         uint32_t ei;
         printf("== EDIT + SELECT (sound_dice_of): %u presses an engine\n", N);
-        for (ei = 0; ei < 5u; ei++) {
+        for (ei = 0; ei < NELEM(EN); ei++) {
             dm_snd_t s = {0};
             uint32_t rep = 0, last = 0xFFFF, in8 = 0, h[8], nh = 0, j;
             dm_reset();

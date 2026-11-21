@@ -69,35 +69,6 @@ static const int8_t FM1_KEYMAP[6][FM1_NCOL] = {      /* as hal/fm1_input.h: key 
 static uint8_t fm1_led[FM1_NCOL], fm1_led_dim[FM1_NCOL], fm1_led_breath[FM1_NCOL], fm1_led_mid[FM1_NCOL], fm1_led_hi[FM1_NCOL];
 static uint32_t web_dim_lo;
 static void fm1_led_dim_level(uint32_t lo) { web_dim_lo = lo; }
-/* the power-on LED sweep (hal/fm1_input.h fm1_led_anim_start, the picture hal/fm1_led_anim.h): its frame from the
- * clock (a scan frame 1.1 ms), the page draws each LED's level (web_anim_levels); at its end, or on a key or a button
- * down, the last picture (the glow everywhere, or dark) and the UI's LEDs from the next frame, as the scan does */
-#include "../../firmware/hal/fm1_led_anim.h"
-static uint32_t web_anim_t0, web_anim_glow, web_anim_run;
-static uint32_t web_anim_frame(void) { return (web_ticks - web_anim_t0) / (1100u * FM1_TICKS_PER_US); }
-static void fm1_led_anim_start(uint32_t glow)
-{
-    memset(fm1_led, 0, sizeof fm1_led);
-    memset(fm1_led_dim, 0, sizeof fm1_led_dim);
-    memset(fm1_led_breath, 0, sizeof fm1_led_breath);
-    memset(fm1_led_mid, 0, sizeof fm1_led_mid);
-    memset(fm1_led_hi, 0, sizeof fm1_led_hi);
-    web_anim_t0 = web_ticks;
-    web_anim_glow = glow != 0u;
-    web_anim_run = 1;
-}
-static int fm1_led_anim_on(void)
-{
-    if (web_anim_run && (web_anim_frame() >= FM1_ANIM_FRAMES || fm1_in.notes || fm1_in.buttons)) {
-        uint32_t c, r;
-        web_anim_run = 0;
-        for (c = 0; c < FM1_NCOL; c++)
-            for (r = 1; r < 5u; r++)
-                if (web_anim_glow && FM1_KEYMAP[r][c] >= 0)
-                    fm1_led_dim[c] |= (uint8_t)(1u << r);
-    }
-    return (int)web_anim_run;
-}
 static uint32_t web_pressed, web_released, web_notes_pressed;
 static int32_t web_enc_steps[7];
 static uint32_t fm1_input_edges(uint32_t *released)
@@ -201,7 +172,7 @@ static void fl_plain_window_init(void) {}
 /* ------------------------------------------------- main.c and its HAL --- */
 typedef struct { uint32_t magic, count, vec, pc, emu, dbg, rets; } fm1_crash_t;
 #define FM1_CRASH_MAGIC 0x43525348u
-static fm1_crash_t fm1_crash;                     /* (none: main.c boot_leds runs the sweep) */
+static fm1_crash_t fm1_crash;                     /* no previous crash in the emulator */
 static struct { uint8_t p3_rst, wdt_con; uint32_t rst_src; } fm1_boot;
 uint32_t _data_start[1], _data_end[1], _data_load[1], _bss_start[1], _bss_end[1];
 uint32_t _pool_start[1], _pool_end[1], _rt_start[1], _rt_end[1], _rt_load[1];
@@ -256,7 +227,6 @@ static void web_power_on(void)
     prefs_update();                       /* main.c (JIANT 0.6.44): FX LATCH ON by default (0.6.58: here too) */
     usb_serial_apply();
     lcd_init();
-    spl_anim = 1;                         /* main.c (JIANT 0.5): the signature written */
     draw_splash();                        /* main.c: the splash (ui_draw.c) */
     memset(&felucca_dbg, 0, sizeof felucca_dbg);
     felucca_dbg.magic = DBG_MAGIC;
@@ -267,10 +237,11 @@ static void web_power_on(void)
     master_boot();                        /* main.c (#137): the pot's level from the first block */
     kb_boot_hold = 1;                     /* main.c (#137): the keys silent under the splash */
     audio_init();
-    boot_leds();                          /* main.c: the power-on LED sweep, from the scan's start */
+    boot_health();
+    fm1_led_dim_level(settings_leds == LEDS_DIM_LO);
     autosave_boot(boot_clean);            /* main.c: the last session's music (1.2, project.c) */
     session_dice(web_seed_v);             /* main.c (JIANT 0.4): this session's macros (the page's seed: web_seed) */
-    web_boot_ms = fm1_ms + 30u + SPL_WRITE + SPL_HOLD;   /* main.c: 30 ms + the splash before the first frame */
+    web_boot_ms = fm1_ms + 30u + SPL_HOLD;
     web_booted = 1;
 }
 
@@ -313,8 +284,6 @@ static void web_ms(void)
         }
         web_half ^= 1u;
     }
-    if (web_booted && (int32_t)(fm1_ms - web_boot_ms) < 0 && !(fm1_ms % 20u))   /* main.c: the signature written */
-        splash_write(SPL_WRITE + SPL_HOLD - (web_boot_ms - fm1_ms));
     if (!web_booted || (int32_t)(fm1_ms - web_boot_ms) < 0)
         return;
     if (web_boot_ms) {                                    /* main.c: the splash goes, the loop starts */
@@ -435,18 +404,6 @@ EXPORT uint32_t web_dim_level(void) { return web_dim_lo; }
 EXPORT uint32_t web_breath_buttons(void) { return led_buttons(fm1_led_breath); }   /* #119: dark .. ~60 % of lit */
 EXPORT uint32_t web_breath_keys(void) { return led_keys(fm1_led_breath); }
 EXPORT uint32_t web_mid_keys(void) { return led_keys(fm1_led_mid); }   /* the DRUM grid's beats: a steady mid level */
-/* the power-on sweep running: each LED's level now (hal/fm1_led_anim.h: 0..64 /64 of lit, | 0x80 the glow under
- * it), 0..13 the buttons by label, 14..40 the keys F3..G5; 0 when it is not */
-EXPORT uint8_t *web_anim_levels(void)
-{
-    static uint8_t lv[FM1_ANIM_NBTN + FM1_ANIM_NKEY];
-    uint32_t f = web_anim_frame(), i;
-    if (!fm1_led_anim_on())
-        return 0;
-    for (i = 0; i < FM1_ANIM_NBTN + FM1_ANIM_NKEY; i++)
-        lv[i] = (uint8_t)fm1_anim_level(f, i < FM1_ANIM_NBTN ? (i < NB ? panel.btn[i] : i) : i, web_anim_glow);
-    return lv;
-}
 
 /* (0.6.91) the song generator from the page or a bench (web/emu/gen_bench.mjs): a genre (0 RANDOM, 1 + the genre's
  * index, 0.8.6: web_gen_count() + 1 EXPLORE), a seed 0..9999, an energy 0..100, a form (0 LOOP, 1 PARTS, 2 SONG); the
@@ -464,36 +421,38 @@ EXPORT const char *web_gen_last(void) { return gp.last; }
 EXPORT uint32_t web_gen_count(void) { return NGENRE; }
 EXPORT const char *web_gen_name(uint32_t i) { return GENRE[i % NGENRE].name; }
 
-/* for the test and the bench (web/emu/emu_test.mjs), a heavy song straight into the tracks (as hostsim's
- * renders set them): T1 FM6 PAD, T2 TRIO (its first preset; PHYS, retired in TONIC, was here), T3 VOICE CHOIR AAH (GRAIN, retired in JIANT, was here), 4-note chords on all 16
- * steps, held; T4 DRUM, kick snare and hats. PLAY is the page's (or the test's) to press */
+/* Six-track acceptance workload, in both the native and WASM runtimes. */
 EXPORT void web_test_heavy(void)
 {
-    static const uint8_t ENG[3][2] = {{12, 4}, {6, 0}, {5, 0}};   /* (JIANT: VOICE CHOIR where GRAIN was) */
-    static const uint8_t CH[4][4] = {{48, 55, 60, 64}, {45, 52, 57, 60}, {41, 48, 53, 57}, {43, 50, 55, 59}};
+    static const uint8_t ENG[] = {ENGI_TR808, ENGI_TR909, ENGI_TB303, ENGI_JUNO106, ENGI_PROPHET5, ENGI_FM6};
+    static const uint8_t ROOT[] = {48, 45, 41, 43};
     uint32_t p, i;
-    for (p = 0; p < 3u; p++) {
+    trks_put(1);
+    for (p = 0; p < NPART; p++) {
         track_t *t = &trk[p];
-        host_preset(t, ENG[p][0], ENG[p][1]);
-        t->p[P_VOICE] = V_POLY;
-        t->p[P_SUS] = 127;
+        host_preset(t, ENG[p], 0);
+        t->p[P_LEVEL] = p < 2u ? 105 : 96;
+        t->p[P_REV] = 24;
+        t->p[P_DLY] = p == 2u || p == 4u ? 32 : 0;
+        t->p[P_DIST] = p == 0u ? 15 : 0;
         for (i = 0; i < 16u; i++) {
-            uint8_t n[4], k;
-            for (k = 0; k < 4u; k++)
-                n[k] = (uint8_t)(CH[i / 4u][k] + 12u * p);
-            put_step(t, i, 4, n, ST_NOTE, 0);
+            uint8_t n[3], k = 0, flags = 0, root = ROOT[i / 4u];
+            if (p == 0u) {
+                if (!(i % 4u)) n[k++] = 36;
+                if (i == 4u || i == 12u) n[k++] = 39;
+            } else if (p == 1u) {
+                n[k++] = i % 4u == 2u ? 46 : 42;
+                if (i == 4u || i == 12u) n[k++] = 38;
+                if (i == 0u || i == 8u) n[k++] = i ? 51 : 49;
+            } else if (p == 2u && i % 4u != 3u) {
+                n[k++] = (uint8_t)(root - 12u + (i & 1u) * 12u);
+                flags = i % 4u == 0u ? SF_SLIDE : i % 4u == 1u ? SF_ACCENT : 0u;
+            } else if ((p == 3u && i % 4u == 1u) || (p == 4u && i % 4u == 3u) || (p == 5u && i % 4u == 2u)) {
+                n[k++] = (uint8_t)(root + 12u);
+                n[k++] = (uint8_t)(root + (p == 5u ? 19u : 16u));
+            }
+            put_step(t, i, k, n, k ? ST_NOTE : ST_REST, flags);
         }
-    }
-    host_drums(&trk[3]);
-    for (i = 0; i < 16u; i++) {
-        uint8_t n[4];
-        uint32_t k = 0;
-        if (i % 4u == 0u)
-            n[k++] = 36;
-        if (i == 4u || i == 12u)
-            n[k++] = 38;
-        n[k++] = i % 2u ? 42 : 46;
-        put_step(&trk[3], i, k, n, ST_NOTE, 0);
     }
     ui.force = 1;
 }

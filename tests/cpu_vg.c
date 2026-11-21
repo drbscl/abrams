@@ -7,8 +7,7 @@
  *   valgrind --tool=callgrind --instr-atstart=no build/host/cpu_vg    (tests/cpu_vg.py runs it)
  * Each section: the state set, a warm-up, then CALLGRIND_ZERO_STATS, NB blocks of mix_block (the whole audio block:
  * the sequencer, the parts, the buses, the master) and CALLGRIND_DUMP_STATS_AT(its name). Sections:
- *   eng/<ENGINE>   one part, 8 notes held (VOICE: 4), the engine's heaviest preset (hostsim.c's list)
- *   eng/ANIMAL.<MODE>  (0.8.3) ANIMAL's five sources at their heaviest: 8 notes, no gaps (GROUP HOLD), every option on
+ *   eng/<ENGINE>   one part, 8 notes held, the engine's heaviest preset (hostsim.c's list)
  *   rev/<TYPE>     a pad soaked in the reverb, each REVERB TYPE (ROOM SPRING SHIMR RESO CLOUD)
  *   dly/<RATE>     (0.8.4) a pad into the delay, its line at the full rate, half, a quarter (fx.c dly_lo)
  *   mix/full       six parts: four ANALOG / FM6 chords, drums, every FX on
@@ -23,9 +22,7 @@
  *   song/cputest.djf  (0.9.1) .. with the master DJ FILTER on (GLO > MIXER KNOB 4 at -24, a low-pass): its cost on top
  *   fx/<EFFECT>    (0.9.17) the CPU TEST song with an FX layer buffer effect held (REPEAT 1/16, GLITCH, TAPE STOP, its
  *                  SCRATCH, SHUFFLE, FREEZE; .max at their heaviest knobs): the mean of its rounds (cpu_vg.py)
- *   idle/stopped   (0.9.16) that song stopped and every tail out: the audio at rest (both cores' work)
- *   peak/VOICE.EN6 (0.9.0, last) six VOICE EN tracks starting a word in one block: that block's instructions, the worst
- *                  of 24 rounds (cpu_vg.py: not per sample) */
+ *   idle/stopped   (0.9.16) that song stopped and every tail out: the audio at rest (both cores' work) */
 #include <valgrind/callgrind.h>
 static int vg_c0;                                   /* (0.9.12) mix/v12.c0: core 1's jobs not counted (fx.c mc_run) */
 #define MC_HOST_JOB() do { if (vg_c0) CALLGRIND_TOGGLE_COLLECT; } while (0)
@@ -112,12 +109,8 @@ static void vg_seq(int heavy)
 int main(void)
 {
     static const struct { const char *eng, *pre; uint32_t notes; } E[] = {
-        {"ANALOG", "FAT BASS", 8}, {"PHASE", "STRING", 8}, {"LOFI", "BYTE BENT", 8}, {"VOICE", "WOW BASS", 4},
-        {"WHEEL", "ROCK DRIVE", 8}, {"DRUM", "", 8}, {"NOISE", "METAL", 8}, {"FM6", "BRASS", 8}, {"ANIMAL", "ROAR", 8}};
-    static const int16_t AM[AN_NMODE][8] = {           /* (0.8.3) ANIMAL's modes, every option on, no gaps */
-        {AN_CMOS, 127, 127, 64, 63, 127, 0, 40}, {AN_PULSE, 127, 127, 26, 63, 127, 0, 22},
-        {AN_WHSTL, 127, 127, 40, 63, 127, 0, 22}, {AN_WING, 127, 127, 64, 63, 127, 0, 22},
-        {AN_GLOTT, 127, 127, 64, 63, 127, 0, 40}};
+        {"ANALOG", "FAT BASS", 8}, {"PHASE", "STRING", 8}, {"LOFI", "BYTE BENT", 8},
+        {"WHEEL", "ROCK DRIVE", 8}, {"DRUM", "", 8}, {"NOISE", "METAL", 8}, {"FM6", "BRASS", 8}};
     static const char *const RT[5] = {"ROOM", "SPRING", "SHIMR", "RESO", "CLOUD"};
     char name[40];
     uint32_t i, e;
@@ -134,31 +127,6 @@ int main(void)
             for (k = 0; k < NVOICE; k++) n += trk[0].v[k].active;
             if (n < 4u) { printf("cpu_vg: the part does not sound (%u voices)\n", n); return 1; }
         }
-    }
-    for (i = 0; i < AN_NMODE; i++) {                    /* (0.8.3) ANIMAL's five sources */
-        uint32_t k;
-        vg_quiet();
-        set_engine_of(&trk[0], ENGI_ANIMAL);
-        trk[0].engine = trk[0].eng_req;
-        for (k = 0; k < 8u; k++)
-            trk[0].p[P_E0 + k] = AM[i][k];
-        trk[0].p[P_MUTE] = 0; trk[0].p[P_VOICE] = V_POLY; trk[0].p[P_SUS] = 127;
-        for (k = 0; k < 64u; k++)
-            mix_block(vo, CTL);
-        for (k = 0; k < 8u; k++)
-            trk_note_on(&trk[0], 48 + 4 * k, 100);
-        snprintf(name, sizeof name, "eng/ANIMAL.%s", N_ANIMAL_MODE[i]);
-        vg_section(name);
-    }
-    for (i = 0; i < 2u; i++) {                          /* (0.8.5) VOICE singing words (sing.c): 4 voices, a lyric */
-        for (e = 0; e < NENGINES && ENGINES[e] != &ENG_FORMANT; e++)
-            ;
-        vg_quiet();
-        lyr_set(0, i ? "strength through the starlight" : "construir estrellas");
-        vg_part(0, e, vg_preset(e, i ? "SINGER EN" : "CANTOR ES"), 4);
-        trk[0].p[P_VLYR] = 0;
-        snprintf(name, sizeof name, "eng/VOICE.%s", i ? "EN" : "ES");
-        vg_section(name);
     }
     for (i = 0; i < 5u; i++) {
         vg_quiet();
@@ -289,42 +257,6 @@ int main(void)
         }
         vg_section("idle/stopped");
         mc_host = 0;
-    }
-    {   /* (0.9.0) peak/VOICE.EN6: six VOICE EN tracks starting a word in the same block (TEXT of one-syllable words on
-         * three, W1 W9 S3 on the others), 24 times: the instructions of that one block, the worst of them */
-        static const char *const TX[3] = {"love me now we go home", "strength through the night", "stay and fly so high"};
-        static const uint8_t LY[3] = {1, 9, LYR_NW + 3u};
-        uint32_t r, k, b, live = trk_live;
-        for (e = 0; e < NENGINES && ENGINES[e] != &ENG_FORMANT; e++)
-            ;
-        vg_quiet();
-        trk_live = NTRK;                            /* (TRACKS 6: all six parts play) */
-        for (k = 0; k < 6u; k++) {
-            if (k < 3u)
-                lyr_set(k, TX[k]);
-            vg_part(k, e, vg_preset(e, "SINGER EN"), 0);
-            trk[k].p[P_VLANG] = LG_EN;
-            trk[k].p[P_VLYR] = (int16_t)(k < 3u ? 0 : LY[k - 3u]);
-        }
-        for (r = 0; r < 24u; r++) {
-            for (k = 0; k < 6u; k++)
-                trk_note_on(&trk[k], 48 + 2 * k + r % 5u, 100);
-            CALLGRIND_ZERO_STATS;
-            CALLGRIND_START_INSTRUMENTATION;
-            mix_block(vo, CTL);                     /* (the block that starts the words: sing_block's sy_next) */
-            snprintf(name, sizeof name, "peak/VOICE.EN6.r%02u", r);
-            CALLGRIND_DUMP_STATS_AT(name);
-            CALLGRIND_STOP_INSTRUMENTATION;
-            for (b = 0; b < 40u; b++)
-                mix_block(vo, CTL);
-            for (k = 0; k < 6u; k++)
-                trk_note_off(&trk[k], 48 + 2 * k + r % 5u);
-            for (b = 0; b < 12u; b++)
-                mix_block(vo, CTL);
-        }
-        for (k = 0; k < 6u; k++)                    /* (a self-check: each track sang its 24 syllables) */
-            if (sing[k].nsy < 24u) { printf("cpu_vg: peak/VOICE.EN6: track %u sang %u syllables\n", k, sing[k].nsy); return 1; }
-        trk_live = live;                            /* (the sections after as they were) */
     }
     return 0;
 }

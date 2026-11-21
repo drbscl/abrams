@@ -5,7 +5,7 @@
 """Make the site (GitHub Pages):
 
   index.html                  redirect to the installer (the old URL keeps working)
-  firmware/felucca-VER.fwsc   the package (+ LICENSE, LICENSING.md, LICENSES/: the package holds
+  firmware/felucca-VER.fwsc   the package (+ LICENSE, LICENSING.md, THIRD_PARTY.md, LICENSES/: the package holds
                               JieLi SDK files under Apache-2.0, see LICENSING.md)
   webapp/installer/index.html index_pkg.html, self-contained (fm1pkg.js, fm1ota.js, fm1backup.js, fm1diag.js and the
                               metadata inlined)
@@ -179,9 +179,10 @@ def main(pkg, version, out, prev=None):
     (fw / "LICENSES" / "index.html").write_text(    # the installer links this folder: Pages lists no folders
         '<!doctype html><meta charset="utf-8"><title>Felucca licences</title><h1>Licence texts</h1><ul>'
         + "".join(f'<li><a href="{n}">{n}</a></li>' for n in names)
-        + '</ul><p><a href="../LICENSING.md">LICENSING.md</a> · <a href="../LICENSE">LICENSE (GPL-3.0)</a></p>\n',
+        + '</ul><p><a href="../LICENSING.md">LICENSING.md</a> · <a href="../THIRD_PARTY.md">THIRD_PARTY.md</a>'
+        + ' · <a href="../LICENSE">LICENSE (GPL-3.0)</a></p>\n',
         encoding="utf-8")
-    for doc in ("LICENSE", "LICENSING.md"):
+    for doc in ("LICENSE", "LICENSING.md", "THIRD_PARTY.md"):
         shutil.copy(HERE.parent / doc, fw / doc)
     editor = (HERE / "editor.html").read_text(encoding="utf-8").replace("/*JIANT_UI*/", brand)
     (ed / "index.html").write_text(editor, encoding="utf-8")

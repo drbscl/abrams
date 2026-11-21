@@ -31,6 +31,70 @@ static void ed_cap(int32_t x, int32_t y, const char *s, uint16_t c)   /* a capti
 {
     cv_text(x, y - AF_X_CAP_Y, &AF_X, s, c);
 }
+/* Abrams edit skins share the existing page/knob grammar. Their panels leave
+ * the top parameter strip and bottom navigation in the global palette. */
+static void graph_abrams_panel(const track_t *t, const page_t *pg)
+{
+    static const char *const drum_labels[] = {"BD", "SD", "CP", "CH", "OH", "TM", "RM", "CB"};
+    uint32_t e = trk_eng(t), i;
+    uint16_t surface = settings.palette == UI_BW_INDEX ? T_SURF : ux_mix(T_BG, T_TEXT, e == ENGI_TR909 ? 102 : 36);
+    uint16_t stripe = settings.palette == UI_BW_INDEX || e == ENGI_TR808 ? T_THEME : ux_mix(T_THEME, T_TEXT, 85);
+    uint16_t ink = T_TEXT;
+    cv_oy = 0;
+    cv_rect(12, 12, 216, 90, surface);
+    cv_rect(12, 12, 216, 2, stripe);
+    cv_text_on(22, 22 - AF_X_CAP_Y, &AF_X, ENGINES[e]->name, ink, surface);
+    cv_text_r(216, 22 - AF_X_CAP_Y, &AF_X, ENGINES[e]->page_title[pg->id[0] != P_E0], ink, surface);
+    if (e == ENGI_TB303) {
+        const voice_t *v = &t->v[0];
+        int32_t square = t->p[P_E0] != 0;
+        int32_t accent = v->gate && v->mvel >= 112;
+        int32_t slide = v->gate && v->pitch_cur != v->pitch16;
+        cv_line(28, 70, 212, 70, T_MID);
+        cv_line(30, square ? 51 : 64, 68, 51, stripe);
+        cv_line(68, 51, 68, 64, stripe);
+        if (square) cv_line(68, 64, 104, 64, stripe);
+        cv_rect(22, 77, 44, 15, slide ? T_THEME : T_SURF);
+        cv_rect(159, 77, 57, 15, accent ? T_THEME : T_SURF);
+        cv_text_on(27, 81 - AF_X_CAP_Y, &AF_X, "SLIDE", slide ? T_INK : T_DIM, slide ? T_THEME : T_SURF);
+        cv_text_on(164, 81 - AF_X_CAP_Y, &AF_X, "ACCENT", accent ? T_INK : T_DIM, accent ? T_THEME : T_SURF);
+    } else if (e == ENGI_TR808 || e == ENGI_TR909) {
+        uint32_t playing = 0;
+        for (i = 0; i < NVOICE; i++)
+            if (t->v[i].active) {
+                uint32_t lane = ab_drum_lane(t->v[i].note);
+                playing |= 1u << (lane > AB_BELL ? AB_BELL : lane);
+            }
+        for (i = 0; i < 8u; i++) {
+            int32_t x = 22 + (int32_t)i * 24;
+            int32_t level = t->p[P_LN0 + i] * 31 / 127;
+            uint16_t mark = playing & (1u << i) ? stripe : T_DIM;
+            cv_rect(x, 43, 20, 38, T_SURF);
+            if (level) cv_rect(x + 3, 78 - level, 14, level, mark);
+            cv_text_in(x, 87 - AF_X_CAP_Y, 20, &AF_X, drum_labels[i], ink, surface);
+        }
+    } else {
+        int32_t second = pg->id[0] != P_E0;
+        int32_t track_y = 52;
+        for (i = 0; i < 4u; i++) {
+            uint32_t id = P_E0 + 4u * (uint32_t)second + i;
+            const param_desc_t *d = track_desc(t, id);
+            int32_t x = 23 + (int32_t)i * 50;
+            int32_t level = RATIO(d, t->p[id]) * 27 / 1000;
+            cv_rect(x, 39, 44, 44, T_SURF);
+            if (e == ENGI_JUNO106) {
+                int32_t px = x + 9 + level;
+                cv_line(x + 9, track_y + 9, x + 36, track_y + 9, T_LINE);
+                cv_rect(px - 2, track_y + 4, 4, 10, stripe);
+            } else {
+                cv_rect(x + 8, track_y + 9, 28, 4, T_LINE);
+                cv_rect(x + 8, track_y + 8, level + 1, 6, stripe);
+            }
+            cv_clip_text(x + 3, 74 - AF_X_CAP_Y, &AF_X, d->label, T_TEXT, T_SURF, 40);
+        }
+        if (e == ENGI_PROPHET5) cv_rect(12, 97, 216, 5, settings.palette == UI_BW_INDEX ? T_LINE : ux_mix(T_SURF, stripe, 77));
+    }
+}
 static void graph_sound_lz(const track_t *t)
 {
     const engine_t *e = trk_engp(t);
@@ -52,7 +116,11 @@ static void graph_sound_lz(const track_t *t)
         cv_halo = 0;
         return;
     }
-    if (!vx_draw(t, 8, 14, 108, 112, -1))              /* (0.9.4 / 0.9.6: the engines' own creatures: ui_engvis.c) */
+    if (trk_eng(t) >= ENGI_TB303) {
+        cv_rect(12, 27, 94, 72, T_SURF);
+        cv_rect(12, 27, 94, 2, T_THEME);
+        cv_text_in(14, 58 - AF_X_CAP_Y, 90, &AF_X, e->name, T_TEXT, T_SURF);
+    } else if (!vx_draw(t, 8, 14, 108, 112, -1))
         graph_being_at(t, 60 * 16, 68 * 16, 22 * 16);
     cv_rect(0, 0, 4, (int32_t)cv_h, T_BG);
     cv_rect(116, 0, 60, (int32_t)cv_h, T_SURF);
@@ -228,6 +296,10 @@ static void graph_focus_lz(const track_t *t)
 static int graph_edit_lz(const track_t *t, const page_t *pg)
 {
     uint32_t e = trk_eng(t);
+    if (pg->scope == SC_ENGINE && e >= ENGI_TB303 && !ui_scope) {
+        graph_abrams_panel(t, pg);
+        return 1;
+    }
     if (pg->scope == SC_ENGINE && e != ENGI_DRUM && !(FELUCCA_FM4 && e == ENGI_DIGITAL))
         graph_sound_lz(t);
     else if (pg->id[0] == P_FTYPE)

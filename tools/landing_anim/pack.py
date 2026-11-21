@@ -17,7 +17,6 @@ import sys
 from pathlib import Path
 
 TOL = 1.6                                   # Q2 px: 0.4 px
-RECT = ("voice", "eco")                     # shown in their panel as the firmware does (VOICE: the crown off it)
 
 
 def rgb(c):
@@ -162,7 +161,7 @@ def pack(clip):
                 vals += [4, o[3], col(o[4]), o[1], o[2], str_i[s]]
                 box(o[1], o[2])
                 box(o[1] + 6 * len(s), o[2] + 9)
-    if clip["name"] in RECT:
+    if clip["name"] == "eco":
         bb = [0, 0, clip["w"], clip["h"]]
     bb = [int(bb[0]) - 2, int(bb[1]) - 2, int(bb[2]) + 3, int(bb[3]) + 3] if bb[2] > bb[0] else [0, 0, clip["w"], clip["h"]]
     return {"w": clip["w"], "h": clip["h"], "bb": bb, "n": clip["n"], "xf": clip["xf"], "pal": pal, "st": st, "s": strs,

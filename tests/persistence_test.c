@@ -224,6 +224,46 @@ static int mig_test(void)
     return bad;
 }
 
+static int retired_presets_test(void)
+{
+    static const uint8_t OLD_ENG[] = {5, 14};             /* VOICE, ANIMAL */
+    const preset_t *analog = &ENGINES[ENGI_ANALOG]->presets[0];
+    uint32_t i, k;
+    int ok;
+    reset();
+    up_bank[0].magic = UP_BANK_MAGIC;
+    up_bank[0].rsize = sizeof(up_rec_t);
+    up_bank[0].nslot = UP_PER_BANK;
+    for (i = 0; i < NELEM(OLD_ENG); i++) {
+        up_rec_t *r = up_rec(i);
+        mig_rec(&up_bank[0], i, OLD_ENG[i], 75, (char)('A' + i));
+        up_set_value(r, P_LRTRG, 1);
+        up_set_value(r, P_DXIMG, 9);
+        up_set_value(r, P_SLEN, 8);
+        r->note[0] = (uint8_t)(60u + i);
+    }
+    ok = !st_save(OBJ_UPRESET0, &up_bank[0], sizeof up_bank[0]);
+    mig_boot();
+    for (i = 0; i < NELEM(OLD_ENG); i++) {
+        TSEL->p[P_LEVEL] = 71;
+        TSEL->p[P_PAN] = -16;
+        TSEL->p[P_SLEN] = 16;
+        TSEL->step[0] = (step_t){{55, 0, 0, 0}, 1, ST_NOTE, 0, 95, 0, 0};
+        ok &= up_used(i) && up_rec(i)->engine == OLD_ENG[i] && up_engine(i) == ENGI_ANALOG && !up_load(i);
+        ok &= TSEL->eng_req == ENGI_ANALOG && TSEL->preset == 0 && TSEL->user == i + 1u &&
+              TSEL->p[P_ATK] == analog->env[0] && TSEL->p[P_REL] == analog->env[3] &&
+              TSEL->p[P_LRTRG] == TP[P_LRTRG].def && TSEL->p[P_DXIMG] == TP[P_DXIMG].def;
+        for (k = 0; k < 8u; k++)
+            ok &= TSEL->p[P_E0 + k] == analog->e[k];
+        ok &= TSEL->p[P_LEVEL] == 71 && TSEL->p[P_PAN] == -16 && TSEL->p[P_SLEN] == 16 &&
+              TSEL->step[0].time == ST_NOTE && TSEL->step[0].note[0] == 55;
+        up_pat_load(TSEL, i);
+        ok &= TSEL->eng_req == ENGI_ANALOG && TSEL->p[P_SLEN] == 8 &&
+              TSEL->step[0].time == ST_NOTE && TSEL->step[0].note[0] == 60u + i;
+    }
+    return check("legacy VOICE / ANIMAL presets load as ANALOG; mix and both patterns kept", ok);
+}
+
 /* ---- 1.2, Discussion #130: the autosave (project.c): written only when the music changed, stopped and idle 10 s, at
  * most one a minute; restored at power-on (RESTORE LAST ON, a clean boot); a damaged one ignored ---- */
 static void as_run(uint32_t ms)                          /* the main loop for ms (autosave_poll checks every 250 ms) */
@@ -777,6 +817,7 @@ int main(void)
     bad += check("PLAY consumed before the settings snapshot defers the write",
                   irq_races == 3u && song.playing && !transport_req && persist_pending && erases == before);
     bad += mig_test();
+    bad += retired_presets_test();
     bad += autosave_test();
     bad += songs_test();
     printf("%s\n", bad ? "PERSISTENCE TEST FAILED" : "persistence test passed");

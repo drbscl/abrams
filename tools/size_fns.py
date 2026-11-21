@@ -25,16 +25,15 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "cpu_safe.c", "icons.c", "u
               "panel.c", "lcd.c", "gfx.c", "ota.c", "ota_hw.c", "up_fm6.c", "params.c", "editor_fm6.c",
               "ui_layer.c", "ui_name.c", "ui_events.c", "song_main.c", "main.c", "libc.c", "storage_hw.c", "engines.c", "fm4_convert.c",
               # (0.9.0) the files the ones above include, missed until now (-16.7 KB): GEN, DICE, the lenses, the line
-              # art, the beings, the tech graphs, the tools, the FM6 bank and VOICE's words (its sound side, reached
-              # from the audio ISR through ENG[]'s hooks, keeps -Os: isr_reach follows globals)
+              # art, the beings, the tech graphs, the tools and the FM6 bank.
               "gen.c", "gen_tables.c", "song_dice.c", "ui_lens.c", "ui_organic.c", "ui_fm6op.c", "ui_being.c",
               "ui_engvis.c", "ui_tech.c", "ui_lzsave.c", "ui_lzfx.c", "ui_lzhome.c", "ui_lzedit.c", "ui_lzpage.c", "ui_dx.c",
-              "ui_tools.c", "fm6_vbank.c", "sing.c", "seq_live.c", "ui_live.c",
+              "ui_tools.c", "fm6_vbank.c", "lyrics_compat.h", "seq_live.c", "ui_live.c",
               # (0.9.7) the main-loop functions of the sound files (what the interrupts reach stays -Os, as above): the
               # MASTER pot's boot and poll, FM6's patch store, the kit's names and grids, MOD's names, the PUNCH lane
               "pfx.c", "master.c", "audio.c", "mod.c", "fx.c", "drumx_voice.c", "eng_drum.c", "eng_fm6.c",
               # (0.9.15) for their event code below (what runs every sample or block there stays -Os)
-              "perform.c", "voice.c", "song_play.c", "eng_wheel.c", "eng_formant.c", "eng_animal.c", "slicer.c",
+              "perform.c", "voice.c", "song_play.c", "eng_wheel.c", "slicer.c",
               "eng_analog.c", "eng_lofi.c", "eng_noise.c", "eng_phase.c", "fugue.c", "../hal/fm1_input.h"]
 # (0.9.14) of what an interrupt reaches, the code that runs once an event (a USB control transfer, a MIDI message, a
 # step, a note, a recorded key), not once a sample or a block: built for size as the main loop is (1.9 KB, the room
@@ -42,22 +41,22 @@ SIZE_FILES = ["ui.c", "favorites.c", "menu_items.c", "cpu_safe.c", "icons.c", "u
 EVENT_PFX = ("ep0_", "e0_", "ep1_", "ep3_", "sysex_", "midi_", "um_", "uart_midi_", "ml_", "mn_", "mo_", "seq_step",
              "seq_start", "seq_stop", "seq_note", "seq_release", "seq_ratchet", "arp_", "chord_", "cp_", "rec_",
              "motion_", "cin_", "latch_", "key_", "kb_", "keys_", "fm6_note_on", "drum_note_on", "dxo_on", "dxo_off",
-             "dxo_rec_hold", "pfx_fire", "seq_lane_rat", "sy_word", "sy_gen_word", "sy_enter", "live_",
-             "mod_key", "mod_note", "sing_note", "ly_", "step_parts", "step_rolls", "tie_span", "every_on", "scale_snap",
+             "dxo_rec_hold", "pfx_fire", "seq_lane_rat", "live_",
+             "mod_key", "mod_note", "step_parts", "step_rolls", "tie_span", "every_on", "scale_snap",
              # (0.9.15) a note (its voice found, started, ended), a key, a section or song row in, the FX layer's buffer
              # effect started or switched (a 1/16 at most), a fault: not a sample's or a block's work
              "trk_note_on", "trk_note_off", "voice_start", "voice_victim", "voice_room", "mono_play", "input_on",
-             "input_off", "wheel_note_on", "formant_note_on", "animal_init", "drum_oct_note", "sec_apply", "chain_apply",
+             "input_off", "wheel_note_on", "drum_oct_note", "sec_apply", "chain_apply",
              "srec_finish", "scene_capture", "fx_trip", "rev_state_clear", "sl_enter", "perf_buf_start", "perf_buf_select",
              "perf_buf_done", "perf_glt_step", "perf_switch", "perf_press", "perf_hush_end", "pfx_resync", "pfx_note",
              "pfx_hush", "pfx_lane_", "strn_note", "scale_steps", "cg_near", "dxo_part", "trk_nvoice", "lofi_note_on",
-             "noise_note_on", "animal_note_on", "analog_note_on", "phase_note_on", "fm6_note_of", "glide_set", "glide_from",
+             "noise_note_on", "analog_note_on", "phase_note_on", "fm6_note_of", "glide_set",
              "mono_pick", "mono_remove", "lowest_held", "srec_", "trk_fade_out", "voice_kill", "trk_all_off", "fg_reset",
-             "fg_release", "step_set_lmode", "st_micro_set", "lofi_desc", "noise_desc", "animal_desc", "formant_desc",
+             "fg_release", "step_set_lmode", "st_micro_set", "lofi_desc", "noise_desc",
              "param_desc_of", "param_fit", "uac_rate_set", "uac_ep4_reset", "fl_reset", "rev_line_clear", "dly_line_clear",
              "rev_clear", "dly_lo_reset", "slicer_start", "slicer_drop", "perf_drop_slicer", "dx_mute_set", "mc_lost",
-             "uin_ep_config", "fm1__anim_frame", "sy_tok", "trk_chance", "drum_oct_of", "perf_key",
-             "perf_len", "mod_midi", "sy_norm", "fl_ok", "get_desc", "drum_muted", "drum_lane", "trk_kit", "drum_kit_of",
+             "uin_ep_config", "fm1__anim_frame", "trk_chance", "drum_oct_of", "perf_key",
+             "perf_len", "mod_midi", "fl_ok", "get_desc", "drum_muted", "drum_lane", "trk_kit", "drum_kit_of",
              "name_of",
              # (0.9.17) the glitcher's once a slice, segment, chunk, grain or block: GLITCH's segments, SHUFFLE's 1/16s
              # and chunks, FREEZE's grains, the scratch's hand, the knobs' focus
@@ -104,8 +103,8 @@ IR_GLOBAL = re.compile(r"^@\"?([\w.]+)\"? = [^\n]*", re.M)
 def isr_reach(ir, with_globals=False):
     """the functions an interrupt can run: ISR_ROOTS and, transitively, every function their bodies call or
     name (a pointer taken there counts as called), from the unoptimised IR (before inlining: a superset).
-    (0.9.0) A global they name counts as its initialiser: a function in a table they read (an engine's hooks:
-    ENG[].block -> formant_block -> sing_block) is reached too"""
+    (0.9.0) A global they name counts as its initialiser: a function in a table they read (such as an engine's
+    block hook) is reached too."""
     body = {m.group(1): m.group(2) for m in IR_BODY.finditer(ir)}
     fns = set(body)
     for m in IR_GLOBAL.finditer(ir):

@@ -347,8 +347,6 @@ static void ui_leds(void)
     uint32_t fam = cur_fam(), mode = settings_leds;
     int keys_map = keys_own();
     static uint8_t ready;
-    if (fm1_led_anim_on())                              /* the power-on sweep has them (main.c boot_leds) */
-        return;
     if (!ready) {
         led_pos_init();
         ready = 1;
@@ -1296,10 +1294,6 @@ static void act_do(void)
     if (cur_page()->graph == GR_MOTION) {
         if (chain_busy()) { ui_message("STOP TO EDIT"); return; }
         confirm_open(CF_CLEAR_MOTION, song.sel);
-        return;
-    }
-    if (cur_page()->graph == GR_LYRIC) {                /* (0.8.5) WORDS: the lyric, typed (the NAME screen) */
-        name_open(NK_LYRIC, song.sel);
         return;
     }
     if (cur_page()->graph == GR_PUNCH) {                /* (0.6.99) the punch-in lane cleared (a dialog) */

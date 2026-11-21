@@ -1789,7 +1789,6 @@ static void chord_glide(track_t *t, const uint8_t *nn, const uint8_t *vv, uint32
             int32_t d;
             if (mo_out[ti][o[i]]) { mo_send(0x80u | trk_midi_ch(ti), mo_out[ti][o[i]] - 1u, 0); mo_out[ti][o[i]] = 0; }
             v->note = n[i];
-            glide_from_trk(t, v);                       /* (0.9.8) VOICE's S-curve from where it sounds */
             v->pitch16 = ((int32_t)n[i] + tr) * 16 + t->pfx_rpit;
             d = v->pitch16 - v->pitch_cur;
             v->gstep = glide_q8(d, ticks);
@@ -1806,7 +1805,6 @@ static void chord_glide(track_t *t, const uint8_t *nn, const uint8_t *vv, uint32
                         voice_t *w = &t->v[k];
                         int32_t d;
                         w->pitch_cur = (cg_near(n[i], o, a, 1) + tr) * 16 + t->pfx_rpit;
-                        w->gfrom = (int16_t)w->pitch_cur;   /* (0.9.8: VOICE's glide from there) */
                         d = w->pitch16 - w->pitch_cur;
                         w->gstep = glide_q8(d, ticks);
                         w->gacc = 0;
@@ -1814,7 +1812,6 @@ static void chord_glide(track_t *t, const uint8_t *nn, const uint8_t *vv, uint32
                     }
         } else if (v) {                                 /* an old one left: to the nearest new note, fading out */
             int32_t d;
-            glide_from_trk(t, v);
             v->pitch16 = (cg_near(o[i], n, b, 0) + tr) * 16 + t->pfx_rpit;
             d = v->pitch16 - v->pitch_cur;
             v->gstep = glide_q8(d, ticks);
@@ -1982,8 +1979,8 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         t->dbend = (int16_t)(bend ? ((int32_t)(ba % 25u) - 12) * 16 : 0);
         t->dbt = (uint16_t)clamp((int32_t)(step_samples(t, period, t->seq_idx) / CTL), 1, 65535);
     }
-    if (slide_in && !kit && !arp && !many && m && t->p[P_VOICE] == V_POLY) {   /* (0.6.81) a POLY chord sliding into
-                                                         * this one: its notes glide to these */
+    if (slide_in && !kit && !arp && !many && m && trk_vmode(t) == V_POLY) {
+        /* Glide the notes of the previous chord into this one. */
         chord_glide(t, nn, vv, m, sk, tie_span(t, period, len));
         t->seq_n = 0;
         for (i = 0; i < m; i++)
@@ -2001,7 +1998,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
          * 40 ms late, its DEC and REL up to +-20 steps of their knobs (voice_start takes hum_env) */
         uint32_t hv = hum_amt(t, P_HVEL), hg = hv, ht = hv;
         t->hum_env = (int8_t)(hv ? hum_pm(hv * 20u / 127u) : 0);
-        if (hv)
+        if (hv && !(t->engine == ENGI_TB303 && (s->flags & SF_ACCENT)))
             for (i = 0; i < m; i++)
                 vv[i] = (uint8_t)clamp((int32_t)vv[i] + hum_pm(hv * 50u / 127u), 1, 127);
         if (hg && !many)
@@ -2014,9 +2011,8 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
             hdel += (uint32_t)t->mic * step_samples(t, period, t->seq_idx) / 64u;   /* (0.9.1: 64ths) */
     }
     sk0 = sk;                                       /* (the notes the step sounds, strummed or not: seq_notes) */
-    if (!kit && !arp && m > 1u && t->p[P_CSTR] > 0 && t->p[P_VOICE] == V_POLY) {   /* (0.6.84) STRUM: the chord in
-                                                         * one note after another, low to high, as the keys strum it
-                                                         * (the first now, the others by seq_tick); within half the gate */
+    if (!kit && !arp && m > 1u && t->p[P_CSTR] > 0 && trk_vmode(t) == V_POLY) {
+        /* Start the first note now and queue the rest in the first half of the gate. */
         uint32_t g = chord_gap(t), cap = gate / (2u * (m - 1u)), q, w = 0;
         uint8_t ord[4 + NLANE];
         for (q = 0; q < m; q++)
@@ -2046,7 +2042,7 @@ static __attribute__((noinline)) void seq_step(track_t *t, const step_t *s, uint
         t->ss_tch = t->dtch;                        /* (0.8.5: the queued hits keep their TOUCH) */
         gate += hdel;
     }
-    if (!kit && m && t->p[P_VOICE] != V_POLY)      /* (0.9.18) a new note on a mono track cuts a pending spill */
+    if (!kit && m && trk_vmode(t) != V_POLY)      /* (0.9.18) a new note on a mono track cuts a pending spill */
         spill_cut(t);
     t->st_inst = t->step_inst;                      /* (0.9.18) what this step strikes: a spilled hit leaves it out */
     t->st_n = (uint8_t)m;

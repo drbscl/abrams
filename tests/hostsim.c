@@ -80,8 +80,6 @@ static void host_tracks_init(void)                /* as felucca_init: defaults, 
             trk[k].step[i].time = ST_REST;
     }
     song.master_q12 = 4096;
-    if (!lyb_ok)
-        sing_init();                             /* (0.9.0: as felucca_init, VOICE's English generator words) */
     trk_live = NTRK;                             /* (the tests play all six: TRACKS 6) */
 }
 
@@ -102,10 +100,6 @@ static void host_preset_values(track_t *t, uint32_t e, uint32_t pi, const preset
     t->p[P_REL] = p->env[3];
     t->p[P_ED_FLT] = p->fenv;
     t->p[P_VOICE] = PR_MONO(p) ? V_LEGATO : V_POLY;
-    if (ENGINES[e] == &ENG_FORMANT) {             /* (0.8.5) VOICE's words: LANG, LYRIC (ui.c apply_preset_to) */
-        t->p[P_VLANG] = (int16_t)(p->xp & 3u);
-        t->p[P_VLYR] = (int16_t)(p->xp >> 2);
-    }
     for (i = 0; i < 4u; i++)
         t->p[P_DIST + i] = (int16_t)(p->fx[i] ? p->fx[i] - 1 : FX_DEF[i]);
     fm6_track_loaded(t);                          /* FM6: the preset's patch (ui.c apply_preset_to) */
@@ -785,7 +779,7 @@ static int tracks_test(const char *dir)
             fail++;
     }
     printf("tracks: WAVs in %s: %s (mix), %s, %s, %s, %s, steal.wav, engine_switch.wav\n", dir, SOLO[0], SOLO[1], SOLO[2], SOLO[3], SOLO[4]);
-    /* one part: every preset with 8 held notes (the engine's cap: VOICE 4); the worst one */
+    /* One part: every preset with 8 held notes (or the engine's cap); the worst one. */
     for (e = 0; e < NENGINES; e++)
         for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
             uint8_t parts[NPART][3] = {{(uint8_t)e, (uint8_t)pi, 8}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
@@ -805,14 +799,16 @@ static int tracks_test(const char *dir)
         if (eng_ok(e))
             printf(" %s %s %.1f%s", ENGINES[e]->name, ENGINES[e]->presets[heavy[e]].name, best_e[e],
                    e + 1u < NENGINES ? "," : "\n");
-    {   /* FM (DIGITAL with FELUCCA_FM4, else FM6), PHASE, VOICE (their heaviest presets) and drums on part 4 at once:
-         * 3 + 3 + 2 notes and the hits in the budget of 8 */
+    {   /* FM (DIGITAL with FELUCCA_FM4, else FM6), PHASE, WHEEL and drums: 3 + 3 + 2 notes and the hits. */
         const uint8_t fm = FELUCCA_FM4 ? ENGI_DIGITAL : ENGI_FM6;
-        uint8_t parts[NPART][3] = {{fm, (uint8_t)heavy[fm], 3}, {2, (uint8_t)heavy[2], 3}, {5, (uint8_t)heavy[5], 2},
-                                   {ENGI_DRUM, 0, DRUM_HITS}};
-        uint8_t full[NPART][3] = {{fm, (uint8_t)heavy[fm], 8}, {2, (uint8_t)heavy[2], 8}, {5, (uint8_t)heavy[5], 4},
-                                  {ENGI_DRUM, 0, DRUM_HITS}};
-        uint8_t vv[NPART][3] = {{5, (uint8_t)heavy[5], 4}, {5, (uint8_t)heavy[5], 4}, {0, 0, 0}, {0, 0, 0}};
+        uint8_t parts[NPART][3] = {{fm, (uint8_t)heavy[fm], 3},
+                                   {ENGI_PHASE, (uint8_t)heavy[ENGI_PHASE], 3},
+                                   {ENGI_WHEEL, (uint8_t)heavy[ENGI_WHEEL], 2}, {ENGI_DRUM, 0, DRUM_HITS}};
+        uint8_t full[NPART][3] = {{fm, (uint8_t)heavy[fm], 8},
+                                  {ENGI_PHASE, (uint8_t)heavy[ENGI_PHASE], 8},
+                                  {ENGI_WHEEL, (uint8_t)heavy[ENGI_WHEEL], 4}, {ENGI_DRUM, 0, DRUM_HITS}};
+        uint8_t vv[NPART][3] = {{ENGI_FM6, (uint8_t)heavy[ENGI_FM6], 4},
+                                {ENGI_FM6, (uint8_t)heavy[ENGI_FM6], 4}, {0, 0, 0}, {0, 0, 0}};
         uint8_t idle[NPART][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {ENGI_DRUM, 0, DRUM_HITS}};
         uint32_t bm2 = 0, bm3 = 0;
         double two_voice, none;
@@ -821,11 +817,11 @@ static int tracks_test(const char *dir)
         two_voice = tracks_cost(vv, &bm3);
         none = tracks_cost(idle, 0);
         printf("tracks: worst single part: %s %s %.1f ns\n", ENGINES[worst_e]->name, ENGINES[worst_e]->presets[worst_p].name, worst);
-        printf("tracks: %s + PHASE + VOICE + drums, 3 + 3 + 2 notes: %.1f ns (%.2f x the worst single part), "
+        printf("tracks: %s + PHASE + WHEEL + drums, 3 + 3 + 2 notes: %.1f ns (%.2f x the worst single part), "
                "%u voices\n", ENGINES[fm]->name, four, four / worst, bm);
         printf("tracks: the same, 8 + 8 + 4 notes asked for (budget keeps %u): %.1f ns (%.2f x)\n", bm2, four_full,
                four_full / worst);
-        printf("tracks: two VOICE parts, 4 + 4 voices (the heaviest 8 the budget allows): %.1f ns (%.2f x); "
+        printf("tracks: two FM6 parts, 4 + 4 voices (the heaviest 8 the budget allows): %.1f ns (%.2f x); "
                "no notes but the drums (buses, 3 idle parts): %.1f ns\n", two_voice, two_voice / worst, none);
         if (bm > NVOICE || bm2 > NVOICE || bm3 > NVOICE)
             fail++;
@@ -836,7 +832,12 @@ static int tracks_test(const char *dir)
 
 int main(int argc, char **argv)
 {
-    int eng = argc > 1 ? atoi(argv[1]) : 0, preset = argc > 2 ? atoi(argv[2]) : 4;
+    uint32_t eng = eng_idx(argc > 1 ? (uint32_t)atoi(argv[1]) : ENGI_ANALOG);
+    int preset = argc > 2 ? atoi(argv[2]) : 4;
+    if (eng_gone(eng)) {
+        eng = eng_live(eng);
+        preset = 0;
+    }
     int mono = argc > 3 ? atoi(argv[3]) : 1;
     const char *out = argc > 4 ? argv[4] : "out.wav";
     uint32_t i, frames = FS * (getenv("SWEEP") ? 4 : 2), f, nk = 0;

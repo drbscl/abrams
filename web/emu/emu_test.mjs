@@ -3,12 +3,11 @@
 // The browser build (build/emu/felucca.wasm, web/emu/felucca_web.c) in Node, as the worklet runs it. After X0X's
 // tests/host/emu_test.mjs (charlesvestal/fm1-x0x, GPL-3.0).
 //   node web/emu/emu_test.mjs build/emu/felucca.wasm [NATIVE.f32]
-// Checks: it boots (splash, then HOME on the screen, the HOME LED; the power-on LED sweep under the splash, over by
-// 1 s), a held key sounds and lights its LED, PLAY
+// Checks: it boots (splash, then HOME on the screen, the HOME LED), a held key sounds and lights its LED, PLAY
 // starts the sequencer (PLAY's green LED), a user preset saved from the panel (SAVE, OCT+, OCT+) reaches the flash,
 // and the flash sectors kept as the page keeps them bring it back in a fresh instance; the same gestures twice
 // give the same audio (deterministic), with NATIVE.f32 (web/emu/native_check.c) the native build's, bit for bit.
-// Then the cost: 1 s of a heavy song (FM6, TRIO, VOICE chords, DRUM) against real time (BENCH_MAX, default 0.5:
+// Then the cost: 1 s of a heavy song (FM6, ANALOG, PHASE chords, DRUM-X) against real time (BENCH_MAX, default 0.5:
 // fails above half of real time on this machine).
 import fs from "fs";
 import { storeSectors, restoreSectors } from "./worklet.js";
@@ -54,23 +53,15 @@ const colours = (fb) => new Set(fb).size;
 
 // ---- boot, keys, screen, LEDs
 const a = await device(null);
+const splash = a.screen();
 a.render(200);
-const splash = colours(a.screen());
-{ // the power-on LED sweep (hal/fm1_led_anim.h) under the splash: at 200 ms its head on the middle of the keyboard, the
-  // keys it passed glowing (DIM HI), the ones ahead dark, the buttons not yet; the UI's LEDs untouched until it ends
-  const p = a.ex.web_anim_levels(), lv = p ? Array.from(new Uint8Array(a.mem.buffer, p, 41)) : [];
-  const keys = lv.slice(14), head = keys.indexOf(Math.max(...keys.map((q) => q & 127)) | 128);
-  check(`power-on LED sweep: at 200 ms the head on key ${head}, glow behind, dark ahead, buttons dark`,
-        lv.length === 41 && head >= 8 && head <= 18 && keys.slice(0, head - 6).every((q) => q === 128) &&
-        keys.slice(head + 3).every((q) => q === 0) && lv.slice(0, 14).every((q) => q === 0) &&
-        a.ex.web_lit_keys() === 0 && a.ex.web_lit_buttons() === 0);
-}
-a.render(800);
-check("  over by 1 s (~0.70 s)", a.ex.web_anim_levels() === 0);
-a.render(1200);                                               // (JIANT 0.5: the signature written, then held: ~2 s)
+check("the splash stays static", colours(splash) > 1 && a.screen().every((pixel, i) => pixel === splash[i]));
+check("LEDs stay dark during the splash", a.ex.web_lit_keys() === 0 && a.ex.web_lit_buttons() === 0 &&
+      a.ex.web_dim_keys() === 0 && a.ex.web_dim_buttons() === 0);
+a.render(300);
 const home = a.screen();
 check(`boots: the splash, then HOME (${colours(home)} colours), the HOME LED lit`,
-      splash > 1 && colours(home) > 4 && (a.ex.web_lit_buttons() >> B.HOME & 1) === 1);
+      colours(home) > 4 && (a.ex.web_lit_buttons() >> B.HOME & 1) === 1);
 check("silent at rest", a.peak === 0);
 a.ex.web_keys(1 << 7);                                        // C4
 a.render(300);
@@ -143,17 +134,23 @@ check("a fresh instance with the kept sectors has it; one without does not",
       b.ex.web_test_user_preset(0) === 1 && c.ex.web_test_user_preset(0) === 0);
 
 // ---- deterministic: the same gestures, the same samples
-async function song() {
+async function song(skip = 0) {
   const d = await device(null);
   d.render(500);
   d.ex.web_test_heavy();
+  d.ex.web_mix_skip(skip);
   d.tap(B.PLAY);
   d.rec = true;
   d.render(2000);
   return d;
 }
 const s1 = await song(), s2 = await song();
-check(`the heavy song plays (peak ${s1.peak.toFixed(3)}), twice the same samples`, s1.peak > 0.05 && s1.sig === s2.sig);
+check(`the six-engine song plays (peak ${s1.peak.toFixed(3)}), with headroom and repeatable audio`,
+      s1.peak > 0.05 && s1.peak < 0.99 && s1.sig === s2.sig);
+for (const [i, name] of ["TR-808", "TR-909", "TB-303", "JUNO-106", "PROPHET-5", "FM6"].entries()) {
+  const stem = await song(63 ^ (1 << i));
+  check(`${name} plays in its own stem while the other tracks continue running`, stem.peak > 0.002 && stem.sig !== s1.sig);
+}
 if (nativePath) {                                             // web/emu/native_check.c: the same song, built with cc
   const nat = new Float32Array(new Uint8Array(fs.readFileSync(nativePath)).buffer);
   const web = s1.samples;
@@ -171,6 +168,6 @@ for (let i = 0; i < 3; i++) {
   best = Math.min(best, performance.now() - t0);
 }
 const ratio = best / 1000, max = +(process.env.BENCH_MAX || 0.5);
-check(`1 s of the heavy song (FM6 TRIO VOICE chords + DRUM) in ${best.toFixed(1)} ms: ${(ratio * 100).toFixed(1)} % of real time`, ratio < max);
+check(`1 s of the six-engine song in ${best.toFixed(1)} ms: ${(ratio * 100).toFixed(1)} % of real time`, ratio < max);
 console.log(fails ? `emu: ${fails} FAILED` : "emu: all ok");
 process.exit(fails ? 1 : 0);

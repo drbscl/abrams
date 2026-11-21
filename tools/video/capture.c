@@ -400,9 +400,8 @@ int main(int argc, char **argv)
             nsamp += n;
         }
         host_ticks += 1000000u / FPS; fm1_ms += 1000u / FPS;
-        if (t < SPLASH_BEATS * BEAT_S) {                 /* the power-on splash: the signature written */
-            if (f == 0) { spl_anim = 1; draw_splash(); }
-            splash_write((uint32_t)(t * 1000.0));
+        if (t < SPLASH_BEATS * BEAT_S) {                 /* the static power-on splash */
+            if (f == 0) draw_splash();
         } else {
             static int first = 1;
             if (first) { ui.force = 1; first = 0; }

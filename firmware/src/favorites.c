@@ -7,23 +7,32 @@ typedef struct {
     uint32_t user, filter;
 } favorites_t;
 static favorites_t favorites;
+/* Appended engines use high bytes of retired rows, beyond any of their factory presets.
+ * This keeps PER4 and the backup protocol unchanged. Each new bank can star its first eight presets. */
+static uint8_t *favorite_factory_byte(uint32_t engine, uint32_t preset)
+{
+    static const uint8_t retired_row[] = {ENGI_VOICE, ENGI_ANIMAL, ENGI_PHYS, ENGI_TRIO, ENGI_GRAIN};
+    if (engine >= ENGI_TB303 && engine < NENGINES)
+        return preset < 8u ? &favorites.factory[retired_row[engine - ENGI_TB303]][31] : 0;
+    return engine < ENGI_PREFS && preset < 256u ? &favorites.factory[engine][preset / 8u] : 0;
+}
 static int favorite_has(uint32_t engine, uint32_t preset)
 {
     if (engine == NENGINES)
         return preset < UP_SLOTS && ((favorites.user >> preset) & 1u);
-    return engine < NENGINES && engine < 16u && preset < 256u &&
-        ((favorites.factory[engine][preset / 8u] >> (preset % 8u)) & 1u);
+    const uint8_t *b = favorite_factory_byte(engine, preset);
+    return b && ((*b >> (preset % 8u)) & 1u);
 }
 static int favorite_set(uint32_t engine, uint32_t preset, int on)
 {
-    if (engine > NENGINES || (engine == NENGINES ? preset >= UP_SLOTS : engine >= 16u || preset >= 256u))
+    uint8_t *b = engine == NENGINES ? 0 : favorite_factory_byte(engine, preset);
+    if (engine == NENGINES ? preset >= UP_SLOTS : !b)
         return 0;
     if (favorite_has(engine, preset) == !!on) return 0;
     if (engine == NENGINES) {
         if (on) favorites.user |= 1u << preset;
         else favorites.user &= ~(1u << preset);
     } else {
-        uint8_t *b = &favorites.factory[engine][preset / 8u];
         if (on) *b |= (uint8_t)(1u << (preset % 8u));
         else *b &= (uint8_t)~(1u << (preset % 8u));
     }

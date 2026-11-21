@@ -82,21 +82,11 @@
  * every idle key and button is at the mid level: all of them lit in one frame of eight drew a current pulse at
  * ~114 Hz, heard from the speaker once the music stopped). An LED lit does not need it; one breathing and mid is lit
  * on the mid frames as well.
- * The power-on sweep (1.1, hal/fm1_led_anim.h: a light running over the keys, then the buttons): a level per LED,
- * 0..64 /64 of lit, as whole lit frames, each LED its own first order sigma-delta (lit when its sum passes 64: the
- * lit frames as evenly spread as can be, a dark run at most 64 / level frames, <= 16 (~18 ms, ~57 Hz) from the
- * lowest, 4 /64), the glow under them (an LED in both is lit) and the glow alone for the faint end. fm1_led_anim_start
- * (main.c, at boot) hands it fm1_led and fm1_led_dim; once a frame the tick that latched column 0 writes them for
- * the next frame (~41 levels: a table, a multiply, a shift each) after it lit column 0, and lights column 0 again
- * with them; after FM1_ANIM_FRAMES (~0.70 s), or at once when a key or a button is down, the last picture (the idle
- * glow or dark) stays and fm1_led_anim_on() goes 0: the UI writes the LEDs from then (ui_input.c ui_leds). Idle:
- * one byte tested a frame (in the branch the frame end already takes), the writes as before.
  */
 #pragma once
 #include <stdint.h>
 #include "fm1_time.h"
 #include "fm1_gpio.h"
-#include "fm1_led_anim.h"
 
 #ifndef FM1_INPUT_IDLE
 #define FM1_INPUT_IDLE() ((void)0)
@@ -467,53 +457,6 @@ static void fm1__breath_frame(void)               /* (a new frame, before column
         fm1__br_lv = 256u;
     }
 }
-/* the power-on sweep (hal/fm1_led_anim.h; see top): while it runs (fm1__an_f = its frame + 1) it owns fm1_led and
- * fm1_led_dim (the UI leaves them alone: fm1_led_anim_on), once a frame from the scan, at the end of the tick that
- * lights column 0 (after the lit write: no on-time lost; column 0 written again with the new frame's). Not inlined:
- * the tick's own code (its registers, its stack) stays as it was, a call in a branch never taken once it is over */
-static uint16_t fm1__an_f;
-static uint8_t fm1__an_glow, fm1__an_cb[FM1_NKEY], fm1__an_acc[FM1_NKEY];   /* each LED: column << 3 | row, its sigma-delta */
-static __attribute__((noinline)) void fm1__anim_frame(void)
-{
-    uint32_t f = fm1__an_f - 1u, i;
-    uint8_t l[FM1_NCOL] = {0}, d[FM1_NCOL] = {0};
-    if (fm1_in.notes | fm1_in.buttons)            /* a key or a button down: done, the UI's at once */
-        f = FM1_ANIM_FRAMES;
-    for (i = 0; i < FM1_NKEY; i++) {
-        uint32_t q = fm1_anim_level(f, i, fm1__an_glow), cb = fm1__an_cb[i], a = fm1__an_acc[i] + (q & 0x7Fu);
-        uint32_t m = 1u << (cb & 7u);
-        if (a >= FM1_ANIM_FULL) {                  /* lit frames: q of 64, a first order sigma-delta each */
-            a -= FM1_ANIM_FULL;
-            l[cb >> 3] |= (uint8_t)m;
-        }
-        if (q & FM1_ANIM_GLOW)
-            d[cb >> 3] |= (uint8_t)m;
-        fm1__an_acc[i] = (uint8_t)a;
-    }
-    for (i = 0; i < FM1_NCOL; i++) {
-        fm1_led_dim[i] = d[i];
-        fm1_led[i] = f >= FM1_ANIM_FRAMES ? 0u : l[i];
-    }
-    fm1__an_f = (uint16_t)(f >= FM1_ANIM_FRAMES ? 0u : f + 2u);   /* (the last picture stays for the UI to take over) */
-    fm1__led_lines(FM1__LIT(0u));                  /* column 0, lit a moment ago with the last frame's: this one's */
-}
-/* start the sweep (main loop, before the scan runs or with it): `glow` the idle glow is on (MENU > LEDS DIM HI / LO) */
-static void fm1_led_anim_start(uint32_t glow)
-{
-    uint32_t i, r, c;
-    for (i = 0; i < FM1_NKEY; i++)
-        for (r = 1; r < 5u; r++)
-            for (c = 0; c < FM1_NCOL; c++)
-                if (FM1_KEYMAP[r][c] == (int8_t)i)
-                    fm1__an_cb[i] = (uint8_t)(c << 3 | r);
-    for (i = 0; i < FM1_NKEY; i++)
-        fm1__an_acc[i] = FM1_ANIM_FULL / 2u;
-    for (c = 0; c < FM1_NCOL; c++)
-        fm1_led[c] = fm1_led_dim[c] = fm1_led_breath[c] = fm1_led_mid[c] = fm1_led_hi[c] = 0;
-    fm1__an_glow = glow != 0u;
-    fm1__an_f = 1;
-}
-static int fm1_led_anim_on(void) { return fm1__an_f != 0u; }
 static void fm1_input_tick(void)
 {
     uint32_t p = fm1__tick_col, n = p + 1u == FM1_NCOL ? 0u : p + 1u;
@@ -574,11 +517,8 @@ static void fm1_input_tick(void)
     fm1__led_lines(FM1__LIT(n));
     fm1__tick_col = (uint8_t)n;
     fm1__keys(p);                                  /* its keys now: no wait for the frame's end */
-    if (n == 0u) {
+    if (n == 0u)
         fm1__frame();
-        if (fm1__an_f)                             /* the power-on sweep: the next frame's picture */
-            fm1__anim_frame();
-    }
     g = fm1_ticks() - t0;
     fm1_in_stat.cost_sum += g;
     fm1_in_stat.ticks++;

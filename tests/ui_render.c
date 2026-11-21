@@ -166,13 +166,9 @@ static void hk_icon(int32_t x, int32_t y, uint32_t size, uint32_t id);   /* (aft
 #define GFX_HOOK_PEN(y, f) (al_n ? (al_cy0 = (y) + cv_oy + ag((f), glyph((f), 'H')).by, al_cy1 = al_cy0 + ag((f), glyph((f), 'H')).bh) : 0)
 #define GFX_HOOK_ITEM(x0, y0, x1, y1) al_item(x0, (y0) + cv_oy, x1, (y1) + cv_oy, 1, "cushion")
 #define GFX_HOOK_ICON(x, y, size, id) hk_icon(x, (y) + cv_oy, size, id)
-static char splash_seen[96];                    /* the splash scene: its texts as drawn, '|' between (draw) */
-static uint8_t in_splash;
 static void hk_text(int32_t x0, int32_t y0, int32_t x1, int32_t y1, const char *s, uint32_t flags)
 {
     al_text(x0, y0, x1, y1, s, flags);
-    if (in_splash && strlen(splash_seen) + strlen(s) + 2u < sizeof splash_seen)
-        snprintf(splash_seen + strlen(splash_seen), sizeof splash_seen - strlen(splash_seen), "%s%s", splash_seen[0] ? "|" : "", s);
     n_text++;
     if (npend >= 256u) return;
     pend[npend] = (rbox_t){(int16_t)x0, (int16_t)y0, (int16_t)x1, (int16_t)y1, (uint8_t)flags, {0}};
@@ -623,7 +619,6 @@ static void drum(uint32_t kit)
     trk[3].p[P_SLEN] = 32;
 }
 static void eng(uint32_t e) { set_engine_of(TSEL, e); }
-#define ENGI_VOICE_UI 5u                         /* (0.8.5) VOICE (engines.c ENGINES[5]) */
 /* the FM engine of the FM screens: DIGITAL with FELUCCA_FM4, else FM6 (DIGITAL retired: its own screens, the OP ENV /
  * OP LEVEL pages and the algorithm charts, exist only there: fm4_screen) */
 #define E_FM (FELUCCA_FM4 ? ENGI_DIGITAL : ENGI_FM6)
@@ -645,7 +640,6 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        /* (0.9.18: S_SEQ_BAR, S_SEQ_BAR_DRUM gone with the page) */
        S_NAME_USER, S_NAME_TYPING, S_NAME_123, S_NAME_EMPTY, S_NAME_FULL, S_NAME_PLAYING, S_PROJECT_NAMED, S_SONG_NAMED,
        S_USER_FOOT,
-       S_WORDS, S_WORDS_EN, S_WORDS_JA, S_WORDS_EDIT, S_WORDS_OFF, S_NAME_LYRIC, S_NAME_LYRIC_LONG,
        S_ROLL_EMPTY, S_ROLL_ACID, S_ROLL_CHORDS, S_ROLL_TIES, S_ROLL_LEN32, S_ROLL_HIGH, S_ROLL_LOW, S_ROLL_WIDE, S_ROLL_PLAYING,
        S_ROLL_LOCKS, S_ROLL_LOCK_HELD, S_DRUM_LOCKS, S_DRUM_LOCK_HELD, S_DRUM_LOCK_PAGE, S_MOTION_LOCKS, S_AUTO_LIST, S_AUTO_LIST_ADD, S_AUTO_LIST_DRUM, S_REC_LAYER, S_REC_LAYER_SET, S_REC_LAYER_SONG, S_MACRO_LAYER, S_MSEQ, S_DIST_PAGE, S_DLY2, S_REVERB2, S_CHORUS, S_MASTER, S_LFO_DEST, S_LFO2, S_LFO2_FREE,
        S_COUNTIN, S_COUNTIN2, S_MENU_AUDIO, S_HEAD_PLAY_REC, S_HEAD_REC_OTHER, S_HEAD_BPM_TURN, S_HEAD_BPM_LOCK,
@@ -656,12 +650,15 @@ enum { S_HOME, S_HOME_IDLE, S_MESSAGE, S_MESSAGE_KEY, S_MESSAGE_NOFILE, S_PRESET
        S_ED_FILTER, S_ED_FILTER_BP, S_ED_VOICE2, S_ED_FOCUS, S_ED_FOCUS_MOD, S_ED_OPERATOR,
        S_ENV_TRACKS, S_ENV_TRACKS_DEST, S_ENV_STAGE, S_ENV_STAGE_SUS, S_MSEQ2, S_KEY_CHORD, S_KEY_CHORD_OFF, S_KEY_ARP, S_KEY_ARP2, S_GLO_SENDS, S_MENU_ROW, S_MENU_ROW_LEDS, S_LY_FX_KNOBS, S_LY_FX_STATE, S_LY_GLO_STATE, S_DLG_DICE_SOUND, S_DLG_DICE_SEQ, S_DLG_DICE_FX, S_DLG_MUT_BACK,
        S_DRUM_X4, S_DRUM_GHOST, S_DRUM_OCT_UP, S_DRUM_OCT_DN, S_COMP_TOUCH, S_COMP_EVEN, S_COMP_SEL, S_COMP_SEL_DRUM, S_COMP_JUMP, S_GEN_EXPLORE,
-       S_VX_HEAD_A, S_VX_HEAD_I, S_VX_HEAD_U, S_VX_HEAD_S, S_VX_HEAD_M, S_VX_HEAD_K, S_VX_HEAD_T, S_VX_HEAD_F, S_VX_HEAD_VOWEL,
-       S_VX_HEAD_HOME, S_VX_HEAD_QUIET, S_VX_BIRD, S_VX_CMOS, S_VX_INSECT, S_VX_WING, S_VX_MAMMAL, S_VX_MORPH_IB, S_VX_MORPH_BM,
-       S_VX_ANIMAL_HOME, S_VX_KIT, S_VX_KIT_HITS, S_VX_KIT_GHOST, S_VX_KIT_HOME, S_VX_KIT_MUTED,
+       S_VX_KIT, S_VX_KIT_HITS, S_VX_KIT_GHOST, S_VX_KIT_HOME, S_VX_KIT_MUTED,
        S_VX_BUG_BD, S_VX_BUG_SD, S_VX_BUG_CP, S_VX_BUG_CH, S_VX_BUG_OH, S_VX_BUG_TM, S_VX_BUG_RS, S_VX_BUG_CB, S_VX_BUG_GHOST,
        S_VX_BUG_FLAM, S_VX_BUG_RATCH, S_VX_BUG_QUIET,
-       S_V6_ANALOG, S_V6_ANALOG_SQR, S_V6_ANALOG_RING, S_V6_ANALOG_QUIET, S_V6_ANALOG_HOME, S_V6_ANALOG_FULL, S_V6_FM6, S_V6_FM6_ALG32, S_V6_FM6_OP, S_V6_FM6_OP2, S_V6_FM6_ENV, S_V6_FM6_ENV_REL, S_V6_FM6_HOME, S_V6_FM6_FULL, S_V6_WHEEL, S_V6_WHEEL_FAST, S_V6_WHEEL_HOME, S_V6_WHEEL_FULL, S_V6_NOISE, S_V6_NOISE_LFSR, S_V6_NOISE_WHITE, S_V6_NOISE_HOME, S_V6_NOISE_FULL, S_V6_PHASE, S_V6_PHASE_RING, S_V6_PHASE_HOME, S_V6_PHASE_FULL, S_V6_LOFI, S_V6_LOFI_FLOAT, S_V6_LOFI_PLS, S_V6_LOFI_HOME, S_V6_LOFI_FULL, S_V6_VOICE_FULL, S_V6_ANIMAL_FULL, S_VX_TRACT_A_FULL, S_VX_TRACT_M_FULL, S_VX_TRACT_A_EDIT, S_VX_TRACT_M_EDIT, S_VX_TRACT_A_HOME, S_VX_TRACT_M_HOME, S_HOME_MUT, S_HOME_FACES, S_V6_LOFI_4BIT, S_V6_LOFI_4B2, S_V6_LOFI_1BIT, S_V6_LOFI_STEP, S_V6_LOFI_FBK, S_V6_LOFI_MASK, S_V6_LOFI_WRAM, S_V6_LOFI_HP_RES, S_V6_LOFI_COMB_DIST, S_V6_LOFI_BP_LOOP, S_V6_LOFI_FULL_4BIT, S_V6_LOFI_FULL_1BIT, S_V6_LOFI_HOME_4BIT, S_V6_LOFI_HOME_1BIT,
+       S_V6_ANALOG, S_V6_ANALOG_SQR, S_V6_ANALOG_RING, S_V6_ANALOG_QUIET, S_V6_ANALOG_HOME, S_V6_ANALOG_FULL,
+       S_V6_FM6, S_V6_FM6_ALG32, S_V6_FM6_OP, S_V6_FM6_OP2, S_V6_FM6_ENV, S_V6_FM6_ENV_REL, S_V6_FM6_HOME, S_V6_FM6_FULL,
+       S_V6_WHEEL, S_V6_WHEEL_FAST, S_V6_WHEEL_HOME, S_V6_WHEEL_FULL, S_V6_NOISE, S_V6_NOISE_LFSR, S_V6_NOISE_WHITE, S_V6_NOISE_HOME, S_V6_NOISE_FULL,
+       S_V6_PHASE, S_V6_PHASE_RING, S_V6_PHASE_HOME, S_V6_PHASE_FULL, S_V6_LOFI, S_V6_LOFI_FLOAT, S_V6_LOFI_PLS, S_V6_LOFI_HOME, S_V6_LOFI_FULL,
+       S_HOME_MUT, S_HOME_FACES, S_V6_LOFI_4BIT, S_V6_LOFI_4B2, S_V6_LOFI_1BIT, S_V6_LOFI_STEP, S_V6_LOFI_FBK, S_V6_LOFI_MASK,
+       S_V6_LOFI_WRAM, S_V6_LOFI_HP_RES, S_V6_LOFI_COMB_DIST, S_V6_LOFI_BP_LOOP, S_V6_LOFI_FULL_4BIT, S_V6_LOFI_FULL_1BIT, S_V6_LOFI_HOME_4BIT, S_V6_LOFI_HOME_1BIT,
        S_LIVE_RIELES, S_LIVE_RIELES_T3, S_LIVE_MANO, S_LIVE_MANO_KEYS,
        S_MIXER_T4, S_HOME_T4, S_MOCK_HOME, S_MOCK_PRESETS, S_MOCK_SEQ, S_MOCK_DRUM, S_MOCK_MIXER, S_MOCK_DIALOG, S_MOCK_MENU,
        S_TOAST_ENV, S_TOAST_MUTATE, S_TOAST_MUTATE_HINT, S_TOAST_MOTION, S_TOAST_MOTION_LOCKS, S_TOAST_PUNCH, S_TOAST_AUTO_LIST,
@@ -682,7 +679,6 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "lente_step_long",
     "name_user", "name_typing", "name_123", "name_empty", "name_full", "name_playing", "project_named", "song_named",
     "user_foot",
-    "words", "words_en", "words_ja", "words_edit", "words_off", "name_lyric", "name_lyric_long",
     "roll_empty", "roll_acid", "roll_chords", "roll_ties", "roll_len32_p2", "roll_high", "roll_low", "roll_wide", "roll_playing",
     "roll_locks", "roll_lock_held", "drum_locks", "drum_lock_held", "drum_lock_page", "motion_locks", "auto_list", "auto_list_add", "auto_list_drum", "layer_rec", "layer_rec_set", "layer_rec_song", "layer_macro", "mseq", "dist", "dly2", "reverb2", "chorus", "master", "lfo_dest", "lfo2", "lfo2_free",
     "countin", "countin_2bars", "menu_audio", "head_play_rec", "head_rec_other", "head_bpm_turn", "head_bpm_lock",
@@ -694,12 +690,15 @@ static const char *const S_NAME[S_COUNT] = {"home", "home_idle", "message", "mes
     "ed_filter", "ed_filter_bp", "ed_voice2", "ed_focus", "ed_focus_mod", "ed_operator",
     "env_tracks", "env_tracks_dest", "env_stage", "env_stage_sus", "mseq2", "key_chord", "key_chord_off", "key_arp", "key_arp2", "glo_sends", "menu_row", "menu_row_leds", "ly_fx_knobs", "ly_fx_state", "ly_glo_state", "dlg_dice_sound", "dlg_dice_seq", "dlg_dice_fx", "dlg_mut_back",
     "drum_hit_x4", "drum_hit_ghost", "drum_oct_x8", "drum_oct_flam", "comp_touch", "comp_echo_even", "comp_sel", "comp_sel_drum", "comp_jump", "gen_explore",
-    "vx_head_a", "vx_head_i", "vx_head_u", "vx_head_s", "vx_head_m", "vx_head_k", "vx_head_t", "vx_head_f", "vx_head_vowel",
-    "vx_head_home", "vx_head_quiet", "vx_bird", "vx_cmos", "vx_insect", "vx_wing", "vx_mammal", "vx_morph_insect_bird", "vx_morph_bird_mammal",
-    "vx_animal_home", "vx_kit", "vx_kit_hits", "vx_kit_ghost", "vx_kit_home", "vx_kit_muted",
+    "vx_kit", "vx_kit_hits", "vx_kit_ghost", "vx_kit_home", "vx_kit_muted",
     "vx_bug_bd", "vx_bug_sd", "vx_bug_cp", "vx_bug_ch", "vx_bug_oh", "vx_bug_tm", "vx_bug_rs", "vx_bug_cb", "vx_bug_ghost",
     "vx_bug_flam", "vx_bug_ratchet", "vx_bug_quiet",
-    "v6_analog", "v6_analog_sqr", "v6_analog_ring", "v6_analog_quiet", "v6_analog_home", "v6_analog_full", "v6_fm6", "v6_fm6_alg32", "v6_fm6_op", "v6_fm6_op2", "v6_fm6_env", "v6_fm6_env_rel", "v6_fm6_home", "v6_fm6_full", "v6_wheel", "v6_wheel_fast", "v6_wheel_home", "v6_wheel_full", "v6_noise", "v6_noise_lfsr", "v6_noise_white", "v6_noise_home", "v6_noise_full", "v6_phase", "v6_phase_ring", "v6_phase_home", "v6_phase_full", "v6_lofi", "v6_lofi_float", "v6_lofi_pls", "v6_lofi_home", "v6_lofi_full", "v6_voice_full", "v6_animal_full", "vx_tract_a_full", "vx_tract_m_full", "vx_tract_a_edit", "vx_tract_m_edit", "vx_tract_a_home", "vx_tract_m_home", "home_mutate", "home_faces", "v6_lofi_4bit", "v6_lofi_4b2", "v6_lofi_1bit", "v6_lofi_step", "v6_lofi_fbk", "v6_lofi_mask", "v6_lofi_wram", "v6_lofi_hp_res", "v6_lofi_comb_dist", "v6_lofi_bp_loop", "v6_lofi_full_4bit", "v6_lofi_full_1bit", "v6_lofi_home_4bit", "v6_lofi_home_1bit",
+    "v6_analog", "v6_analog_sqr", "v6_analog_ring", "v6_analog_quiet", "v6_analog_home", "v6_analog_full",
+    "v6_fm6", "v6_fm6_alg32", "v6_fm6_op", "v6_fm6_op2", "v6_fm6_env", "v6_fm6_env_rel", "v6_fm6_home", "v6_fm6_full",
+    "v6_wheel", "v6_wheel_fast", "v6_wheel_home", "v6_wheel_full", "v6_noise", "v6_noise_lfsr", "v6_noise_white", "v6_noise_home", "v6_noise_full",
+    "v6_phase", "v6_phase_ring", "v6_phase_home", "v6_phase_full", "v6_lofi", "v6_lofi_float", "v6_lofi_pls", "v6_lofi_home", "v6_lofi_full",
+    "home_mutate", "home_faces", "v6_lofi_4bit", "v6_lofi_4b2", "v6_lofi_1bit", "v6_lofi_step", "v6_lofi_fbk", "v6_lofi_mask",
+    "v6_lofi_wram", "v6_lofi_hp_res", "v6_lofi_comb_dist", "v6_lofi_bp_loop", "v6_lofi_full_4bit", "v6_lofi_full_1bit", "v6_lofi_home_4bit", "v6_lofi_home_1bit",
     "live_rieles", "live_rieles_t3", "live_mano", "live_mano_keys",
     "mixer_tracks4", "home_tracks4", "mock_home", "mock_presets", "mock_seq", "mock_drum", "mock_mixer", "mock_dialog", "mock_menu",
     "toast_env", "toast_mutate", "toast_mutate_hint", "toast_motion", "toast_motion_locks", "toast_punch", "toast_auto_list",
@@ -908,67 +907,6 @@ static void vx_run(uint32_t blocks)
             scope_buf[scope_w++ & (SCOPE_N - 1u)] = (int16_t)clamp(o[2u * i], -32768, 32767);
     }
 }
-static void vx_phon(uint32_t ph, int32_t peak)
-{
-    sing_t *g = &sing[song.sel];
-    const phon_t *P = &PHON[ph];
-    eng(ENGI_VOICE_UI);
-    TSEL->p[P_VLANG] = LG_ES;
-    memset(g, 0, sizeof *g);
-    g->lang = LG_ES; g->live = 1; g->np = 1; g->nu = 0; g->cd = 1; g->i = 0; g->ph[0] = (uint8_t)ph; g->st = 1;
-    g->f[0] = (int16_t)(P->f1 ? P->f1 : 500); g->f[1] = (int16_t)(P->f1 ? P->f2 : 1500); g->f[2] = (int16_t)(P->f1 ? P->f3 : 2500);
-    g->gv = (int16_t)(P->av << 7); g->gf = (int16_t)(P->af << 7); g->ga = (int16_t)(P->cls == PC_ASP ? 14000 : 0);
-    str_cpy(g->w, "voz", sizeof g->w);
-    TSEL->peak = peak;
-    vxs.init = 0;
-    memset(vxs.fr, 0xFF, sizeof vxs.fr);   /* (its level read afresh at the first frame drawn) */
-    go_title("EDIT 1");
-}
-/* (0.9.9) VOICE's tract sung a while (the mock-up's time running: the nod struck at the vowel's onset, the pulses up the
- * tube and the waves out on their way): ph0 for n0 frames of 33 ms, then ph for n, at peak; full: the whole panel (SCOPE
- * OFF), home: HOME's BEING */
-static void vx_sing(uint32_t ph0, uint32_t n0, uint32_t ph, uint32_t n, int32_t peak, int full, int home)
-{
-    sing_t *g = &sing[song.sel];
-    uint32_t i, ms = fm1_ms, fr = ui.frame;              /* (the clock and the frame put back after: the scenes after
-                                                          * these see the time they always did) */
-    vx_phon(ph0, peak);
-    for (i = 0; i < n0 + n; i++) {
-        const phon_t *P = &PHON[i < n0 ? ph0 : ph];
-        g->ph[0] = (uint8_t)(i < n0 ? ph0 : ph);
-        g->f[0] = (int16_t)(P->f1 ? P->f1 : 500); g->f[1] = (int16_t)(P->f1 ? P->f2 : 1500);
-        g->gv = (int16_t)(P->av << 7); g->gf = (int16_t)(P->af << 7);
-        TSEL->peak = peak;
-        ui.frame++;
-        fm1_ms += 33u;
-        cv_begin(240, 140, T_SURF);
-        vx_draw(TSEL, 4, 2, 232, 136, -1);
-    }
-    fm1_ms = vxs.ms[0] = ms;
-    ui.frame = vxs.fr[0] = fr;
-    TSEL->peak = peak;
-    ui_scope = !full;
-    if (home) { ui.home = 1; ui.hlv = 1; ui.hset[1] = 0; eco.en[song.sel] = 220; }
-}
-static void vx_animal_scene(const char *pre, int32_t size)
-{
-    uint32_t e = ENGI_ANIMAL, k;
-    eng(e);
-    for (k = 0; k < ENGINES[e]->npresets; k++)
-        if (!strcmp(ENGINES[e]->presets[k].name, pre)) apply_preset_to(TSEL, k);
-    if (size >= 0) TSEL->p[P_E3] = (int16_t)size;
-    TSEL->engine = TSEL->eng_req;
-    vxs.w[1] = 0;
-    memset(vxs.fr, 0xFF, sizeof vxs.fr);
-    song.playing = 0;
-    song.master_q12 = 4096;
-    for (k = 0; k < NTRK; k++) if (k != song.sel) trk[k].p[P_MUTE] = 1;
-    vx_run(40);                                   /* (the engine switched: its fade done) */
-    trk_note_on(TSEL, 72, 120);
-    vx_run(size == -2 ? 40 : 120);
-    TSEL->peak = 7000;
-    go_title("EDIT 1");
-}
 static void vx_kit_scene(uint32_t lanes, uint32_t dm)
 {
     static const uint8_t N[8] = {36, 38, 39, 42, 46, 45, 37, 49};
@@ -1036,6 +974,7 @@ static void v6_scene(uint32_t e, const char *pre, const char *page, const int16_
         TSEL->peak = 7000;
     } else
         memset(scope_buf, 0, sizeof scope_buf);
+    c -= 2u;                                            /* retained cache slots start at DRUM */
     vx_age(TSEL, c, 0);                                  /* (the note seen, age ms ago) */
     vxs.nms[c] = fm1_ms - age;
     vxs.mt[c] = 30u * 256u * 3u + c * 977u;
@@ -1213,21 +1152,17 @@ static void setup(int s)
     case S_MIXER_T4:                             /* (0.6.22) TRACKS 4: T5, T6 asleep, grey, OFF */
         go_page(GR_TRK); trk_live = 4; break;
     case S_HOME_T4: trk_live = 4; break;
-    case S_HOME_MUT: {                           /* (0.9.7) HOME A: MUTATE on, one landed on T2 (it looks up, its number white,
-                                                  * its ring opening), T5 asleep */
+    case S_HOME_MUT: {                           /* HOME: mutation on T2, T5 muted */
         uint32_t k;
         for (k = 0; k < NTRK; k++) { trk[k].peak = (int32_t)(1200u + k * 1100u); trk[k].p[P_MSND] = 1; }
         trk[4].p[P_MUTE] = 1;
         mut_flash[1] = 7;
         break;
     }
-    case S_HOME_FACES: {                         /* (0.9.7) HOME A: the faces: T1 hit just now (its eyes shut), the others
-                                                  * quiet .. loud (their mouths, their colours), T6 muted (asleep) */
+    case S_HOME_FACES: {                         /* HOME's legacy screenshot name: T1 clips, T6 muted */
         uint32_t k;
         for (k = 0; k < NTRK; k++) { mut_flash[k] = 0; trk[k].peak = (int32_t)(k * 1700u); }
-        trk[0].peak = 3500;
-        eco.en[0] = 128;
-        eco_fc.ms[0] = (uint16_t)fm1_ms;
+        trk[0].peak = 40000;
         trk[5].p[P_MUTE] = 1;
         break;
     }
@@ -1332,7 +1267,7 @@ static void setup(int s)
     case S_EDIT_DIGITAL: eng(E_FM); go_title("EDIT 1"); break;
     case S_OP_ENV: eng(1); go_title("OP1 ENV"); break;
     case S_EDIT_WHEEL: eng(7); go_title("EDIT 1"); ui.hot_col = 1; ui.hot_t = 30; break;
-    case S_EDIT_SAMPLE: eng(5); go_title("EDIT 1"); break;   /* (JIANT: SAMPLE retired; VOICE in its place) */
+    case S_EDIT_SAMPLE: eng(ENGI_PHASE); go_title("EDIT 1"); break;
     case S_EDIT_GRAIN: eng(11); go_title("EDIT 2"); break;   /* (GRAIN retired: NOISE's second page) */
     case S_ALG1: case S_ALG2: case S_ALG3: case S_ALG4: case S_ALG5: case S_ALG6: case S_ALG7: case S_ALG8:
         eng(1); TSEL->p[P_E0] = (int16_t)(s - S_ALG1);      /* the 8 DIGITAL charts; FB on the odd ones, IDX high .. 0 */
@@ -1702,53 +1637,6 @@ static void setup(int s)
         ui.msg_t = 0;
         break;
     }
-    /* (0.8.5) VOICE's words: EDIT > WORDS singing (TEXT, a consonant sounding; W3 in English; the dice in Japanese),
-     * EDIT 1 singing, WORDS with LANG OFF; the LYRIC typing screen (a short lyric; a long one, its window scrolled) */
-    case S_WORDS: case S_WORDS_EN: case S_WORDS_JA: case S_WORDS_EDIT: {
-        static const char *const W[4][2] = {{"corazon", "la noche es azul y el mar canta para ti"}, {"sunshine", ""},
-                                            {"sakura", ""}, {"strength", "construir estrellas"}};
-        static const uint8_t PH[4][4] = {{PH_S, PH_O, PH_N, 0}, {PH_SH, PH_AA, PH_IH, PH_N}, {PH_K, PH_UJ, 0, 0},
-                                         {PH_S, PH_T, PH_RA, PH_EH}};
-        uint32_t k = s - S_WORDS;
-        sing_t *g = &sing[song.sel];
-        eng(ENGI_VOICE_UI);
-        TSEL->p[P_VLANG] = (int16_t)(k == 1u ? LG_EN : k == 2u ? LG_JA : LG_ES);
-        TSEL->p[P_VLYR] = (int16_t)(k == 1u ? 3 : k == 2u ? 4 : 0);
-        TSEL->p[P_E1] = (int16_t)(k == 1u ? 8 : 64);
-        lyr_set(song.sel, W[k][1]);
-        memset(g, 0, sizeof *g);
-        str_cpy(g->w, W[k][0], sizeof g->w);
-        memcpy(g->ph, PH[k], 4); g->np = PH[k][3] ? 4u : PH[k][2] ? 3u : 2u; g->nu = 1; g->cd = 2; g->i = k == 3u ? 2u : 1u;
-        g->nsy = (uint16_t)(7u + k * 5u); g->to = k ? 0u : 13u;
-        g->f[0] = 520; g->f[1] = 950; g->f[2] = 2450; g->ff = 3300; g->fb = 250; g->bm = 16;
-        g->gv = k == 3u ? 2000 : 30000; g->gf = k == 3u ? 22000 : 0;
-        if (k == 3u) go_title("EDIT 1");
-        else go_page(GR_LYRIC);
-        break;
-    }
-    case S_VX_HEAD_A: vx_phon(PH_A, 7000); break;
-    case S_VX_HEAD_I: vx_phon(PH_I, 6000); break;
-    case S_VX_HEAD_U: vx_phon(PH_U, 6000); break;
-    case S_VX_HEAD_S: vx_phon(PH_S, 5000); break;
-    case S_VX_HEAD_M: vx_phon(PH_M, 4000); break;
-    case S_VX_HEAD_K: vx_phon(PH_K, 5000); break;
-    case S_VX_HEAD_T: vx_phon(PH_T, 5000); break;
-    case S_VX_HEAD_F: vx_phon(PH_F, 4000); ui.hot_col = 2; ui.hot_t = 30; break;
-    case S_VX_HEAD_VOWEL:                               /* LANG OFF: VOWEL -> VOWEL2 (O, rounded) */
-        eng(ENGI_VOICE_UI); TSEL->p[P_VLANG] = 0; TSEL->p[P_E0] = 100; TSEL->p[P_E5] = 90; TSEL->peak = 6000; vxs.init = 0;
-        memset(vxs.fr, 0xFF, sizeof vxs.fr);
-        go_title("EDIT 2");
-        break;
-    case S_VX_HEAD_HOME: vx_phon(PH_E, 6000); ui.home = 1; ui.hlv = 1; ui.hset[1] = 0; break;
-    case S_VX_HEAD_QUIET: vx_phon(PH_SIL, 0); break;
-    case S_VX_BIRD: vx_animal_scene("CANARY", -1); break;
-    case S_VX_CMOS: vx_animal_scene("CMOS BIRD", -1); break;
-    case S_VX_INSECT: vx_animal_scene("CRICKET", -1); break;
-    case S_VX_WING: vx_animal_scene("BEE", -1); break;
-    case S_VX_MAMMAL: vx_animal_scene("WOLF", -1); break;
-    case S_VX_MORPH_IB: vx_animal_scene("CRICKET", 127); go_title("EDIT 2"); break;
-    case S_VX_MORPH_BM: vx_animal_scene("DOG BARK", 4); break;
-    case S_VX_ANIMAL_HOME: vx_animal_scene("OWL", -1); ui.home = 1; ui.hlv = 1; ui.hset[1] = 0; break;
     case S_VX_KIT: vx_kit_scene(0x03u, 0); dx_ui_lane = 1; dx_ui_seen = last_note; go_title("SOUND"); break;
     case S_VX_KIT_HITS: vx_kit_scene(0xBCu, 0); dx_ui_lane = 4; dx_ui_seen = last_note; go_title("SOUND 2"); break;
     case S_VX_KIT_GHOST: vx_kit_scene(0x22u, 2); dx_ui_lane = 5; dx_ui_seen = last_note; go_title("SOUND 3"); break;
@@ -1794,12 +1682,6 @@ static void setup(int s)
     case S_V6_LOFI_PLS: v6_scene(ENGI_LOFI_UI, "PULSE LD", "EDIT 1", 0, 72, 600, 8); break;
     case S_V6_LOFI_HOME: v6_scene(ENGI_LOFI_UI, "GB ARP", 0, 0, 72, 300, 8); break;
     case S_V6_LOFI_FULL: v6_scene(ENGI_LOFI_UI, "BYTEBEAT", "EDIT 1", 0, 60, 300, 8); ui_scope = 0; break;
-    case S_VX_TRACT_A_FULL: vx_sing(PH_M, 6, PH_A, 4, 7000, 1, 0); break;   /* (0.9.9) an open vowel, a nasal */
-    case S_VX_TRACT_M_FULL: vx_sing(PH_A, 8, PH_M, 7, 5000, 1, 0); break;
-    case S_VX_TRACT_A_EDIT: vx_sing(PH_M, 6, PH_A, 4, 7000, 0, 0); break;
-    case S_VX_TRACT_M_EDIT: vx_sing(PH_A, 8, PH_M, 7, 5000, 0, 0); break;
-    case S_VX_TRACT_A_HOME: vx_sing(PH_M, 6, PH_A, 4, 7000, 0, 1); break;
-    case S_VX_TRACT_M_HOME: vx_sing(PH_A, 8, PH_M, 7, 5000, 0, 1); break;
     /* (0.9.10) LOFI's V1 "DIP": CHIP's morph (4BIT half way, 4B/2 nearly, 1BIT the chip) and the knobs at their ends */
     case S_V6_LOFI_4BIT: case S_V6_LOFI_FULL_4BIT: case S_V6_LOFI_HOME_4BIT: {
         static const int16_t K[8] = {0, -99, -99, -99, -99, -99, -99, -99};
@@ -1826,19 +1708,7 @@ static void setup(int s)
         v6_scene(ENGI_LOFI_UI, "BYTE VAR", "EDIT 2", K, 60, 300, 8);
         break;
     }
-    case S_V6_VOICE_FULL: vx_phon(PH_E, 6000); ui_scope = 0; break;            /* (0.9.7) SCOPE OFF: VOICE's head, ANIMAL's */
-    case S_V6_ANIMAL_FULL: vx_animal_scene("CANARY", -1); ui_scope = 0; break;
     case S_VX_KIT_MUTED: dx_mute_set(DXG_HAT | DXM_LANE(7)); vx_kit_scene(0x01u, 0); dx_ui_lane = 7; dx_ui_seen = last_note; go_title("SOUND 4"); break;
-    case S_WORDS_OFF: eng(ENGI_VOICE_UI); TSEL->p[P_VLANG] = 0; go_page(GR_LYRIC); break;
-    case S_NAME_LYRIC:
-        eng(ENGI_VOICE_UI); TSEL->p[P_VLANG] = LG_ES; lyr_set(song.sel, "LA NOCHE");
-        go_page(GR_LYRIC); name_open(NK_LYRIC, song.sel);
-        break;
-    case S_NAME_LYRIC_LONG:
-        eng(ENGI_VOICE_UI); TSEL->p[P_VLANG] = LG_JA; song.playing = 1;
-        lyr_set(song.sel, "SAKURA SAKURA YAYOI NO SORA WA MI WATASU KAGIRI KASUMI KA KUMO");
-        go_page(GR_LYRIC); name_open(NK_LYRIC, song.sel); nm.cur = 40; nm.key = 3; nm.tap = 1; nm.t = fm1_ms;
-        break;
     /* (0.8.5) DRUM-X octaves: the grid's HIT as its modes (the hat on step 3 x4; the snare on step 5 GHOST, the hat
      * beside it FLAM); OCT on a DRUM track names the octave (+3 RATCHET x4 since 0.9.13, -3 FLAM); COMP's TOUCH and ECHO EVEN */
     case S_DRUM_X4: case S_DRUM_GHOST:
@@ -1906,30 +1776,20 @@ static void draw(int s)
         setup_show("TURN RIGHT", "ALGORITHM");
         return;
     }
-    if (s == S_SPLASH) {                          /* the power-on splash (main.c, before the UI): its lines, the version
-                                                   * shown FELUCCA_VERSION (run_tests.sh: src/felucca.c's) */
-        static const char WANT[] = FELUCCA_VERSION "|by Juan Jiant";   /* (JIANT 0.5: under the signature) */
-        splash_seen[0] = 0;
-        in_splash = 1;
+    if (s == S_SPLASH) {
+        uint32_t x, y, ink = 0, outside = 0;
         draw_splash();
-        in_splash = 0;
-        {   /* the signature written whole (spl_anim 0): its ink in its band (y 40 .. 164), the rest of the band BG */
-            uint16_t bg = host_screen[0];
-            uint32_t x, y, ink = 0;
-            for (y = 40; y < 164u; y++)
-                for (x = 0; x < 240u; x++)
-                    ink += host_screen[y * 240u + x] != bg;
-            if (ink < 600u) {
-                if (rep) fprintf(rep, "FIND %-26s the splash's signature has %u pixels of ink (< 600)\n", cur_name, ink);
-                nfind++;
-            }
-        }
-        if (strcmp(splash_seen, WANT)) {
-            if (rep) fprintf(rep, "FIND %-26s the splash shows '%s', not '%s'\n", cur_name, splash_seen, WANT);
+        for (y = 0; y < 240u; y++)
+            for (x = 0; x < 240u; x++)
+                if (host_screen[y * 240u + x] != host_screen[0]) {
+                    if (x >= 15u && x < 225u && y >= 100u && y < 140u)
+                        ink++;
+                    else
+                        outside++;
+                }
+        if (ink < 2400u || outside) {
+            if (rep) fprintf(rep, "FIND %-26s splash ink %u px, outside wordmark %u px\n", cur_name, ink, outside);
             nfind++;
-        } else {
-            static uint8_t said;
-            if (!said++) printf("ui_render: the splash shows the version " FELUCCA_VERSION " (FELUCCA_VERSION) and its lines\n");
         }
         return;
     }
@@ -2561,8 +2421,8 @@ int main(int argc, char **argv)
                                    S_PATTERN, S_COMP, S_LENTE_PAT, S_LENTE_BAR, S_LENTE_STEP, S_LENTE_STEP_DRUM,
                                    S_SAVE_LIB, S_SAVE_PROJ, S_SAVE_SOUND, S_FXL_SENDS, S_FXL_BUSES, S_FXL_REVERB,
                                    S_HOME_BEING, S_EDIT_ANALOG, S_ED_FILTER, S_ED_FOCUS, S_ENV_TRACKS, S_MOD, S_KEY_CHORD,
-                                   S_SYSTEM, S_MENU_ROW, S_LY_FX_KNOBS, S_DLG_DICE_SOUND, S_EDIT_SAMPLE, S_VX_HEAD_S, S_VX_BIRD,
-                                   S_VX_MAMMAL, S_VX_KIT_HITS, S_VX_HEAD_HOME, S_VX_KIT_HOME, S_VX_BUG_SD,
+                                   S_SYSTEM, S_MENU_ROW, S_LY_FX_KNOBS, S_DLG_DICE_SOUND, S_EDIT_SAMPLE,
+                                   S_VX_KIT_HITS, S_VX_KIT_HOME, S_VX_BUG_SD,
                                    S_V6_ANALOG, S_V6_FM6, S_V6_FM6_OP, S_V6_FM6_OP2, S_V6_FM6_ENV, S_V6_WHEEL, S_V6_NOISE, S_V6_PHASE,
                                    S_V6_LOFI, S_V6_LOFI_FLOAT, S_V6_ANALOG_HOME, S_V6_FM6_HOME, S_V6_WHEEL_HOME, S_V6_NOISE_HOME,
                                    S_V6_PHASE_HOME, S_V6_LOFI_HOME, S_V6_ANALOG_FULL, S_V6_FM6_FULL, S_V6_WHEEL_FULL,
@@ -2596,7 +2456,7 @@ int main(int argc, char **argv)
         {   /* the STEP page's piano roll: its panel alone redrawn, and a frame that changes nothing (the signature only) */
             static const int G[] = {S_ROLL_CHORDS, S_ROLL_PLAYING, S_DRUM, S_PATTERN, S_COMP, S_LENTE_PAT, S_LENTE_STEP,
                                     S_SAVE_LIB, S_SAVE_SOUND, S_FXL_BUSES, S_FXL_REVERB, S_FXL_DELAY, S_EDIT_ANALOG,
-                                    S_ENV_TRACKS, S_MOD, S_SYSTEM, S_VX_HEAD_S, S_VX_INSECT, S_VX_KIT_HITS, S_DX_SOUND};
+                                    S_ENV_TRACKS, S_MOD, S_SYSTEM, S_VX_KIT_HITS, S_DX_SOUND};
             for (k = 0; k < sizeof G / sizeof G[0]; k++) {
                 clock_t c0;
                 double tg, ti;
@@ -2615,7 +2475,7 @@ int main(int argc, char **argv)
         roll_cost();
         {   /* (0.8.9) SKIN: HOME, EDIT, SEQ's BAR, FX's BUSES redrawn whole in each skin (us, texts, LCD px sent), and HOME frame
              * by frame (HUD: every strip each frame, on the beings) */
-            static const int SC[] = {S_HOME, S_EDIT_ANALOG, S_LENTE_BAR, S_FXL_BUSES, S_VX_HEAD_S, S_VX_WING, S_VX_KIT_HOME};
+            static const int SC[] = {S_HOME, S_EDIT_ANALOG, S_LENTE_BAR, S_FXL_BUSES, S_VX_KIT_HOME};
             static const char *const SK_N[SKIN_N] = {"COLORS", "", "HUD", "AIR"};
             uint32_t sk;
             fprintf(rep, "  SKIN (full redraw us / texts / LCD px; HOME a frame without force):\n");

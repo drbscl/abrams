@@ -3,7 +3,7 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* Felucca UI: the panel (Y_GRAPH .. Y_GRAPH + H_GRAPH) between the cards and the footer: a SURF area
  * (rounded, on BG) holding the page graphs (ADSR, LFO, steps, piano roll, drum grid, scale, FX, SLICER,
- * MOD, lists: presets, user presets, patterns, project slots, song), the HOME oscilloscope, the
+ * MOD, lists: presets, user presets, patterns, project slots, song), the HOME track overview and detail,
  * instrument diagrams; the MIXER page draws four SURF columns instead. Each graph is redrawn only when
  * graph_signature() changes. The look:
  * curves THEME (2 px), guides and empty marks RAISE, captions MID / DIM, the active thing ACCENT,
@@ -11,16 +11,12 @@
 #define PANEL_X0 10                                  /* the graphs' inner area: x 10..230 */
 #define PANEL_W 220
 #define GOY 11                                       /* graphs drawn on a 100 px scale sit at y 11..111 */
-/* (0.8.9) SKIN HUD's HOME (ui.c hud_home): every strip begins on the beings (ui_lzhome.c eco_backdrop: the strip at screen
- * x, y), its words outlined (gfx.c cv_halo); elsewhere a strip cleared to BG */
-static void eco_backdrop(int32_t x0, int32_t y0, int words);
+/* Lens strips start on solid BG, including HUD's HOME. */
 static void lz_begin(uint32_t w, uint32_t h, uint32_t x, uint32_t y)
 {
+    (void)x;
+    (void)y;
     cv_begin(w, h, T_BG);
-    if (hud_home()) {
-        eco_backdrop((int32_t)x, (int32_t)y, 0);
-        cv_halo = 1;
-    }
 }
 static void lz_blit(uint32_t x, uint32_t y)
 {
@@ -35,7 +31,7 @@ static void lz_blit(uint32_t x, uint32_t y)
 static uint32_t hud_fade(void)
 {
     uint32_t el = fm1_ms - ui.knob_ms;
-    if (!hud_home() || el < 3000u)                   /* (0.9.0: HUD's HOME only, over the beings) */
+    if (!hud_home() || el < 3000u)                   /* HUD's HOME overview only */
         return 100u;
     return el >= 3600u ? 22u : 100u - (el - 3000u) * 78u / 600u / 13u * 13u;
 }
@@ -63,6 +59,24 @@ static void lz_uline(int32_t x, int32_t y, const aafont_t *f, const char *s, uin
 /* the height ADSR and LFO are drawn on: 100 px, or (MENU > LARGE's strip: draw_graph) the strip's ~ 56 */
 static int32_t graph_ht = 100;
 #include "ui_organic.c"                              /* JIANT FM's organic line art (drawn by code) */
+
+/* 270-degree gauge for EDIT and the layer's knobs. */
+static void lz_arc(int32_t cx, int32_t cy, int32_t r, int32_t w, int32_t f, uint16_t tc, uint16_t vc)
+{
+    int32_t k, i;
+    for (k = 0; k < w; k++) {
+        int32_t rr = (r - k) * 16, px = 0, py = 0;
+        for (i = 0; i <= 18; i++) {
+            uint32_t a = 0x6000u + (uint32_t)i * 0xC000u / 18u;
+            int32_t x = cx * 16 + (og_cos(a) * rr >> 15), y = cy * 16 + (og_sin(a) * rr >> 15);
+            if (i)
+                og_line(px, py, x, y, i * 1000 <= f * 18 ? vc : tc);
+            px = x;
+            py = y;
+        }
+    }
+}
+
 #include "ui_fm6op.c"                                /* (0.6.10, from Felucca 1.5) EDIT > OPERATOR, OP ENV, OPERATOR 2 */
 static uint16_t heat_col(int32_t v);
 /* (0.9.5, as the 0.6.36) JIANT (thermal): a card's colour its value as heat (ratio 0..1000, -1 none); bipolar (its range
@@ -189,88 +203,6 @@ static void graph_dximg(const track_t *t)
         cv_rrect(x - 13, y, 26, 12, 2, c, T_SURF);
         cv_text_in(x - 13, y + CAP_IN(S, 12), 26, &AF_S, AB[l], T_INK, c);
     }
-}
-
-/* (0.8.5) VOICE's words (sing.c sing_view): what the track sings. The lyric's source (the language, TEXT / W n / S n,
- * the theme) and the syllables sung; the word sounding, large; its syllable's phonemes, the one sounding lit; the
- * lyric's text from the word on (TEXT); at the right the vowel chart (F2 across, high to low; F1 down: the tongue's
- * place, as a sagittal head would show it) with the formants' dot, filled while voiced, ringed in noise; under it the
- * voicing and the noise */
-static void sing_up(char *d, const char *s, uint32_t n)
-{
-    uint32_t i;
-    for (i = 0; s[i] && i + 1u < n; i++)
-        d[i] = (char)(s[i] >= 'a' && s[i] <= 'z' ? s[i] - 32 : s[i]);
-    d[i] = 0;
-}
-static void graph_sing(const track_t *t)
-{
-    /* (0.8.7) in EDIT's lens (TONE . WORDS): no frame, the captions and chips in the 5 x 7 face as the lens panels'
-     * (ui_lzedit.c), the word in M; the vowel chart a square well at the right, the voicing and noise under it */
-    static const uint8_t VREF[5] = {PH_A, PH_E, PH_I, PH_O, PH_U};
-    const sing_t *s = sing_view(t);
-    uint32_t lang = (uint32_t)clamp(t->p[P_VLANG], 0, LG_N - 1), lyr = (uint32_t)clamp(t->p[P_VLYR], 0, LYR_N - 1), k;
-    int32_t x, cx0 = 152, cy0 = 4, cw = 80, ch = 84, nv, nn, lw = cx0 - 10 - PANEL_X0;
-    uint16_t bg = cv_bg;
-    char b[64];
-    if (!lang) {
-        cv_text_in(PANEL_X0, 44, PANEL_W, &AF_X, "LANG OFF: VOWELS", T_MID, bg);
-        cv_text_in(PANEL_X0, 58, PANEL_W, &AF_X, "LANG ES EN JA: WORDS", T_DIM, bg);
-        return;
-    }
-    str_cpy(b, N_LANG[lang], sizeof b);
-    str_cpy(b + str_len(b), " \xB7 ", 4);
-    str_cpy(b + str_len(b), lyr == 0u && !lyr_get((uint32_t)(t - trk))[0] ? "W1" : N_LYRIC[lyr], 8);
-    if (lyr <= LYR_NW && (lyr || !lyr_get((uint32_t)(t - trk))[0])) {
-        str_cpy(b + str_len(b), " \xB7 ", 4);
-        str_cpy(b + str_len(b), N_THEME[(uint32_t)clamp(t->p[P_E1], 0, 127) >> 4], 8);
-    }
-    cv_clip_text(PANEL_X0, 6 - AF_X_CAP_Y, &AF_X, b, T_TEXT, bg, lw - 30);   /* the source */
-    fmt_int(b, s->nsy);
-    str_cpy(b + str_len(b), " SYL", 5);
-    cv_text_r(cx0 - 10, 6 - AF_X_CAP_Y, &AF_X, b, T_DIM, bg);
-    sing_up(b, s->w[0] ? s->w : "-", sizeof b);          /* the word */
-    cv_free_text(PANEL_X0, 20, &AF_M, b, T_TEXT, bg, lw);
-    for (k = 0, x = PANEL_X0; k < s->np && k < SY_N; k++) {   /* its syllable's phonemes: chips */
-        int32_t w;
-        uint16_t f = k == s->i ? T_THEME : T_RAISE;
-        sing_up(b, PH_NAME[s->ph[k] % PH_COUNT], 4);
-        w = text_w(&AF_X, b) + 8;
-        if (x + w > cx0 - 10)
-            break;
-        cv_rect(x, 46, w, 13, f);
-        cv_text_in(x, 49 - AF_X_CAP_Y, w, &AF_X, b, k == s->i ? T_INK : k < s->i ? T_DIM : T_TEXT, f);
-        x += w + 2;
-    }
-    if (!lyr && lyr_get((uint32_t)(t - trk))[0]) {       /* the text from the word on */
-        sing_up(b, lyr_get((uint32_t)(t - trk)) + (s->to < LYR_LEN ? s->to : 0u), sizeof b);
-        cv_free_text(PANEL_X0, 68 - AF_X_CAP_Y, &AF_X, b, T_DIM, bg, lw);
-    }
-    /* the vowel chart: F2 2500 .. 600 Hz across, F1 250 .. 850 Hz down */
-    cv_rect(cx0, cy0, cw, ch, T_RAISE);
-    cv_rect(cx0 + 1, cy0 + 1, cw - 2, ch - 2, bg);
-    for (k = 0; k < 5u; k++) {
-        const phon_t *P = &PHON[VREF[k]];
-        int32_t vx = cx0 + 4 + clamp((2500 - P->f2) * (cw - 14) / 1900, 0, cw - 14);
-        int32_t vy = cy0 + 4 + clamp(((int32_t)P->f1 - 250) * (ch - 16) / 600, 0, ch - 16);
-        sing_up(b, PH_NAME[VREF[k]], 4);
-        cv_text(vx, vy - AF_X_CAP_Y, &AF_X, b, T_DIM);
-    }
-    nv = s->gv * 100 / 32767;
-    nn = (s->ga > s->gf ? s->ga : s->gf) * 100 / 32767;
-    {
-        int32_t dx = cx0 + 6 + clamp((2500 - s->f[1]) * (cw - 14) / 1900, 0, cw - 14);
-        int32_t dy = cy0 + 8 + clamp((s->f[0] - 250) * (ch - 16) / 600, 0, ch - 16);
-        uint16_t dc = nv > 8 ? T_THEME : nn > 8 ? T_ACCENT : T_DIM;   /* (plain squares: no cell for the lint) */
-        cv_rect(dx - 3, dy - 2, 7, 5, dc);
-        cv_rect(dx - 2, dy - 3, 5, 7, dc);
-    }
-    cv_text(cx0, 96 - AF_X_CAP_Y, &AF_X, "V", T_DIM);    /* the voicing, the noise */
-    cv_rect(cx0 + 10, 98, cw - 10, 3, T_RAISE);
-    cv_rect(cx0 + 10, 98, (cw - 10) * clamp(nv, 0, 100) / 100, 3, T_THEME);
-    cv_text(cx0, 108 - AF_X_CAP_Y, &AF_X, "N", T_DIM);
-    cv_rect(cx0 + 10, 110, cw - 10, 3, T_RAISE);
-    cv_rect(cx0 + 10, 110, (cw - 10) * clamp(nn, 0, 100) / 100, 3, T_ACCENT);
 }
 
 static void graph_morph(const track_t *t)
@@ -882,7 +814,7 @@ static const char *graph_project_name(uint32_t slot)  /* (after graph_project_us
     return graph_pname[slot & 3u];
 }
 
-/* MENU > LARGE's strip under the tall cards (ui.c LK_TALL): HOME's scope, ENV's ADSR, LFO's wave, PATTERN's steps,
+/* MENU > LARGE's strip under the tall cards (ui.c LK_TALL): GEN's scope, ENV's ADSR, LFO's wave, PATTERN's steps,
  * MIXER's tracks drawn small; on the other pages the page's title and number (their charts need the whole panel) */
 enum { SK_NONE, SK_SCOPE, SK_ADSR, SK_LFO, SK_STEPS, SK_TRK, SK_TITLE };
 static uint32_t strip_kind(void)
@@ -891,7 +823,7 @@ static uint32_t strip_kind(void)
     if (large_kind() != LK_TALL)
         return SK_NONE;
     if (ui.home)
-        return SK_SCOPE;
+        return ui.confirm == CF_DICE_ALL ? SK_SCOPE : SK_NONE;
     g = cur_page()->graph;
     return g == GR_ADSR ? SK_ADSR : g == GR_LFO ? SK_LFO : g == GR_STEPS ? SK_STEPS : g == GR_TRK ? SK_TRK : SK_TITLE;
 }
@@ -1054,33 +986,6 @@ static void page_flash_draw(void)
     }
 }
 
-/* (0.6.61) the panels' cytoplasm: a few granules drifting behind the graph, as HOME's, so the screen breathes. LOAD
- * FULL and ANIM ON only, not on HOME (its own), the lists and the dense grids (the roll, the steps); (0.6.64) no
- * redraw of their own: they move when the panel redraws anyway (a knob, the LFO, the envelope), so they cost nothing */
-#ifndef UI_NO_DRIFT
-#define UI_NO_DRIFT 0                                /* (tests/ui_test.c: 1, its frames compared pixel by pixel) */
-#endif
-static int drift_on(void)
-{
-    uint32_t g = cur_page()->graph;
-    if (UI_NO_DRIFT)
-        return 0;
-    return !ui.home && !sys_load && !(ui_prefs & PREF_ANIM_OFF) && strip_kind() == SK_NONE && !roll_view(cur_page()) && !lens_on() &&
-           g != GR_ROLL && g != GR_SHAPE && g != GR_COMP && g != GR_FUGUE && g < GR_LIVE &&   /* (0.8.3: LENTE's step, the heads;
-                                                         * 0.9.11: LIVE's rails, the enum's last) */
-           g != GR_STEPS && g != GR_CHANCE && g != GR_BROWSE && g != GR_USER && g != GR_SLOTS && g != GR_EVENTS &&
-           g != GR_SONG && g != GR_TOOLS && g != GR_PATS;
-}
-static void graph_drift(void)
-{
-    uint32_t k, gh = graph_h();
-    for (k = 0; k < 14u; k++) {
-        uint32_t h = k * 2654435761u + 0x9E37u;
-        int32_t gx = 10 + (int32_t)((h >> 8) % 220u + ui.frame * (1u + (h >> 28)) / 8u) % 220;
-        int32_t gy = 4 + (int32_t)(((h >> 16) % (gh - 8u)) + (uint32_t)(sine_i((ui.frame * 200u + h) << 16) >> 13)) % (int32_t)(gh - 8u);
-        cv_rect(gx, gy, 1 + (int32_t)(h >> 31), 1 + (int32_t)(h >> 31), ux_mix(T_SURF, T_THEME, 18 + (int32_t)(h >> 29) * 3));
-    }
-}
 /* (0.8.5) SAVE > LIBRARY's picture of the other projects (ui_lzsave.c) */
 static struct {
     uint32_t gen;                                       /* lib_gen() when the scan began */
@@ -1150,6 +1055,7 @@ static void toast_pill(void)
 static void sound_name(const track_t *t, char *b);   /* (ui_draw.c) */
 static void gen_panel(void);                         /* (0.8.5) gen.c: GEN in HOME's lens */
 static uint32_t gen_draw_sig(void);
+static uint32_t home_graph_sig(uint32_t h);
 static uint32_t graph_signature(void)
 {
     const page_t *pg = cur_page();
@@ -1161,7 +1067,7 @@ static uint32_t graph_signature(void)
                                                       * HOME's scope there: live) */
         return h ^ gen_draw_sig() ^ (strip_kind() == SK_SCOPE ? ui.frame / 2u * 2654435761u : 0u);
     if (ui.home)
-        return h ^ (ui.frame / 2u) ^ (home_level() * 7u + home_set()) * 104729u;   /* the beings: every other frame */
+        return home_graph_sig(h);
     h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u + ui.page * 1291u;
     if (strip_kind() == SK_TITLE)                    /* MENU > LARGE: the page's title (its engine, its number) */
         return h ^ 0x5A17u;
@@ -1238,14 +1144,6 @@ static uint32_t graph_signature(void)
             h = (h ^ ((uint32_t)fg_set[ti][k].rate | (uint32_t)fg_set[ti][k].dir << 4 | (uint32_t)(uint8_t)fg_set[ti][k].ivl << 8 |
                       (song.playing ? (uint32_t)fg_head[ti][k].idx << 16 : 0u))) * 16777619u;
     }
-    if (pg->graph == GR_LYRIC || (pg->scope == SC_ENGINE && trk_engp(t) == &ENG_FORMANT &&
-                                  t->p[P_VLANG])) {   /* (0.8.5) the syllable, the phoneme, the formants, the gains */
-        const sing_t *s = sing_view(t);
-        h = (h ^ ((uint32_t)s->nsy << 16 | (uint32_t)s->i << 8 | (uint32_t)s->np)) * 16777619u;
-        h = (h ^ ((uint32_t)(s->f[0] >> 4) << 20 | (uint32_t)(s->f[1] >> 5) << 8 | (uint32_t)(s->gv >> 11) << 4 |
-                  (uint32_t)((s->ga | s->gf) >> 12))) * 16777619u;
-        h = (h ^ str_hash(lyr_gen[(t - trk) % NTRK], s->w)) * 16777619u;
-    }
     if (pg->graph == GR_DXIMG)                       /* (0.6.48) IMAGE and how wide it plays */
         h = (h ^ ((uint32_t)t->p[P_DXIMG] << 16 | (uint32_t)dx_img_k(t))) * 16777619u;
     if (DX_KIT3(pg))                                 /* (0.8.8) KIT 3's colony lives every frame, as KIT's (was still) */
@@ -1275,6 +1173,13 @@ static uint32_t graph_signature(void)
     if (pg->scope == SC_ENGINE && (trk_engp(t) == &ENG_WHEEL || trk_eng(t) == ENGI_FM6 ||
                                    (FELUCCA_FM4 && trk_eng(t) == ENGI_DIGITAL)))
         h ^= (ui.hot_t ? ui.hot_col + 1u : 0u) * 65537u;
+    if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_TB303)
+        h ^= (t->v[0].gate ? (t->v[0].mvel >= 112 ? 1u : 0u) |
+                              (t->v[0].pitch_cur != t->v[0].pitch16 ? 2u : 0u) : 0u) * 2654435761u;
+    if (pg->scope == SC_ENGINE && (trk_eng(t) == ENGI_TR808 || trk_eng(t) == ENGI_TR909))
+        for (i = 0; i < NVOICE; i++)
+            if (t->v[i].active)
+                h = (h ^ t->v[i].note) * 16777619u;
     if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM)
         h ^= ui.frame * 2654435761u;                 /* DRUM-X: the specimen moves every frame */
     if (pg->graph == GR_DXSND) h ^= ui.frame * 2654435761u ^ dx_sig();
@@ -1344,11 +1249,8 @@ static const char *eng_abbr(const char *name)
 #if FELUCCA_FM4
                                        {"DIGITAL", "DGTL"},
 #endif
-                                       {"PHASE", "PHAS"}, {"LOFI", "LOFI"},
-                                       {"SAMPLE", "SMPL"}, {"VOICE", "VOCL"}, {"TRIO", "TRIO"}, {"WHEEL", "WHEL"},
-                                       {"GRAIN", "GRAN"}, {"PHYS", "PHYS"}, {"DRUM", "DRUM"},
-                                       {"NOISE", "NOIS"}, {"FM6", "FM6"}, {"SLICE", "SLCE"},
-                                       {"ANIMAL", "ANML"}};
+                                       {"PHASE", "PHAS"}, {"LOFI", "LOFI"}, {"WHEEL", "WHEL"},
+                                       {"DRUM", "DRUM"}, {"NOISE", "NOIS"}, {"FM6", "FM6"}};
     uint32_t i;
     for (i = 0; i < sizeof A / sizeof A[0]; i++)
         if (str_eq(name, A[i][0]))
@@ -1739,7 +1641,7 @@ static uint16_t sec_col(uint32_t s)
 #include "ui_tech.c"                                /* (JIANT 0.5) the technical graphs (FX, DEST, VOICE, GLOBAL) */
 #include "ui_lzsave.c"                              /* (0.8.5) SAVE's lens: its levels' panels */
 #include "ui_lzfx.c"                                /* (0.8.5) FX's lens: its levels' panels */
-#include "ui_lzhome.c"                              /* (0.8.5) HOME's lens: ECO, BEING, the critters */
+#include "ui_lzhome.c"                              /* ECO, MACROS, BEING and ROUTES */
 #include "ui_lzedit.c"                               /* (0.8.5) EDIT's lens panels */
 #include "ui_lzpage.c"                               /* (0.8.5) ENV's, LFO . MOD's, SCL . ARP's, GLO's */
 /* (0.9.17) a SEQ page's own marks over the roll (a kit: the grid), column i of the bar shown at x, w px wide:
@@ -1871,21 +1773,14 @@ static void draw_graph(void)
     }
     ui.graph_sig = sig;
     cv_begin(240, graph_h(), T_BG);
-    if (hud_home()) {                                /* (0.8.9) HUD's HOME: the middle of the screen's water, its numbers */
-        cv_halo = 1;                                 /* (0.9.0) its words outlined too (M3) */
-        eco_backdrop(0, (int32_t)graph_y(), 1);
-        lz_blit(0, graph_y());
-        return;
-    }
     if (lz_low())                                    /* (0.8.9) BOTTOM, HUD: no panel, the picture on the background */
         ;
     else if (lz_on())                                /* (0.8.5) a lens page: the mock-up's panel, 4 .. 236 (0.8.9 COLORS: */
         cv_rrect(4, 0, 232, (int32_t)graph_h(), 6, T_SURF, T_BG);   /* rounded, as the 0.6's) */
     else
         cv_rrect(3, 0, 234, graph_h(), 5, T_SURF, T_BG);   /* the panel (MENU > LARGE: the strip) */
-    cv_bg = T_SURF;                                  /* (text drawn with cv_text lands on it) */
-    if (drift_on())
-        graph_drift();
+    if (!ui.home || !lz_low())
+        cv_bg = T_SURF;                              /* (text drawn with cv_text lands on it) */
     cv_oy = GOY;                                     /* graphs on a 100 px scale */
     if (strip_kind() != SK_NONE) {            /* MENU > LARGE: the strip */
         uint32_t k = strip_kind();
@@ -1957,7 +1852,7 @@ static void draw_graph(void)
             break;
         case GR_FMOP:                                /* (0.6.10) FM6's operators: (0.9.6) the colony (ui_engvis.c), the operator */
         case GR_FMOP2:                               /* picked lit */
-            if (fop_ok()) vx_fm6_page(t, fop_op % 6u, pg->graph == GR_FMOP2);
+            if (fop_ok()) vx_fm6_page(t, fop_op % 6u);
             break;
         case GR_FMENV:                               /* .. its envelope, its bicho riding it */
             if (fop_ok()) vx_fm6env(t);
@@ -1969,14 +1864,7 @@ static void draw_graph(void)
             else
                 graph_colony(t, dx_ui_lane);
             break;
-        case GR_LYRIC:                               /* (0.8.5) EDIT > WORDS: what VOICE sings */
-            graph_sing(t);
-            break;
         default:
-            if (pg->scope == SC_ENGINE && trk_engp(t) == &ENG_FORMANT && t->p[P_VLANG]) {
-                graph_sing(t);                       /* (0.8.5) VOICE singing: its words on its pages */
-                break;
-            }
             if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM) {   /* (0.8.5: WHEEL's and FM6's EDIT 1
                                                       * and 2 their beings, as every synth's: EDIT's lens, SOUND) */
                 cv_oy = 0;
@@ -1989,6 +1877,8 @@ static void draw_graph(void)
             else if ((pg->scope == SC_ENGINE || pg->id[0] == P_FM1_LEVEL) && trk_eng(t) == ENGI_DIGITAL)
                 graph_fm(t, c);                      /* (OP LEVEL too: the levels on the chart) */
 #endif
+            else if (pg->scope == SC_ENGINE && trk_eng(t) >= ENGI_TB303)
+                graph_abrams_panel(t, pg);
             else if (pg->scope == SC_ENGINE) { cv_oy = 0; graph_being(t); }   /* (JIANT 0.5: the being, was the scope) */
             else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */
                 cv_oy = 0;
@@ -2005,5 +1895,5 @@ static void draw_graph(void)
         toast_pill();
     else
         toast_at[0] = toast_at[2] = 0;
-    cv_blit(0, graph_y());
+    lz_blit(0, graph_y());
 }

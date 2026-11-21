@@ -103,7 +103,7 @@ static void fm1_fault(const fm1_crash_t *c)
     fm1_audio_stop();
     scr_wake_now();                                   /* (MENU > SCREEN OFF: the panel on first) */
     lcd_fill(0, 0, 240, 240, UI_CRASH_BG);            /* fixed, outside the palettes */
-    draw_text_line(0, 8, 240, &AF_M, "JIANT CRASH", UI_CRASH_INK, UI_CRASH_BG, 1);
+    draw_text_line(0, 8, 240, &AF_M, "ABRAMS CRASH", UI_CRASH_INK, UI_CRASH_BG, 1);
     str_cpy(b, FELUCCA_VERSION "  CORE ", 20);
     i = str_len(b);
     b[i] = (char)('0' + (fm1_cnum() & 1u));
@@ -128,7 +128,7 @@ static void fm1_fault(const fm1_crash_t *c)
     fm1_reboot();
 }
 
-/* power-on: the parts with their power-on sounds (0.9.9: T1 DRUM-X, T2 VOICE, T3 ANIMAL, T4 LOFI, T5 ANALOG, T6 FM6,
+/* power-on: the parts with their power-on sounds (T1 DRUM-X, T2 PHASE, T3 WHEEL, T4 LOFI, T5 ANALOG, T6 FM6,
  * engines.c TRK_DEF; as INIT SYSTEM: ui.c power_sound_of); the sequencers empty. RESTORE LAST ON brings the last session back after (autosave_boot) */
 static void felucca_init(void)
 {
@@ -141,7 +141,6 @@ static void felucca_init(void)
         chain_defaults(&chain_config);
     for (i = 0; i < G_COUNT; i++)
         song.g[i] = GP[i].def;
-    sing_init();                              /* (0.9.0) VOICE's English generator words, resolved once (sing.c) */
     load_depth++;                             /* (the power-on loads: one outer load) */
     fm6_init();                               /* every track's FM6 patch: the init voice */
     power_on_parts();                         /* (0.9.9: ui.c, TRK_DEF's sounds; the tests run it too) */
@@ -152,27 +151,16 @@ static void felucca_init(void)
     ui.force = 1;
 }
 
-/* The power-on LED sweep (1.1, hal/fm1_led_anim.h: a soft light over the keys left to right, then the buttons swell
- * and settle on the glow; ~0.70 s), started before the scan and run by it: nothing waits for it, the splash's ~2 s (JIANT 0.5: the signature written, then held)
- * and the first ~0.27 s of the UI go by under it (the UI's LEDs from its end, or at once on a key or a button down).
- * Every LEDS setting: it is no idle glow; with DIM HI / DIM LO it ends on that glow (and is drawn over that glow
- * level), with OFF / INV dark. Not with MENU > ANIM OFF (no motion: the LEDs as the UI has them at once), not after a crash (a crash record newer than the last boot saw: the crash screen's
- * reset), a hang (a WDT reset) or a failed boot (bootguard: the last one died within its first 30 s): straight to the
- * UI. The UBOOT paths never get here. */
 static uint32_t crash_seen __attribute__((section(".noinit")));   /* fm1_crash.count at the last boot */
-static uint8_t boot_clean;                    /* no crash, hang (WDT) or failed boot before this one (boot_leds):
-                                               * the sweep runs and the autosave is restored (project.c autosave_boot) */
-static void boot_leds(void)
+static uint8_t boot_clean;                    /* restore the autosave only after a clean previous run */
+static void boot_health(void)
 {
     uint32_t crashed = fm1_crash.magic == FM1_CRASH_MAGIC && fm1_crash.count != crash_seen;
     crash_seen = fm1_crash.count;
     boot_clean = !crashed && !bootguard.failed && !(fm1_boot.p3_rst & 4u);
-    fm1_led_dim_level(settings_leds == LEDS_DIM_LO);
-    if (boot_clean && !(ui_prefs & PREF_ANIM_OFF))
-        fm1_led_anim_start(settings_leds == LEDS_DIM || settings_leds == LEDS_DIM_LO);
 }
 
-/* (0.9.12) what the last run left (cpu_safe.c): a crash (a record newer than the last boot saw, boot_leds) or a hang
+/* (0.9.12) what the last run left (cpu_safe.c): a crash (a record newer than the last boot saw) or a hang
  * (a watchdog reset: the main loop's breadcrumbs in PC / RETS, felucca_dbg) is logged into the settings (MENU > ABOUT
  * LAST CRASH, the editor's backup); with both cores at work then, MENU > SYSTEM > CPU goes to 1 CORE (0.9.13: for three power-ons, a second time for good). 1: that
  * (the UI says so at its start) */
@@ -230,7 +218,7 @@ static __attribute__((noinline)) void cpu_clock(void)
 
 static void fm1_main(void)
 {
-    uint32_t ms, said;
+    uint32_t said;
     persist_boot();
 #if FELUCCA_OTA
     if (flash_ok)
@@ -240,7 +228,6 @@ static void fm1_main(void)
     prefs_update();                                     /* (JIANT 0.6.44) FX LATCH ON by default, once */
     usb_serial_apply();                                 /* (#67: the saved USB SERIAL before usb_start) */
     lcd_init();
-    spl_anim = 1;                                       /* (JIANT 0.5) the signature written: splash_write */
     draw_splash();                                      /* ui_draw.c (1.1.5) */
     if (felucca_dbg.magic != DBG_MAGIC) {
         memset(&felucca_dbg, 0, sizeof felucca_dbg);
@@ -268,7 +255,8 @@ static void fm1_main(void)
 #if FELUCCA_UART
     uart_midi_init();
 #endif
-    boot_leds();
+    boot_health();
+    fm1_led_dim_level(settings_leds == LEDS_DIM_LO);
     timer5_start();
     fm1_guard_lock_top();
     fm1_irq_enable_all();
@@ -292,13 +280,9 @@ static void fm1_main(void)
 #endif
     autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash */
     session_dice(fm1_ticks() ^ (uint32_t)fm1_adc_read(FM1_ADC_BATT) << 16);   /* (JIANT 0.4) this session's macros */
-    {                                         /* the splash, its signature written (JIANT 0.5: was 400 ms); the pot
-                                               * followed (MIDI IN plays under it). (0.5.2) On the clock: drawing the
-                                               * beings does not make it longer */
+    {                                         /* static splash; keep MIDI input and the volume pot live */
         uint32_t t0 = fm1_ms, n;
-        for (n = 0; n < 600u && (ms = fm1_ms - t0) < SPL_WRITE + SPL_HOLD; n++) {   /* (600: a stalled clock still
-                                                                                   * ends it, in ~2.4 s) */
-            splash_write(ms);
+        for (n = 0; n < SPL_HOLD / 4u && fm1_ms - t0 < SPL_HOLD; n++) {
             fm1_delay_ms(4);
             master_poll();
         }

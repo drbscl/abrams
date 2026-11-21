@@ -78,14 +78,10 @@ int main(int argc, char **argv)
     tap("HOME");
     /* the engines' own pages (EDIT 1: each engine draws its own creature, alive with its sound), on T5; DRUM-X on T1 */
     engine(4, ENGI_ANALOG, 0); tap("EDIT"); page(0); rec("e_analog", N);
-    engine(4, ENGI_STRING, 0); tap("EDIT"); page(0); rec("e_string", N);
-    engine(4, ENGI_ADD, 0); tap("EDIT"); page(0); rec("e_add", N);
     engine(4, ENGI_PHASE, 0); tap("EDIT"); page(0); rec("e_phase", N);
     engine(4, ENGI_LOFI, 0); tap("EDIT"); page(0); rec("e_lofi", N);
     engine(4, ENGI_WHEEL, 0); tap("EDIT"); page(0); rec("e_wheel", N);
     engine(4, ENGI_NOISE, 0); tap("EDIT"); page(0); rec("e_noise", N);
-    engine(4, ENGI_ANIMAL, 0); tap("EDIT"); page(0); rec("e_animal", N);
-    engine(4, ENGI_VOICE, 0); tap("EDIT"); page(0); rec("e_voice", N);
     engine(5, ENGI_FM6, 0); tap("EDIT"); page(0); rec("e_fm6", N);
     page(5); rec("e_operator", N);
     track(0); tap("EDIT"); page(0); rec("e_drumx", N);

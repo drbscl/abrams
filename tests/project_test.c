@@ -6,8 +6,8 @@
  * format 2 ("FUN2", 53: before the SLICER) and a format 1 ("FUN1") project, built byte for byte as the
  * firmware stored them, convert to format 6 ("FUN6"): every old value at its parameter, the parameters
  * added since at their defaults (SLICER OFF,
- * every matrix slot OFF), steps, globals, selection, the engine bytes (0..7 kept: the engines added since
- * were appended); damaged ones are refused. Track 4 of a project written before 1.0 (formats 2 and 3,
+ * every matrix slot OFF), steps, globals, selection, and the engine bytes (retired VOICE 5 falls back
+ * to ANALOG); damaged ones are refused. Track 4 of a project written before 1.0 (formats 2 and 3,
  * `parts` 0) was the GM drum part: it becomes a DRUM part 4 (PROJ_DEF_KEEP: project_load gives it DRUM's kit;
  * SAMPLE PERC until 1.0.2), its steps (its lanes' notes as hits) and parameters kept, the drum level / reverb send (G_DRLVL /
  * G_DRREV) as its LEVEL / REV; global id 24 (the drum part's MIDI channel then, REVERB TYPE now) loads as ROOM
@@ -34,7 +34,8 @@ static int check(const char *what, int ok)
 /* the value parameter k (old id) of track t had in the old project */
 static int16_t oldv(uint32_t t, uint32_t k) { return (int16_t)(t * 100u + k * 3u + 1u); }
 
-static const uint8_t OLD_ENG[PROJ_LT] = {7, 0, 5, 0};   /* WHEEL, ANALOG, VOICE; the drum track: 0 (no engine) */
+static const uint8_t OLD_ENG[PROJ_LT] = {7, 0, 5, 0};   /* WHEEL, ANALOG, old VOICE; the drum track: 0 (no engine) */
+static const uint8_t ENV_IDS[] = {P_ATK, P_DEC, P_SUS, P_REL};
 static void fill_v2_track(proj_trk_v2_t *d, uint32_t t)
 {
     uint32_t k;
@@ -116,18 +117,33 @@ static void v04_tracks(proj_trk_t *t)
     for (k = 0; k < PROJ_LT; k++)
         sound_v04(t[k].engine, &t[k].p[P_E0]);
 }
+static int analog_fallback(const proj_trk_t *t)
+{
+    const preset_t *p = &ENGINES[ENGI_ANALOG]->presets[0];
+    uint32_t k;
+    int ok = t->engine == ENGI_ANALOG && t->preset == 0;
+    for (k = 0; k < 8u; k++)
+        ok &= t->p[P_E0 + k] == p->e[k];
+    for (k = 0; k < NELEM(ENV_IDS); k++)
+        ok &= t->p[ENV_IDS[k]] == p->env[k];
+    return ok;
+}
 static int track_ok(const proj_trk_t *n, const proj_trk_v2_t *o, uint32_t t, int drum, int16_t lvl, int16_t rev)
 {
     uint32_t k;
+    int retired = !drum && o->engine == 5u;             /* old VOICE */
     int ok = (drum ? n->engine == ENGI_DRUM && n->preset == PROJ_DEF_KEEP && steps_grid_same(n->step, o->step)
-                   : n->engine == o->engine && n->preset == o->preset && steps_same(n->step, o->step));
-    for (k = 0; k <= P_DETUNE; k++)
+                   : (retired ? analog_fallback(n) : n->engine == o->engine && n->preset == o->preset) &&
+                     steps_same(n->step, o->step));
+    for (k = 0; k <= P_DETUNE; k++) {
+        if (retired && (k == P_ATK || k == P_DEC || k == P_SUS || k == P_REL)) continue;
         ok &= n->p[k] == (drum && k == P_LEVEL ? lvl : drum && k == P_REV ? rev : oldv(t, k));
+    }
     ok &= n->p[P_SLCR] == 0 && n->p[P_SLPAT] == TP[P_SLPAT].def && n->p[P_SLRATE] == TP[P_SLRATE].def &&
           n->p[P_SLDEPTH] == TP[P_SLDEPTH].def;
     for (k = P_M1SRC; k <= P_M4AMT; k++)
         ok &= n->p[k] == 0;                     /* every matrix slot OFF */
-    {
+    if (!retired) {
         int16_t e[8];                           /* (JIANT 0.4: LOFI's and ANALOG's E values as today's, core.h sound_v04) */
         for (k = 0; k < 8u; k++) e[k] = oldv(t, 45u + k);
         sound_v04(n->engine, e);
@@ -258,9 +274,9 @@ int main(void)
         ok &= track_ok(&q.t[t], &v2.t[t], t, t == 3u, 127, 127);   /* (G_DRLVL / G_DRREV 525 / 526: 127) */
     bad += check("FUN2 -> FUN6: every parameter mapped, SLICER and matrix OFF (4 tracks)", ok);
 
-    bad += check("FUN2 -> FUN6: engine bytes kept (WHEEL 7, ANALOG 0, VOICE 5)",
-                 q.t[0].engine == 7 && q.t[1].engine == 0 && q.t[2].engine == 5 &&
-                 str_eq(ENGINES[7]->name, "WHEEL") && str_eq(ENGINES[5]->name, "VOICE") && NENGINES > 8);
+    bad += check("FUN2 -> FUN6: WHEEL 7 and ANALOG 0 kept; old VOICE 5 falls back to ANALOG",
+                 q.t[0].engine == 7u && q.t[1].engine == ENGI_ANALOG && analog_fallback(&q.t[2]) &&
+                 str_eq(ENGINES[7]->name, "WHEEL") && !eng_ok(5u) && eng_live(5u) == ENGI_ANALOG && NENGINES > 8);
     bad += check("FUN2 -> FUN6: the drum track -> part 4, DRUM (its kit on load), steps kept (lanes as hits)",
                  q.parts == NPART && q.t[3].engine == ENGI_DRUM && str_eq(ENGINES[ENGI_DRUM]->name, "DRUM") &&
                  TRK_OLD[3][0] == ENGI_DRUM && q.t[3].preset == PROJ_DEF_KEEP &&
@@ -912,7 +928,7 @@ int main(void)
         ok = proj_pack_vb(&gs, &f) && proj_import(&h, &gs, sizeof gs) && !memcmp(h.t, f.t, PROJ_LT * sizeof f.t[0]) &&
              h.t[4].engine == trk_old_engine(4u) && h.t[5].engine == trk_old_engine(5u) && h.t[5].step[0].time == ST_REST;
         bad += check("FUNB (0.5) -> six tracks: its four kept, T5 / T6 at 0.9.8's power-on sounds (TRK_OLD), empty", ok);
-        {   /* (JIANT 0.8.5) VOICE's lyrics: 'L' 'Y' blocks for the tracks that have one; none before */
+        {   /* Legacy lyric text remains in 'L' 'Y' blocks after the VOICE engine is retired. */
             static project_t l1, l2;
             static project_store_t ls;
             static const char *const LY[NTRK] = {"la noche es azul", "", "", "you are my sunshine - oh",
@@ -933,13 +949,36 @@ int main(void)
                 memcpy(l1.lyr[k], LY[k], strlen(LY[k]));
                 nl += LY[k][0] != 0;
             }
-            l1.t[0].engine = 5; l1.t[0].p[P_VLANG] = LG_ES; l1.t[0].p[P_VLYR] = 0; l1.t[0].p[P_E0] = 3;
+            l1.t[0].engine = 5; l1.t[0].preset = 8;       /* old VOICE with LANG and LYRIC bank entry */
+            l1.t[0].p[P_LRTRG] = 1; l1.t[0].p[P_DXIMG] = 9; l1.t[0].p[P_E0] = 3;
+            l1.t[1].engine = 14; l1.t[1].preset = 9;       /* old ANIMAL */
+            l1.t[1].p[P_E0] = 4;
+            l1.t[0].p[P_LEVEL] = 59; l1.t[0].p[P_REV] = 39;
+            l1.t[1].p[P_LEVEL] = 67; l1.t[1].p[P_DLY] = 45;
+            l1.motion.count = 7; l1.motion.on |= 3u;
+            l1.motion.event[2] = (motion_event_t){3u, P_E0, 4};
+            l1.motion.event[3] = (motion_event_t){4u, P_LRTRG, 1};
+            l1.motion.event[4] = (motion_event_t){5u, P_DXIMG, 15};
+            l1.motion.event[5] = (motion_event_t){1u << 6 | 6u, P_E2, 75};
+            l1.motion.event[6] = (motion_event_t){7u, P_REV, 55};
             l1.sum = proj_sum(&l1);
             ok = proj_pack(&ls, &l1) && proj_import(&l2, &ls, sizeof ls);
             for (k = 0; k < NTRK; k++)
                 ok &= !memcmp(l2.lyr[k], l1.lyr[k], LYR_LEN);
-            ok &= !memcmp(l2.t, l1.t, sizeof l1.t) && l2.t[0].p[P_VLANG] == LG_ES && l2.t[0].p[P_E0] == 3;
-            bad += check("0.8.5: lyrics round trip (four tracks, 63 characters, \"-\"), LANG and POS with the sound", ok);
+            bad += check("legacy lyric text round trips (four tracks, 63 characters, and a hyphen)", ok);
+            ok = ok && analog_fallback(&l2.t[0]) && analog_fallback(&l2.t[1]) &&
+                 !eng_ok(14u) && eng_live(14u) == ENGI_ANALOG;
+            for (k = 0; k < 2u; k++) {
+                ok &= !memcmp(l2.t[k].step, l1.t[k].step, sizeof l1.t[k].step);
+                for (i = 0; i < P_E0; i++) {
+                    if (i == P_ATK || i == P_DEC || i == P_SUS || i == P_REL) continue;
+                    ok &= l2.t[k].p[i] == (k == 0u && (i == P_LRTRG || i == P_DXIMG) ? TP[i].def : l1.t[k].p[i]);
+                }
+            }
+            ok &= !memcmp(&l2.t[2], &l1.t[2], (NTRK - 2u) * sizeof l1.t[0]) &&
+                  l2.motion.count == 3u && !memcmp(l2.motion.event, l1.motion.event, 2u * sizeof l1.motion.event[0]) &&
+                  !memcmp(&l2.motion.event[2], &l1.motion.event[6], sizeof l1.motion.event[0]);
+            bad += check("FUNC: VOICE 5 and ANIMAL 14 -> ANALOG; steps, mixer and sends kept, old sound motion dropped", ok);
             l2 = l1;
             memset(l2.lyr, 0, sizeof l2.lyr);
             ok = proj_packed_size(&l1) == proj_packed_size(&l2) + 4u * nl + (uint32_t)strlen(LY[0]) + (uint32_t)strlen(LY[3]) +

@@ -10,8 +10,9 @@ The build makes three files in `build/`:
 
 ## Prerequisites (macOS)
 
-- Python 3 with Pillow and fontTools: `pip3 install Pillow fonttools` (the UI font and icons are
-  rasterised at build time)
+- Python 3 with Pillow built with Raqm support, and fontTools. The UI font and icons are rasterised
+  at build time. Check your interpreter with:
+  `python3 -c 'from PIL import features; import fontTools; assert features.check("raqm")'`.
 - Docker Desktop. The JieLi toolchain is Linux x86-64 only; the build runs each tool in a
   `linux/amd64` `debian:bookworm-slim` container (Rosetta on Apple silicon). Keep the source
   tree in a folder Docker can share, e.g. under `/Users`.
@@ -46,7 +47,7 @@ On Linux x86-64 the toolchain runs natively and Docker is not needed.
 `./build.sh --release 1.0` makes a release build: the package identity becomes `FM-1_910`
 and the version string `v1.0`; the package is `build/felucca-1.0.fwsc`, and
 `build/release-1.0/` holds what a release ships: the package, the app
-(`felucca-1.0-app.bin`), `SHA256SUMS`, `LICENSE`, `LICENSING.md` and
+(`felucca-1.0-app.bin`), `SHA256SUMS`, `LICENSE`, `LICENSING.md`, `THIRD_PARTY.md` and
 `LICENSES/` (the package contains Apache-2.0 SDK files, so the licence texts travel with it).
 
 Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `core.h` and `icons.c`):
@@ -69,10 +70,14 @@ Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`, `c
 ## Browser emulator
 
 ```
-./build.sh
-web/emu/build.sh
+./build.sh --generate-only
+sh web/emu/build.sh
 python3 -m http.server -d build/emu 8790     # open http://localhost:8790/
 ```
+
+`--generate-only` needs no JieLi toolchain, SDK or Docker. With Node.js, run the bundled
+emulator smoke test using `node web/emu/emu_test.mjs build/emu/felucca.wasm`. The full
+`tests/run_tests.sh` still needs a target build for its loader and target-cost checks.
 
 `web/emu/felucca_web.c` builds the firmware's sources as the host tests do, against a simulated FM-1, and
 Emscripten compiles it to WebAssembly (`build/emu/felucca.wasm`, with `index.html`, `worklet.js` and the font in `fonts/`). The page
@@ -93,6 +98,9 @@ drawing code against stubs: every screen in every palette is rendered and checke
 overlapping text; PNGs land in `build/ui_new/`), every engine (DRUM, NOISE, FM6, the
 DIGITAL conversion), the chord keys, the modulation matrix, the FX layer, the reverbs, the SLICER
 and swing.
+
+For the pinned upstream comparison build and on-device checks for Abrams, see
+[the baseline procedure](docs/CLASSIC_BASELINE.md).
 
 The regression suite (`tests/regress.c`) renders every engine and preset and compares a
 hash of each render with `tests/golden.txt`; it also checks levels, voices and the CPU

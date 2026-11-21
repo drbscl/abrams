@@ -147,9 +147,8 @@ async function editorFm6Bank() {
   l2.close(); old.stop();
 }
 
-/* (JIANT 0.8.5) VOICE's lyric (LYRIC, cmd 39) over the mock: INFO's 'Y' tag (the last), a track's lyric written and read
-   back (another track's apart), the editor's text made what the device takes (accents dropped, the enye as ny, at
-   most 63); a firmware without it: no tag */
+/* LYRIC (cmd 39) remains a storage protocol: INFO's 'Y' tag, a track's text written and read back independently,
+   accents dropped and at most 63 bytes. Older firmware without the command has no tag. */
 async function editorLyric() {
   const m = E.makeMockDevice({ auto: false });
   const link = new E.Link((d) => [...m.access.outputs.values()][0].send(d), { timeout: 200 });
@@ -179,11 +178,8 @@ async function editorMock() {
   inp.onmidimessage = (e) => link.receive(e.data);
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
-  /* (V10.6c: core.h ENGI_*, NENGINES 16) 1 DIGITAL, 4 SAMPLE, 6 TRIO, 9 PHYS reserved ("-"); 8 STRING and 13 ADD (0.9.9-snd5,
-     GRAIN's and SLICE's numbers); 15 INPUT (V10.54) */
-  ok(info.nengines === 16 && info.engines[1] === "-" && info.engines[12] === "FM6" && info.engines[13] === "ADD" && info.engines[14] === "ANIMAL"
- && info.engines[5] === "VOICE" && info.engines[6] === "-" && info.engines[7] === "WHEEL" && info.engines[8] === "STRING" && info.engines[9] === "-" && info.engines[10] === "DRUM" && info.engines[11] === "NOISE" && info.engines[15] === "INPUT" && info.pcount === 123 && info.pe0 === 115 && info.engines[4] === "-",
-    "editor: INFO (16 engines: STRING 8, ADD 13, INPUT 15; 1 4 6 9 reserved)");
+  ok(info.nengines === 21 && info.engines.join() === "ANALOG,-,PHASE,LOFI,-,-,-,WHEEL,-,-,DRUM,NOISE,FM6,-,-,-,TB-303,TR-808,TR-909,JUNO-106,PROPHET-5"
+    && info.pcount === 123 && info.pe0 === 115, "editor: Abrams appends five engine IDs and keeps the earlier IDs stable");
   let descs = 0;
   for (let i = 0; i < info.pcount; i++) if (E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))).label) descs++;
   ok(descs === info.pcount, "editor: DESC for every parameter");
@@ -204,15 +200,13 @@ async function editorMock() {
     await rq(E.req.set(0, 45, 0));
   }
   {
-    /* the modulation matrix (core.h P_M1SRC..P_M4AMT = 49..60): SRC / DST / AMT x 4, the SRC names (18: V10.14 PROX,
-       V10.22 ENV2, FOLLOW; params.c N_MSRC) and the DST names (30) over DESC, every slot OFF after a factory preset
-       (ui.c apply_preset_to) */
+    /* Classic's four modulation matrix slots, each SRC / DST / AMT (params.c TP). */
     const md = [];
     for (let i = 49; i < 61; i++) md.push(E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))));
     ok(md.map((d) => d.label).join() === "SRC1,DEST1,AMT1,SRC2,DEST2,AMT2,SRC3,DEST3,AMT3,SRC4,DEST4,AMT4"
-      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,M1,M2,M3,M4,STEP,NOISE,PROX,ENV2,FOLLOW" && md[0].max === 17 && md[1].names.length === 30
+      && md[0].names.join() === "OFF,LFO,ENV,VEL,KEY,RAND,MODW,AT,EXPR,M1,M2,M3,M4,STEP,NOISE" && md[0].max === 14 && md[1].names.length === 30
       && md[1].names[11] === "VIB" && md[1].names[19] === "E8" && md[1].names[21] === "PNCH" && md[1].names[22] === "D.TIM" && md[1].names[29] === "C.DEP" && md[2].min === -64 && md[2].max === 63 && md.every((d) => d.def === 0),
-      "editor: matrix parameters 49..60 over DESC (18 SRC names to PROX ENV2 FOLLOW; 30 DST names: the macros M1..M4, the master CLIP PNCH, the FX buses)");
+      "editor: matrix parameters 49..60 over DESC (15 sources; 30 destinations including the master and FX buses)");
     await rq(E.req.set(0, 52, 1));
     await rq(E.req.set(0, 53, 12));
     await rq(E.req.set(0, 54, -30));
@@ -287,19 +281,20 @@ async function editorMock() {
   await rq(E.req.upErase(31));
   prefs = await E.readDevicePreferences(rq, info, names, prefs);
   ok(!prefs.favorites[info.nengines][31] && !E.devicePresetRows(info, names, prefs).some((r) => r.user), "editor: erased slot disappears and loses star");
-  {   /* the lists in the device's order (engines.c ENGINE_ORDER, V10.6c): DRUM VOICE ANIMAL first, then STRING ADD
-         (0.9.9-snd5) and INPUT (V10.54) last, "-" never; the numbers stay */
+  {
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "DRUM,VOICE,ANIMAL,LOFI,ANALOG,FM6,PHASE,WHEEL,NOISE,STRING,ADD,INPUT" &&
-       E.engineOrder(info.engines).join() === "10,5,14,3,0,12,2,7,11,8,13,15",
-       "editor: engines listed DRUM VOICE ANIMAL LOFI ANALOG FM6 PHASE WHEEL NOISE STRING ADD INPUT (V10.6c; indices kept)");
+    ok(shown.join() === "DRUM,LOFI,ANALOG,FM6,PHASE,WHEEL,NOISE,TB-303,TR-808,TR-909,JUNO-106,PROPHET-5" &&
+       E.engineOrder(info.engines).join() === "10,3,0,12,2,7,11,16,17,18,19,20", "editor: Abrams engine order (reserved IDs omitted)");
+    const upstream = ["ANALOG", "-", "PHASE", "LOFI", "-", "VOICE", "-", "WHEEL", "STRING", "-", "DRUM", "NOISE", "FM6", "ADD", "ANIMAL", "INPUT"];
+    ok(E.engineOrder(upstream).join() === "10,5,14,3,0,12,2,7,11,8,13,15",
+       "editor: upstream engine names from connected devices still appear in their engine order");
     ok(E.engineOrder(["ANALOG", "X", "-", "DRUM", "FM6"]).join() === "3,0,4,1", "editor: an unknown engine follows the known ones");
     ok(E.engineOrder(["ANALOG", "DIGITAL", "FM6", "DRUM"]).join() === "3,0,2,1", "editor: DIGITAL (FELUCCA_FM4 builds) after the others");
     m.state.favorites[10][0] = m.state.favorites[12][0] = true;
     await rq(E.req.uiSet(3, 0));
     prefs = await E.readDevicePreferences(rq, info, names, prefs);
     const rows = E.devicePresetRows(info, names, prefs).filter((r) => !r.user), eng = [...new Set(rows.map((r) => r.engine))];
-    ok(eng.join() === "10,5,14,3,0,12,2,7,11,8,13,15", "editor: device presets in the device's engine order (DRUM first, INPUT last)");
+    ok(eng.join() === "10,3,0,12,2,7,11,16,17,18,19,20", "editor: Abrams factory presets stay in device order");
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);
   ok(none === null, "editor: old firmware receives no unsupported preference requests");
@@ -367,23 +362,23 @@ async function editorMock() {
   const set = E.parse[E.CMD.SET](await rq(E.req.set(0, 3, 500)));
   ok(set.value === 127, "editor: SET clamps to the range");
   {
-    /* GLO > SYSTEM ROUT (G_ROUTE 14): MIDI IN CH1-6 (0, the default) / SEL (1); the id unchanged, G_COUNT 73 (V10.49: G_DRTIM 72) */
+    /* GLO > SYSTEM ROUT (G_ROUTE 14): MIDI IN CH1-6 (0, the default) / SEL (1). */
     const rd = E.parse[E.CMD.DESC](await rq(E.req.desc(1, 14)));
     const r1 = E.parse[E.CMD.SET](await rq(E.req.set(1, 14, 5)));
     const r0 = E.parse[E.CMD.SET](await rq(E.req.set(1, 14, 0)));
-    ok(rd.label === "ROUTE" && rd.def === 0 && eq(rd.names, ["CH1-6", "SEL"]) && r1.value === 1 && r0.value === 0 && info.gcount === 73,
-      "editor: MIDI IN routing (ROUT CH1-6 / SEL, global id 14; 73 globals)");
+    ok(rd.label === "ROUTE" && rd.def === 0 && eq(rd.names, ["CH1-6", "SEL"]) && r1.value === 1 && r0.value === 0 && info.gcount === 71,
+      "editor: MIDI IN routing (ROUT CH1-6 / SEL, global id 14; 71 globals)");
   }
   {
-    /* FX > REVERB TYPE (G_RTYPE 24, the old drum channel's id): ROOM (0, the default) / SPRING (1) / SHIMR RESO CLOUD (JIANT 0.5); G_COUNT 73 (V10.6c) */
+    /* FX > REVERB TYPE (G_RTYPE 24): ROOM (0, the default), SPRING, SHIMR, RESO, CLOUD. */
     const rd = E.parse[E.CMD.DESC](await rq(E.req.desc(1, 24)));
     const r1 = E.parse[E.CMD.SET](await rq(E.req.set(1, 24, 10)));
     const r0 = E.parse[E.CMD.SET](await rq(E.req.set(1, 24, 0)));
     const inert = [25, 26].map(async (id) => E.parse[E.CMD.DESC](await rq(E.req.desc(1, id))));
     const [d25, d26] = await Promise.all(inert);
     ok(rd.label === "TYPE" && rd.def === 0 && eq(rd.names, ["ROOM", "SPRING", "SHIMR", "RESO", "CLOUD"]) && r1.value === 4 && r0.value === 0 &&
-       d25.label === "PUNCH" && d26.label === "DUCK" && d25.max === 100 && info.gcount === 73,
-      "editor: REVERB TYPE (ROOM SPRING SHIMR RESO CLOUD, set 10 clamps to 4, global id 24; 25, 26 PNCH and DUCK, JIANT's master; 73 globals)");
+       d25.label === "PUNCH" && d26.label === "DUCK" && d25.max === 100 && info.gcount === 71,
+      "editor: REVERB TYPE (set 10 clamps to 4); global IDs 24–26 still TYPE, PUNCH, DUCK");
   }
   const st = E.parse[E.CMD.STEP_SET](await rq(E.req.stepSet(5, { n: 2, notes: [60, 64], time: 0, flags: 1, vel: 100 })));
   ok(st.n === 2 && st.notes[1] === 64 && st.vel === 100, "editor: STEP_SET");
@@ -398,21 +393,46 @@ async function editorMock() {
 }
 
 async function editorSamplePresets() {
-  /* (JIANT) SAMPLE, TRIO and PHYS are retired (V10.6c core.h eng_gone: 4, 6, 9): their numbers named "-", no presets;
-   * picking one gives ANALOG; GRAIN's 8 and SLICE's 13 are STRING and ADD (0.9.9-snd5), playable; SAMPLE's preset 4
-   * (once PERC) still gives DRUM's kit */
+  /* Classic keeps retired engine numbers reserved; SAMPLE preset 4 (once PERC) is still the DRUM kit. */
   const C = E.CMD;
-  const { rq, done } = attachMock();
+  const { m, rq, done } = attachMock();
   const info = E.parse[C.INFO](await rq(E.req.info()));
-  ok([4, 6, 9].every((e) => info.engines[e] === "-") && info.engines[8] === "STRING" && info.engines[13] === "ADD",
-     "JIANT: SAMPLE TRIO PHYS retired: their numbers are \"-\" (8, 13: STRING, ADD)");
-  const names = E.parse[C.NAMES](await rq(E.req.names(4)));
-  const t6 = E.parse[C.PRESET](await rq(E.req.preset(6, 0)));
-  const p9 = E.parse[C.PRESET](await rq(E.req.preset(9, 0)));
-  const st8 = E.parse[C.PRESET](await rq(E.req.preset(8, 1)));
-  const ad13 = E.parse[C.PRESET](await rq(E.req.preset(13, 1)));
-  ok(!names.names.length && t6.engine === 0 && p9.engine === 0 && st8.engine === 8 && st8.preset === 1 && ad13.engine === 13 && ad13.preset === 1,
-     "  no presets; a TRIO or PHYS preset asked for: ANALOG; STRING and ADD load their own");
+  const factory = m.tables.ENG[0].presets[0];
+  const analog = (d) => d.engine === 0 && d.preset === 0 && eq(d.p.slice(info.pe0), factory.e) &&
+    eq(d.p.slice(1, 5), factory.env);
+  for (const e of [4, 5, 6, 8, 9, 13, 14]) {
+    const names = E.parse[C.NAMES](await rq(E.req.names(e)));
+    const p = E.parse[C.PRESET](await rq(E.req.preset(e, 0)));
+    ok(info.engines[e] === "-" && !names.names.length && names.titles.join() === "-,-" && p.engine === 0 && p.preset === 0,
+      `Classic: engine ${e} has no factory presets; PRESET falls back to ANALOG`);
+  }
+  for (const engine of [5, 14]) {
+    await rq(E.req.preset(2, 0));
+    await rq(E.req.set(1, 20, engine));
+    const d = E.parse[C.DUMP](await rq(E.req.dump()), info);
+    ok(analog(d), `Classic: SET engine ${engine} loads ANALOG's first preset`);
+    const rc = await E.bank.put(rq, 10, { name: "OLD SOUND", engine, p: d.p.map(() => 0), pattern: null });
+    const stored = await E.bank.get(rq, info, 10);
+    const loaded = E.parse[C.UP_LOAD](await rq(E.req.upLoad(10)));
+    ok(rc === 0 && stored.engine === engine && loaded.rc === 0 && analog(E.parse[C.DUMP](await rq(E.req.dump()), info)),
+      `Classic: user preset ${engine} keeps its wire ID and plays ANALOG`);
+  }
+  await rq(E.req.project(1, 3));
+  for (const [i, e] of [5, 14].entries()) {
+    const t = m.state.slots[3].tracks[i];
+    t.engine = e; t.preset = 1;
+    t.p.fill(0, 1, 5); t.p.fill(0, info.pe0);
+    t.p[39] = 10 + i;
+  }
+  const oldVoice = m.state.slots[3].tracks[0];
+  oldVoice.p[61] = 2; oldVoice.p[74] = 9; oldVoice.lyric = "STILL STORED";
+  await rq(E.req.project(0, 3));
+  const t0 = E.parse[C.TRACK_DUMP](await rq(E.req.trackDump(0)), info);
+  const t1 = E.parse[C.TRACK_DUMP](await rq(E.req.trackDump(1)), info);
+  const lyric = E.parse[C.LYRIC](await rq(E.req.lyric(0)));
+  ok(analog(t0) && analog(t1) && t0.p[39] === 10 && t1.p[39] === 11 &&
+    t0.p[61] === m.tables.TP[61].def && t0.p[74] === m.tables.TP[74].def && lyric.text === "STILL STORED",
+    "Classic: saved VOICE and ANIMAL tracks play ANALOG, keep their mix, and retain lyric text separately");
   await rq(E.req.preset(10, 0));
   const kitD = E.parse[C.DESC](await rq(E.req.desc(0, info.pe0)));
   ok(kitD.label === "MORPH" && kitD.max === 127 && kitD.def === 64,
@@ -433,9 +453,8 @@ function mockTables() {
     ok(ph.name === "-" && ph.presets.length === 0,
        "editor: engine 9 reserved (PHYS retired in TONIC), no presets");
     ok(dr.name === "DRUM" && dr.edit.map((d) => d.label).join() === "MORPH,TUNE,TONE,DECAY,NOISE,FM ENV,FOLD,DRIVE" &&
-       dr.presets.length === 10 && dr.presets.slice(0, 9).every((p) => p.pat === 12) && dr.presets[1].name === "909 CLUB" &&
-       dr.presets[9].name === "HIP HOP" && dr.presets[9].pat === 14,
-       "editor: DRUM engine 10 (DRUM-X: MORPH TUNE TONE DECAY NOISE FM ENV FOLD DRIVE), nine kits suggesting BEAT (0.7.2), HIP HOP its BOOM BAP (V10.34)");
+       dr.presets.length === 9 && dr.presets.every((p) => p.pat === 12) && dr.presets[1].name === "909 CLUB",
+       "editor: Classic DRUM-X has nine kits suggesting BEAT");
   }
   const dj = DESC;
   if (!existsSync(dj)) { console.log("editor: mock tables == firmware (no build/host/desc.json)        skip"); return; }
@@ -460,12 +479,12 @@ function mockTables() {
     cmp(`${fe.name} presets`, me.presets.map((p) => p.name), fe.presets.map((p) => p.name));
     fe.presets.forEach((p, k) => {
       const mp = me.presets[k];
-      if (mp) cmp(`${fe.name} ${p.name}`, { e: mp.e, env: mp.env, mono: mp.mono, pat: mp.pat, xp: mp.xp || 0 },
-        { e: p.e, env: p.env, mono: p.mono, pat: p.pat, xp: p.xp || 0 });   /* (0.8.5: xp, VOICE's LANG | LYRIC << 2) */
+      if (mp) cmp(`${fe.name} ${p.name}`, { e: mp.e, env: mp.env, mono: mp.mono, pat: mp.pat },
+        { e: p.e, env: p.env, mono: p.mono, pat: p.pat });
     });
   });
   cmp("PATTERNS", T.PATTERNS, fw.PATTERNS);
-  const m2 = E.makeMockDevice({ auto: false });   /* the mock's power-on sounds: its parts 1..4, track 4's beat */
+  const m2 = E.makeMockDevice({ auto: false });
   cmp("power-on sounds", m2.state.tracks.map((t) => [t.engine, t.preset]), fw.TRK_DEF.map((x) => x.slice(0, 2)));
   fw.TRK_DEF.forEach((x, k) => {
     if (x[2]) cmp(`power-on pattern of track ${k + 1}`, m2.state.tracks[k].step.slice(0, 16).map((s) => (s.n ? s.notes[0] : 0)),
@@ -491,8 +510,6 @@ function mockTables() {
   /* #48: every list's order in the editor == the order the device's knobs step it (descdump SHOWN: param_turn);
      the note divisions longest first, with the triplets by their length */
   const shown = (d) => E.enumShown(d).filter((v) => E.aliasOf(d.names, v - d.min) === v - d.min).map((v) => d.names[v - d.min]);
-  /* (descdump prints at most 64 names a list: the delay's TIME, 67 since V10.8's dotted ones, is compared over those 64,
-     its last three below) */
   const shown64 = (d) => shown(d).slice(0, 64);
   const sd = (fw.SHOWN || []).filter(([sc, i, names]) => JSON.stringify(shown64((sc ? T.GP : T.TP)[i])) !== JSON.stringify(names));
   sd.slice(0, 5).forEach((x) => console.log("  SHOWN " + JSON.stringify(x) + " editor " + JSON.stringify(shown64((x[0] ? T.GP : T.TP)[x[1]]))));
@@ -501,12 +518,15 @@ function mockTables() {
   ok(shown(div).join() === "4BAR,2BAR,1/1,1/2,1/4,1/8,8T,1/16,16T,1/32" &&
      slr.some((d) => shown(d).join() === "1/8,8T,1/16,16T,1/32,32T") && div.names[2] === "1/16",
      "editor: #48 DIV / RATE / TIME longest first (values unchanged: 2 is still 1/16)");
-  {   /* the delay's TIME (G_DTIME 4, V10.8: 1/8D 1/16D 1/4D appended as 64..66): the divisions by length, the dotted ones
-         among them, then the free times in value order (params.c DTIME_ORDER) */
-    const tm = shown(T.GP[4]);
-    ok(tm.length === 67 && tm.slice(0, 13).join() === "4BAR,2BAR,1/1,1/2,1/4D,1/4,1/8D,1/8,1/16D,8T,1/16,16T,1/32" &&
-       tm[13] === "5ms" && tm.slice(-3).join() === "2.40s,2.71s,2.95s" && T.GP[4].names.slice(64).join() === "1/8D,1/16D,1/4D",
-       "editor: delay TIME: the divisions longest first (the dotted among them, V10.8), then 5ms .. 2.95s");
+  {
+    const base = T.GP[4], tm = shown(base);
+    ok(tm.length === 64 && tm.slice(0, 11).join() === "4BAR,2BAR,1/1,1/2,1/4,1/8,8T,1/16,16T,1/32,5ms" &&
+       tm.slice(-3).join() === "2.40s,2.71s,2.95s", "editor: Classic delay TIME lists divisions before milliseconds");
+    const names = [...base.names, "1/8D", "1/16D", "1/4D"];   /* a later upstream descriptor */
+    const upstream = shown({ ...base, names, max: names.length - 1 });
+    ok(upstream.length === 67 && upstream.slice(0, 13).join() === "4BAR,2BAR,1/1,1/2,1/4D,1/4,1/8D,1/8,1/16D,8T,1/16,16T,1/32" &&
+       upstream[13] === "5ms" && upstream.slice(-3).join() === "2.40s,2.71s,2.95s" && names.slice(64).join() === "1/8D,1/16D,1/4D",
+       "editor: upstream dotted delay divisions remain sorted by length");
   }
   const swg = [T.TP, T.GP].flatMap((tb) => tb.filter((d) => d.label === "SWING"));
   ok(swg.length === 3 && swg.every((d) => E.fmtValue(d, 100)[0] === "100" && E.fmtValue(d, 50)[0] === "50") &&
@@ -774,8 +794,8 @@ async function editorLibrarian() {
   const pts = [cap, { ...bass, engineName: info.engines[bass.engine], tags: ["bass", "device"] }];
   const file = JSON.parse(JSON.stringify(E.libraryFile("library", pts, ctx)));
   ok(file.format === "felucca-library" && file.version === 1 && file.pCount === 123 && file.paramLabels.length === 123 && file.paramLabels[81] === "ROTATE" && file.paramLabels[82].startsWith("PITCH#") &&
-    file.paramLabels[83] === "KICK" && file.paramLabels[90] === "BELL" && file.engines.length === 16,
-    "library file: versioned, with P_COUNT, labels and engines (16, V10.6c)");
+    file.paramLabels[83] === "KICK" && file.paramLabels[90] === "BELL" && file.engines.join() === info.engines.join(),
+    "library file: versioned, with stable parameter labels and the device's engine IDs");
   const back = E.readLibraryFile(file, ctx);
   ok(back.patches.length === 2 && !back.skipped && eq(back.patches[0].p, cap.p) && eq(back.patches[1].p, bass.p)
     && js(back.patches[1].pattern) === js(bass.pattern) && back.patches[1].tags.join() === "bass,device" && back.patches[1].engineName === "PHASE",
@@ -1042,9 +1062,9 @@ async function editorTracks() {
   const { m, rq, ev, done } = attachMock({ watchMs: 1000 });
   const info = E.parse[C.INFO](await rq(E.req.info()));
   const tr = E.parse[C.TRACK](await rq(E.req.track()));
-  ok(info.ntrk === 6 && tr.sel === 0 && tr.ntrk === 6 && tr.tracks.map((t) => t.engine).join() === "10,5,14,3,0,12"
-    && tr.tracks[0].preset === 0 && tr.tracks[1].preset === 9 && tr.tracks[4].preset === 14,
-    "tracks: INFO NTRK, TRACK lists 6 parts (0.9.9: DRUM-X, VOICE SINGER EN, ANIMAL, LOFI, ANALOG FAT BASS, FM6)");
+  ok(info.ntrk === 6 && tr.sel === 0 && tr.ntrk === 6 && tr.tracks.map((t) => t.engine).join() === "10,2,7,3,0,12"
+    && tr.tracks.map((t) => t.preset).join() === "0,0,0,0,14,0" && m.state.tracks.every((t) => t.p.slice(33, 37).every((p) => p === 0)),
+    "tracks: Classic boots dry with DRUM-X, PHASE, WHEEL, BYTEBEAT, FAT BASS, TINE EP");
   /* the v1 commands follow the selected track */
   const d0 = E.parse[C.DUMP](await rq(E.req.dump()), info);
   const t1 = E.parse[C.TRACK](await rq(E.req.track(1)));
@@ -1052,7 +1072,7 @@ async function editorTracks() {
   await rq(E.req.set(0, 1, 77));
   const td0 = E.parse[C.TRACK_DUMP](await rq(E.req.trackDump(0)), info);
   const td1 = E.parse[C.TRACK_DUMP](await rq(E.req.trackDump(1)), info);
-  ok(t1.sel === 1 && d1.engine === 5 && d0.engine === 10 && td1.p[1] === 77 && td0.p[1] === d0.p[1] && td0.p[1] !== 77,
+  ok(t1.sel === 1 && d1.engine === 2 && d0.engine === 10 && td1.p[1] === 77 && td0.p[1] === d0.p[1] && td0.p[1] !== 77,
     "tracks: TRACK selects; DUMP / SET act on it, TRACK_DUMP reads any track");
   /* steps of a track that is not selected */
   const w = E.parse[C.TRACK_STEP](await rq(E.req.trackStep(2, 5, { n: 2, notes: [60, 67, 0, 0], time: 0, flags: 1, vel: 99 })));

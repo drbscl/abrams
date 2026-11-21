@@ -2,6 +2,27 @@
 
 Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
+## Abrams — unreleased
+
+- Fresh settings use the neutral `GREY` palette. Select `FM GREEN`, `FM BLUE` or `FM ORANGE`
+  under **MENU > SCREEN > COLOR**; they are inspired by the [retail FM-1 variants](https://tankpedal.com/en-shop/products/m-vave-fm-1-synthesizer-digital-keyboards-voice-out-keyboard-synthesizer-speaking-out-independently-128-factory-presets-27-key-built-in-sound-module-6).
+  The legacy thermal palette is now labelled `THERMAL`; saved palette IDs are unchanged.
+- HOME has fixed track meters, mute/clip indicators, a selected-sound panel, and macro
+  routes. Boot shows a static, slanted `ABRAMS` bitmap wordmark, without an
+  LED sweep. The emulator and About use Abrams branding; source credits remain available.
+  FM6 shows an algorithm diagram with operator meters and a live envelope cursor.
+- Retired ANIMAL (14) and VOICE (5). Older projects and presets keep their sequences and
+  load the ANALOG fallback; former VOICE control locks are cleared, and legacy lyric text
+  remains in project storage. New projects use PHASE and WHEEL on tracks 2 and 3.
+- Added a monophonic TB-303 model with original presets, sequencer slide and accent,
+  and a dedicated edit panel.
+- Added TR-808 and TR-909 drum kits with hat choke, lane levels, and original
+  generated cymbal PCM for the TR-909. Added Juno-106 with per-track chorus and
+  Prophet-5 with Poly-Mod. All five new engines have dedicated edit panels and
+  original presets. FM6 and its existing programs are retained.
+- `./build.sh --generate-only` prepares the native tests and browser emulator without
+  the target toolchain. The emulator no longer expects a retired sample-bank file.
+
 **Release status**
 
 | Version | Date | Status |
