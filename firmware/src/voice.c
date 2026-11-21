@@ -1069,7 +1069,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (fsum)                                       /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * fsum);
         m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7) + dcut;
-        if (v->vel > 110)                               /* accent opens the filter with the env */
+        if (v->vel > 110 && t->engine != ENGI_TB303)    /* TB-303 shapes accent in its own filter envelope */
             m.cutoff += (m.envq15 * 24) >> 7;
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
         if (MOD.on)                                     /* the modulation matrix (mod.c) */

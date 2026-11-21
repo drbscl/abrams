@@ -17,6 +17,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   remains in project storage. New projects use PHASE and WHEEL on tracks 2 and 3.
 - Added a monophonic TB-303 model with original presets, sequencer slide and accent,
   and a dedicated edit panel.
+- TB-303 held notes now decay at the VCA, and accent changes the attack and
+  filter sweep without leaving a permanent boost on the held note.
 - Added TR-808 and TR-909 drum kits with hat choke, lane levels, and original
   generated cymbal PCM for the TR-909. Added Juno-106 with per-track chorus and
   Prophet-5 with Poly-Mod. All five new engines have dedicated edit panels and

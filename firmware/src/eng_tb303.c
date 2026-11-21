@@ -13,6 +13,7 @@ static void tb303_note_on(track_t *t, voice_t *v)
 {
     (void)t;
     v->s[4] = 32767;                                    /* capacitor charged on a new gate, not on slide */
+    v->s[7] = 32767;                                    /* leaky VCA: a slide keeps its current charge */
 }
 
 static inline int32_t tb303_pole(int32_t in, int32_t g, int32_t *s)
@@ -27,8 +28,8 @@ static void tb303_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     const int16_t *p = t->p;
     uint32_t phase = v->ph[0], i;
     int32_t s0 = v->s[0], s1 = v->s[1], s2 = v->s[2], s3 = v->s[3];
-    int32_t env = v->s[4], acc = v->s[5], dc = v->s[6];
-    int32_t accented = v->mvel >= 112, target = accented ? p[P_E5] * 258 : 0;
+    int32_t env = v->s[4], acc = v->s[5], dc = v->s[6], vca = v->s[7];
+    int32_t accented = v->mvel >= 112, target = accented ? mulq15(env, p[P_E5] * 258) : 0;
     int32_t decay = p[P_E4], length = 12 + (decay * decay >> 4);
     int32_t cut, idx, tan, g, g2, g4, fb, norm;
     int32_t drive = 16384 + p[P_E6] * 125;
@@ -36,6 +37,10 @@ static void tb303_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     acc += (target - acc) / (target > acc ? 6 : 110);
     if (accented) length = (length >> 2) + 10;
     env -= (env + length - 1) / length;
+    /* About 1.23 s to 1/e, independent of the gate and the filter decay knob.
+     * Accent boosts the transient, not the steady-state drive into the mixer. */
+    vca -= (vca + 1694) / 1695;
+    int32_t gain = vca + (acc >> 2);
     cut = (p[P_E1] << 8) + m->cutoff + ((p[P_E3] * env) >> 7) + (acc >> 2) +
           (((v->note - 48) * p[P_E7]) >> 1);
     cut = clamp(cut, 0, 115 << 8);
@@ -57,12 +62,12 @@ static void tb303_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         y = tb303_pole(y, g, &s3);
         dc += ((y * 256) - dc) >> 9;
         y -= dc >> 8;
-        out[i] += voice_amp(soft_knee(y * 2 + mulq15(y, acc), 24576), m, i);
+        out[i] += voice_amp(soft_knee(mulq15(y, gain) * 2, 16384), m, i);
         phase += m->inc;
     }
     v->ph[0] = phase;
     v->s[0] = s0; v->s[1] = s1; v->s[2] = s2; v->s[3] = s3;
-    v->s[4] = env; v->s[5] = acc; v->s[6] = dc;
+    v->s[4] = env; v->s[5] = acc; v->s[6] = dc; v->s[7] = vca;
 }
 
 static const engine_t ENG_TB303 = {

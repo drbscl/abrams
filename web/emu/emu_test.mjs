@@ -133,6 +133,25 @@ c.render(600);
 check("a fresh instance with the kept sectors has it; one without does not",
       b.ex.web_test_user_preset(0) === 1 && c.ex.web_test_user_preset(0) === 0);
 
+// A held MIDI note through the actual emulator audio path, not a short stab.
+const acid = await device(null);
+acid.render(500);
+acid.ex.web_test_heavy();                              // TB-303 on MIDI channel 3
+acid.ex.web_mix_skip(63 ^ (1 << 2));
+acid.ex.web_midi(0x92, 48, 127);
+acid.rec = true;
+acid.render(2000);
+const acidOut = acid.samples;
+function acidRms(from, to) {
+  const lo = Math.round(from * 44.1) * 2, hi = Math.round(to * 44.1) * 2;
+  let sum = 0;
+  for (let i = lo; i < hi; i++) sum += acidOut[i] * acidOut[i];
+  return Math.sqrt(sum / (hi - lo));
+}
+const earlyAcid = acidRms(130, 260), lateAcid = acidRms(1730, 1860);
+check(`held TB-303 accent decays (RMS ${earlyAcid.toFixed(4)} → ${lateAcid.toFixed(4)})`,
+      earlyAcid > 0.003 && lateAcid > earlyAcid * 0.1 && lateAcid < earlyAcid * 0.5 && acid.peak < 0.99);
+
 // ---- deterministic: the same gestures, the same samples
 async function song(skip = 0) {
   const d = await device(null);

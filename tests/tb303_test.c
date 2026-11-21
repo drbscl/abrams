@@ -40,7 +40,7 @@ static int test_phrase(uint32_t bpm)
                     v->s[4] == env && v->mvel == 127u);
     for (i = 0; i < 48; i++) track_render(t, buf, CTL);
     bad += check("acid: audible voice; midway through the slide with accent applied",
-                 peak > 256 && v->pitch_cur > start && v->pitch_cur < v->pitch16 && v->s[5] > 10000);
+                 peak > 256 && v->pitch_cur > start && v->pitch_cur < v->pitch16 && v->s[5] > 256);
     for (; i < 88; i++) track_render(t, buf, CTL);
     bad += check("acid: pitch reaches the destination at about 60 ms", v->pitch_cur == v->pitch16);
     t->seq_idx = 2;
@@ -76,10 +76,38 @@ static int test_acid_project(void)
     return bad;
 }
 
+static int test_sustained(uint32_t velocity)
+{
+    int32_t buf[CTL], peak = 0;
+    uint64_t early = 0, late = 0;
+    ui_power_on();
+    track_t *t = &trk[0];
+    host_preset(t, ENGI_TB303, 0);
+    trk_note_on(t, 48, velocity);
+    /* Compare equal windows on a single held note, after the attack and
+     * after the filter envelope has settled. The VCA must decay even
+     * while the gate stays open; it must not mute or drive a steady buzz. */
+    for (uint32_t b = 0; b < 2u * FS / CTL; b++) {
+        track_render(t, buf, CTL);
+        for (uint32_t i = 0; i < CTL; i++) {
+            int32_t s = abs(buf[i]);
+            if (s > peak) peak = s;
+            if (b >= 180u && b < 360u) early += (uint64_t)s * s;
+            if (b >= 2390u && b < 2570u) late += (uint64_t)s * s;
+        }
+    }
+    return check(velocity == 127u ? "accented acid bass decays cleanly over a held gate" :
+                                    "acid bass decays over a held gate without dropping out",
+                 t->v[0].gate && peak > 256 && peak < VOICE_FS &&
+                 late > early / 100u && late * 4u < early);
+}
+
 int main(void)
 {
     int bad = test_phrase(86);
     bad += test_phrase(154);
     bad += test_acid_project();
+    bad += test_sustained(100);
+    bad += test_sustained(127);
     return bad ? 1 : 0;
 }
