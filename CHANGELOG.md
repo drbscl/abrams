@@ -20,6 +20,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   generated cymbal PCM for the TR-909. Added Juno-106 with per-track chorus and
   Prophet-5 with Poly-Mod. All five new engines have dedicated edit panels and
   original presets. FM6 and its existing programs are retained.
+- The five new instruments show all eight engine settings on both sound pages.
+  The highlighted row follows SELECT; the four knobs still edit only the active page.
 - `./build.sh --generate-only` prepares the native tests and browser emulator without
   the target toolchain. The emulator no longer expects a retired sample-bank file.
 
