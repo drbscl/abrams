@@ -7,8 +7,9 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 - Fresh settings use the neutral `GREY` palette. Select `FM GREEN`, `FM BLUE` or `FM ORANGE`
   under **MENU > SCREEN > COLOR**; they are inspired by the [retail FM-1 variants](https://tankpedal.com/en-shop/products/m-vave-fm-1-synthesizer-digital-keyboards-voice-out-keyboard-synthesizer-speaking-out-independently-128-factory-presets-27-key-built-in-sound-module-6).
   The legacy thermal palette is now labelled `THERMAL`; saved palette IDs are unchanged.
-- HOME has fixed track meters, mute/clip indicators, a selected-sound panel, and macro
-  routes. Boot shows a static, slanted `ABRAMS` bitmap wordmark, without an
+- HOME's **TRACKS** tab shows track meters and mute/clip indicators; **CONTROL**
+  shows the selected sound and macro routes. **GEN** is unchanged.
+  Boot shows a static, slanted `ABRAMS` bitmap wordmark, without an
   LED sweep. The emulator and About use Abrams branding; source credits remain available.
   FM6 shows an algorithm diagram with operator meters and a live envelope cursor.
 - Retired ANIMAL (14) and VOICE (5). Older projects and presets keep their sequences and

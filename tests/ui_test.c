@@ -10864,35 +10864,34 @@ static int lz_count_is(const char *s)
     char b[8];
     return crumb_count(b) && str_eq(b, s);
 }
-/* HOME (0.9.2): ECO (ECO MACROS) . BEING (BEING ROUTES) . GEN (GEN 1..3) one chain; SELECT a page a detent (no wrap), a
- * HOME tap the next group (round: GEN -> ECO), PRESETS on GEN its GENRE, OCT- on GEN back to ECO; GEN is a page (a
- * section's button leaves it, HOME comes back to it); HOME from elsewhere the page left; MACROS / ROUTES: M1..M4.
- * (Was 0.8.5's lens: SELECT ECO <-> BEING <-> GEN levels, a HOME tap the level's other set, GEN modal) */
+/* HOME: TRACKS (TRACKS MACROS), CONTROL (CONTROL ROUTES), GEN (GEN 1..3).
+ * SELECT walks the pages without wrapping. HOME advances to the next group;
+ * PRESETS picks GENRE on GEN, and OCT- goes back to TRACKS. */
 static int test_lz_home(void)
 {
     int bad = 0, ok;
     uint32_t c, k;
     ui_power_on(); frame();
     ok = ui.home && lz_on() && lz_fam() == LZ_HOME && home_level() == 0u && !home_set() && lz_tab_lit(0) && lz_tabs() == 3u &&
-         lz_crumb_is("HOME \xB7 ECO \xB7 ECO") && lz_count_is("1/7");
-    press(B_HOME); frame();                                         /* a HOME tap: BEING (the next group) */
-    ok &= ui.home && home_level() == 1u && !home_set() && lz_tab_lit(1) && lz_crumb_is("HOME \xB7 BEING \xB7 BEING") &&
+         lz_crumb_is("HOME \xB7 TRACKS \xB7 TRACKS") && lz_count_is("1/7");
+    press(B_HOME); frame();                                         /* next group: CONTROL */
+    ok &= ui.home && home_level() == 1u && !home_set() && lz_tab_lit(1) && lz_crumb_is("HOME \xB7 CONTROL \xB7 CONTROL") &&
           lz_count_is("3/7");
     turn(EN_SELECT, -1); frame();                                   /* SELECT left: MACROS */
-    ok &= home_level() == 0u && home_set() && home_macros() && lz_crumb_is("HOME \xB7 ECO \xB7 MACROS") && lz_count_is("2/7");
+    ok &= home_level() == 0u && home_set() && home_macros() && lz_crumb_is("HOME \xB7 TRACKS \xB7 MACROS") && lz_count_is("2/7");
     k = macro_v[0];
     turn(EN_K1, 3); frame();
     ok &= macro_v[0] == (uint8_t)(k + 3u) && !strncmp(ui.col[0], "M1|", 3);
     c = (uint32_t)TSEL->p[ENGINES[TSEL->eng_req]->knob[0]];
-    turn(EN_SELECT, -1); frame();                                   /* ECO: the HOME knobs */
+    turn(EN_SELECT, -1); frame();                                   /* TRACKS: the HOME knobs */
     turn(EN_K1, 1); frame();
     ok &= !home_set() && home_level() == 0u && (uint32_t)TSEL->p[ENGINES[TSEL->eng_req]->knob[0]] != c &&
           macro_v[0] == (uint8_t)(k + 3u);
     turn(EN_SELECT, -1); frame();                                   /* (no wrap) */
     ok &= home_level() == 0u && !home_set() && ui.home && !ui.confirm;
-    bad += check("0.9.2 HOME: ECO MACROS BEING .. one chain by SELECT (no wrap), a HOME tap the next group; tabs, crumb, n/7", ok);
+    bad += check("HOME: SELECT walks TRACKS, MACROS and CONTROL; HOME advances groups", ok);
     turn(EN_SELECT, 3); frame();                                    /* ROUTES */
-    ok = home_level() == 1u && home_set() && home_macros() && lz_crumb_is("HOME \xB7 BEING \xB7 ROUTES") && lz_count_is("4/7");
+    ok = home_level() == 1u && home_set() && home_macros() && lz_crumb_is("HOME \xB7 CONTROL \xB7 ROUTES") && lz_count_is("4/7");
     fm1_ms += 1000u;
     turn(EN_SELECT, 1); frame();                                    /* GEN 1 */
     ok &= gen_on() && gen_page() == 0u && home_level() == 2u && lz_on() && lz_tab_lit(2) && lz_crumb_is("HOME \xB7 GEN \xB7 GEN 1") &&
@@ -10907,9 +10906,9 @@ static int test_lz_home(void)
     ok &= !ui.confirm && ui.home && home_level() == 1u && home_set();
     turn(EN_SELECT, 1); frame();
     ok &= gen_on() && gen_page() == 0u;
-    press(B_HOME); frame();                                         /* a HOME tap on GEN: round to ECO */
+    press(B_HOME); frame();                                         /* a HOME tap on GEN: round to TRACKS */
     ok &= !ui.confirm && ui.home && home_level() == 0u && !home_set();
-    bad += check("0.9.2 HOME: ROUTES, then GEN 1..3 (PRESETS its GENRE); SELECT back out of GEN; a HOME tap on GEN: ECO", ok);
+    bad += check("HOME: ROUTES then GEN; PRESETS picks GENRE; HOME wraps GEN to TRACKS", ok);
     turn(EN_SELECT, 5); frame();                                    /* GEN 2 */
     ok = gen_on() && gen_page() == 1u;
     press(B_ENV); frame();                                          /* not modal: a section's button leaves it */
@@ -11718,7 +11717,7 @@ static int test_lz_reach(void)
                         if (j == NPAGES) { seen_old[i][k] |= 2u; continue; }   /* (not this engine's, this LOAD's) */
                         if (rv_has(OLD_LV[i].t[k], OLD_LV[i].fam, OLD_LV[i].lv)) seen_old[i][k] |= 1u;
                     }
-            {   /* HOME: its seven pages (ECO MACROS BEING ROUTES GEN 1..3), each drawn as before */
+            {   /* HOME: TRACKS, MACROS, CONTROL, ROUTES, GEN 1..3 */
                 static const uint8_t HL[7] = {0, 0, 1, 1, 2, 2, 2};
                 uint32_t n = 0;
                 go_home(); frames(32); press(B_HOME); frames(32);
@@ -11741,7 +11740,7 @@ static int test_lz_reach(void)
     bad += check("0.9.2 reach: every page each engine shows (LOFI BYTE, LOAD ECO too) by its button and SELECT alone", ok);
     bad += check("0.9.2 reach: every parameter of those pages (the ids on them)", okp);
     bad += check("0.9.2 reach: every 0.9.1 lens page at its 0.9.1 level (drawn as it was; NOTE's STEP view merged)", okold);
-    bad += check("0.9.2 reach: HOME's seven pages by SELECT (ECO MACROS BEING ROUTES GEN 1..3); PHRASES by SEQ's PRESETS", okh);
+    bad += check("HOME: all seven pages by SELECT; PHRASES by SEQ's PRESETS", okh);
     ui_power_on();
     return bad;
 }
