@@ -17,6 +17,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   remains in project storage. New projects use PHASE and WHEEL on tracks 2 and 3.
 - Added a monophonic TB-303 model with original presets, sequencer slide and accent,
   and a dedicated edit panel.
+- Added **SQUELCH**, a high-resonance TB-303 saw preset with a fast filter sweep,
+  strong accents, and the existing slide-and-accent **ACID** phrase suggested.
 - TB-303 held notes now decay at the VCA, and accent changes the attack and
   filter sweep without leaving a permanent boost on the held note.
 - Switching instruments clears the old engine's voice state before the new sound plays,
