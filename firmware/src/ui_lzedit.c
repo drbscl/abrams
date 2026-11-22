@@ -31,44 +31,90 @@ static void ed_cap(int32_t x, int32_t y, const char *s, uint16_t c)   /* a capti
 {
     cv_text(x, y - AF_X_CAP_Y, &AF_X, s, c);
 }
-/* Both engine banks stay in place. The highlighted heading marks the four
- * settings assigned to the hardware knobs on this page. */
+/* Original panel graphics. The hardware references are visual only; no
+ * artwork is embedded. Colours stay neutral in GREY and MONO. */
+#define ED_RGB(r, g, b) ((uint16_t)(((r) >> 3) << 11 | ((g) >> 2) << 5 | ((b) >> 3)))
+static uint16_t panel_ink(uint16_t c)
+{
+    return ux.mono || settings.palette == UI_BW_INDEX ? ux_gray(ux_luma(c) >> 3) : c;
+}
+
+static void panel_dial(int32_t x, int32_t y, int32_t value, uint16_t mark, uint16_t cap, uint16_t well)
+{
+    uint32_t a = 0x6000u + (uint32_t)value * 0xC000u / 1000u;
+    cv_rrect(x - 7, y - 7, 15, 15, 6, cap, well);
+    cv_line_t(x, y, x + (og_cos(a) * 5 >> 15), y + (og_sin(a) * 5 >> 15), mark, 1);
+}
+
 static void graph_abrams_panel(const track_t *t, const page_t *pg)
 {
     const engine_t *e = trk_engp(t);
-    uint32_t active = pg->id[0] != P_E0;
-    uint16_t surface = settings.palette == UI_BW_INDEX ? T_SURF :
-                       ux_mix(T_BG, T_TEXT, e == &ENG_TR909 ? 102 : 36);
-    uint16_t stripe = settings.palette == UI_BW_INDEX || e == &ENG_TR808 ? T_THEME :
-                      ux_mix(T_THEME, T_TEXT, 85);
+    const int acid = e == &ENG_TB303, juno = e == &ENG_JUNO106, p5 = e == &ENG_PROPHET5;
+    const int light = acid || e == &ENG_TR909;
+    const uint32_t active = pg->id[0] != P_E0;
+    const uint16_t dark = ED_RGB(22, 24, 27), white = ED_RGB(245, 241, 227);
+    const uint16_t bezel = panel_ink(light ? ED_RGB(119, 123, 128) : p5 ? ED_RGB(114, 69, 42) : ED_RGB(68, 72, 78));
+    const uint16_t face = panel_ink(light ? ED_RGB(209, 213, 214) : dark);
+    const uint16_t well = panel_ink(light ? ED_RGB(231, 232, 226) : ED_RGB(40, 43, 47));
+    const uint16_t ink = panel_ink(light ? dark : white);
+    const uint16_t rule = panel_ink(light ? ED_RGB(125, 128, 127) : ED_RGB(104, 108, 112));
+    const uint16_t orange = panel_ink(ED_RGB(242, 158, 80));
+    const uint16_t blue = panel_ink(ED_RGB(109, 183, 224));
+    const uint16_t red = panel_ink(ED_RGB(225, 112, 113));
+    const uint16_t live = acid ? red : orange;
+    const uint16_t knob = panel_ink(ED_RGB(65, 68, 73));
+    const uint16_t lit = panel_ink(white);
     cv_oy = 0;
-    cv_rect(8, 4, 224, 88, surface);
+    cv_rect(6, 4, 228, 123, bezel);
+    cv_rect(p5 ? 14 : 8, 6, p5 ? 212 : 224, 119, face);
     for (uint32_t row = 0; row < 2u; row++) {
-        int32_t y = 7 + (int32_t)row * 42;
-        cv_rect(12, y, 216, 12, row == active ? T_THEME : T_SURF);
-        cv_text_on(17, y + 3 - AF_X_CAP_Y, &AF_X, e->page_title[row],
-                   row == active ? T_INK : T_TEXT, row == active ? T_THEME : T_SURF);
+        int32_t y = 10 + (int32_t)row * 49;
+        int selected = row == active;
+        uint16_t strip = selected ? (juno ? (row ? blue : red) : p5 ? lit : orange) : well;
+        cv_rect(16, y, 208, 11, strip);
+        cv_text_on(20, y + 2 - AF_X_CAP_Y, &AF_X, e->page_title[row], selected ? panel_ink(dark) : ink, strip);
+        if (selected)
+            cv_text_r(221, y + 2 - AF_X_CAP_Y, &AF_X, "1-4", panel_ink(dark), strip);
         for (uint32_t col = 0; col < 4u; col++) {
             uint32_t id = P_E0 + row * 4u + col;
             const param_desc_t *d = track_desc(t, id);
-            int32_t x = 12 + (int32_t)col * 55;
+            int32_t x = 16 + (int32_t)col * 52;
+            int32_t ratio = RATIO(d, t->p[id]);
             char value[24];
             const char *unit;
             param_format(d, t->p[id], value, &unit);
             str_cpy(value + str_len(value), unit, sizeof value - str_len(value));
-            cv_rect(x, y + 14, 51, 22, T_SURF);
-            cv_clip_text(x + 4, y + 16 - AF_X_CAP_Y, &AF_X, d->label, T_MID, T_SURF, 44);
-            cv_clip_text(x + 4, y + 26 - AF_X_CAP_Y, &AF_X, value, T_TEXT, T_SURF, 44);
+            cv_rect(x, y + 12, 51, 34, well);
+            cv_clip_text(x + 3, y + 13 - AF_X_CAP_Y, &AF_X, d->label, ink, well, 46);
+            if (juno) {
+                cv_rect(x + 24, y + 21, 2, 15, rule);
+                cv_rect(x + 20, y + 33 - ratio * 12 / 1000, 10, 3, row ? blue : red);
+            } else {
+                panel_dial(x + 25, y + 28, ratio, lit, knob, well);
+            }
+            cv_clip_text(x + 3, y + 37 - AF_X_CAP_Y, &AF_X, value, ink, well, 46);
+        }
+        if (p5) {                                      /* cream outlines around the paired control groups */
+            for (int32_t x = 16; x <= 120; x += 104) {
+                cv_rect(x, y + 12, 103, 1, rule);
+                cv_rect(x, y + 46, 103, 1, rule);
+                cv_rect(x, y + 12, 1, 34, rule);
+                cv_rect(x + 102, y + 12, 1, 34, rule);
+            }
         }
     }
-    if (e == &ENG_TB303) {
+    if (acid) {
         const voice_t *v = &t->v[0];
         int slide = v->gate && v->pitch_cur != v->pitch16;
         int accent = v->gate && v->mvel >= 112;
-        cv_text_on(16, 96 - AF_X_CAP_Y, &AF_X, "SLIDE", slide ? stripe : T_DIM, T_SURF);
-        cv_text_r(224, 96 - AF_X_CAP_Y, &AF_X, "ACCENT", accent ? stripe : T_DIM, T_SURF);
+        cv_rect(16, 110, 208, 12, well);
+        cv_rect(21, 114, 4, 4, slide ? live : rule);
+        cv_text_on(29, 113 - AF_X_CAP_Y, &AF_X, "SLIDE", ink, well);
+        cv_rect(153, 114, 4, 4, accent ? live : rule);
+        cv_text_on(161, 113 - AF_X_CAP_Y, &AF_X, "ACCENT", ink, well);
     } else if (e->oneshot) {
         static const char *const labels[] = {"BD", "SD", "CP", "CH", "OH", "TM", "RM", "CY"};
+        static const uint16_t keys[] = {ED_RGB(221, 104, 80), ED_RGB(242, 158, 80), ED_RGB(232, 208, 104), ED_RGB(245, 241, 227)};
         uint32_t playing = 0;
         for (uint32_t i = 0; i < NVOICE; i++)
             if (t->v[i].active) {
@@ -76,15 +122,18 @@ static void graph_abrams_panel(const track_t *t, const page_t *pg)
                 playing |= 1u << (lane > AB_BELL ? AB_BELL : lane);
             }
         for (uint32_t i = 0; i < NELEM(labels); i++) {
-            int32_t x = 12 + (int32_t)i * 27;
-            int32_t level = t->p[P_LN0 + i] * 21 / 127;
-            cv_text_in(x, 95 - AF_X_CAP_Y, 26, &AF_X, labels[i],
-                       playing & (1u << i) ? stripe : T_TEXT, T_SURF);
-            cv_rect(x + 2, 104, 21, 2, T_LINE);
-            if (level) cv_rect(x + 2, 104, level, 2, stripe);
+            int32_t x = 16 + (int32_t)i * 26;
+            int32_t level = t->p[P_LN0 + i] * 18 / 127;
+            uint16_t cap = panel_ink(light ? white : keys[i / 2u]);
+            cv_rect(x, 109, 24, 13, cap);
+            cv_text_in(x, 111 - AF_X_CAP_Y, 24, &AF_X, labels[i], panel_ink(dark), cap);
+            cv_rect(x + 3, 120, 18, 2, knob);
+            if (level) cv_rect(x + 3, 120, level, 2, playing & (1u << i) ? live : rule);
+            if (playing & (1u << i)) cv_rect(x + 19, 110, 3, 3, red);
         }
     }
 }
+#undef ED_RGB
 static void graph_sound_lz(const track_t *t)
 {
     const engine_t *e = trk_engp(t);

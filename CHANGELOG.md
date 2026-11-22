@@ -13,6 +13,9 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   LED sweep. The emulator and About use Abrams branding; source credits remain available.
   FM6 shows an algorithm diagram with operator meters and a live envelope cursor.
 - Preset headers use the track number and a short engine label, e.g. `1. 303 SQUELCH`.
+- The DR-808, DR-909, TB-303, Juno-106, and Prophet-5 editors use original
+  hardware-inspired panels. Both banks remain visible, with the active four
+  knobs marked. The Prophet-5 header reads `PR5`.
 - Retired ANIMAL (14) and VOICE (5). Older projects and presets keep their sequences and
   load the ANALOG fallback; former VOICE control locks are cleared, and legacy lyric text
   remains in project storage. New projects use PHASE and WHEEL on tracks 2 and 3.

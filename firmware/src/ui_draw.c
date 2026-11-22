@@ -248,7 +248,7 @@ static const char *head_engine_abbr(uint32_t engine)
     case ENGI_TR808: return "808";
     case ENGI_TR909: return "909";
     case ENGI_JUNO106: return "J106";
-    case ENGI_PROPHET5: return "PRPHT";
+    case ENGI_PROPHET5: return "PR5";
     default: return ENGINES[engine]->name;
     }
 }
