@@ -279,6 +279,7 @@ static struct {
     uint64_t plk_rm, plk_acc;    /* .. the grid's step keys pressed on a hit (bit = step): it goes when the key is let
                                   * go, unless the key was held for a lock (its accent: plk_acc) */
     uint8_t hot_col, hot_t;      /* column whose knob was just turned (drawn white) */
+    uint8_t edit_drum;           /* EDIT > DRUM selection, independent of the sequencer's lane */
     uint8_t menu;                /* 0 off, 1 list, 2 about + credits (HOME held), 3 ABOUT > PROFILE (0.9.14) */
     uint8_t menu_sel;            /* MENU: the setting turned last (menu_items.c MI_*; its page MPAGE), kept while it runs */
     uint8_t mlv;                 /* (0.8.5) MENU's view: 1 TAB (its rows; 0.9.2: always, 0 MENU and 2 ROW for the renders) */
@@ -555,6 +556,8 @@ static uint32_t layer_btn(void);
  * LANES 2 a DRUM track's (its lane levels); SOUND / SOUND 2 a DRUM track's (DRUM-X: ui_dx.c) */
 static int page_visible(uint32_t i)
 {
+    if (PAGES[i].graph == GR_ABDRUM)
+        return ab_kit_engine(trk_eng(TSEL));
     if (PAGES[i].graph == GR_SONG && PAGES[i].fam == FAM_SEQ)
         return 0;                                       /* (0.6.24) the song in one place: SAVE > ARRANGE (SEQ > SONG
                                                          * was the same page twice; kept in the table: its index) */
@@ -1129,6 +1132,8 @@ static void load_begin(track_t *t, uint32_t what)
         if (t->eng_req == t->engine && !(panic_req & (1u << k)) &&
             (xf_snap_t == 0xFFu || !trk[xf_snap_t % NTRK].xf_on)) {
             memcpy(xf_snap, t->p, sizeof xf_snap);
+            if (ab_kit_engine(t->engine))
+                xf_kit_snap = t->ab_kit;
             xf_snap_t = (uint8_t)k;
         }
     }
@@ -1386,6 +1391,8 @@ static void apply_preset_to(track_t *t, uint32_t pi)
         return;
     }
     pi = preset_orig(e, pi % e->npresets);
+    if (ab_kit_engine(trk_eng(t)))
+        memset(&t->ab_kit, 0, sizeof t->ab_kit);
     t->preset = (uint8_t)pi;
     for (i = 0; i < P_E0; i++)                        /* the rest of the sound to its defaults: a preset */
         if (!param_kept(i))                           /* sounds the same after any edit */

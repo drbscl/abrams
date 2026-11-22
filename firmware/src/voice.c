@@ -879,6 +879,7 @@ static void engine_block(track_t *t)
  * fade renders with all of it, not only its engine's values (pe_old): the filter, its envelope, the LFO .. as they were.
  * One at a time (a load is one track's; a section's six: the others fade on pe_old as before) */
 static int16_t xf_snap[P_COUNT];
+static ab_kit_t xf_kit_snap;
 static volatile uint8_t xf_snap_t = 0xFFu;              /* its track, 0xFF none */
 /* (0.6.13) a sound loaded (a preset, a user preset, a section: seq.c panic_req): what still sounds fades out over
  * XF_BLOCKS on the values it had (as an engine switch does), not its release on the new sound's (its filter, its
@@ -981,11 +982,17 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     uint32_t nr = 0, fade = t->xf_on && t->xf, snap = fade && xf_snap_t == ti;
     int32_t damt;
     int16_t pe_new[8], p_new[P_COUNT];
+    ab_kit_t kit_new;
+    int kit_snap = snap && ab_kit_engine(t->engine);
     for (i = 0; i < n; i++)
         out[i] = 0;
     if (snap) {                                         /* (0.6.13) a sound load: the whole sound as it was */
         memcpy(p_new, t->p, sizeof p_new);
         memcpy(t->p, xf_snap, sizeof p_new);
+        if (kit_snap) {
+            kit_new = t->ab_kit;
+            t->ab_kit = xf_kit_snap;
+        }
     } else if (fade)                                    /* engine switch: the old engine, its own values */
         for (i = 0; i < 8u; i++) {
             pe_new[i] = t->p[P_E0 + i];
@@ -1099,6 +1106,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     else if (fade)
         for (i = 0; i < 8u; i++)
             t->p[P_E0 + i] = pe_new[i];
+    if (kit_snap)
+        t->ab_kit = kit_new;
     if (!fade && t->xin)
         t->xin--;                                       /* (0.6.41) the fade-in's next block */
     if (fade && !--t->xf && snap)

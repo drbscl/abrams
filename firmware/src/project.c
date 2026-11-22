@@ -113,6 +113,7 @@
 typedef struct {                               /* one track */
     int16_t p[P_COUNT];
     uint8_t engine, preset;
+    ab_kit_t ab_kit;
     step_t step[NSTEP];
 } proj_trk_t;
 typedef struct {
@@ -835,9 +836,21 @@ static uint32_t proj_bits(uint32_t m)
         n += m & 1u;
     return n;
 }
+static uint32_t proj_ab_tracks(const project_t *q)
+{
+    const ab_kit_t zero = {0};
+    uint32_t mask = 0;
+    for (uint32_t t = 0; t < NTRK; t++)
+        if (ab_kit_engine(q->t[t].engine) && memcmp(&q->t[t].ab_kit, &zero, sizeof zero))
+            mask |= 1u << t;
+    return mask;
+}
+
 static uint32_t proj_packed_size(const project_t *q)
 {
     uint32_t n = 68u + sizeof q->chain + 4u + q->motion.count * sizeof q->motion.event[0] + 2u + G_SL_N, t, i;
+    uint32_t ab = proj_ab_tracks(q);
+    if (ab) n += 3u + sizeof(ab_kit_t) * proj_bits(ab);
     if (proj_djf_events(&q->motion))                    /* (0.9.1) the DJ FILTER's records: their block's head */
         n += 3u;
     if (proj_mf_tracks(q))                              /* (0.9.1) MICRO's 64ths: their block */
@@ -1019,6 +1032,17 @@ static int proj_pack(project_store_t *out, const project_t *q)
                 b[pos++] = (uint8_t)proj_sx0(s);
                 b[pos++] = 0;
             }
+        }
+    }
+    {
+        uint32_t m = proj_ab_tracks(q);
+        if (m) {
+            b[pos++] = 'A'; b[pos++] = 'K'; b[pos++] = (uint8_t)m;
+            for (t = 0; t < NTRK; t++)
+                if ((m >> t) & 1u) {
+                    memcpy(b + pos, &q->t[t].ab_kit, sizeof(ab_kit_t));
+                    pos += sizeof(ab_kit_t);
+                }
         }
     }
     memcpy(b + PROJC_PFX_OFF, q->pfx_lane, sizeof q->pfx_lane);
@@ -1301,6 +1325,20 @@ static int proj_unpack_c(project_t *q, const uint8_t *b)
             }
         }
     }
+    if (pos + 3u <= room && b[pos] == 'A' && b[pos + 1u] == 'K') {
+        uint32_t m = b[pos + 2u];
+        pos += 3u;
+        if (!m || (m >> nt) || pos + sizeof(ab_kit_t) * proj_bits(m) > room) return 0;
+        for (t = 0; t < nt; t++)
+            if ((m >> t) & 1u) {
+                if (!ab_kit_engine(q->t[t].engine)) return 0;
+                for (i = 0; i < NLANE * AB_DRUM_N; i++) {
+                    int8_t v = (int8_t)b[pos++];
+                    if (v < -31 || v > 31) return 0;
+                    q->t[t].ab_kit.delta[i / AB_DRUM_N][i % AB_DRUM_N] = v;
+                }
+            }
+    }
     proj_new_tracks(q, nt);                             /* (a FUNC of fewer tracks: the rest at power-on) */
     for (t = nt; t < NTRK; t++)
         memcpy(q->fm6[t], FM6_INIT, FM6_PACKED);
@@ -1569,6 +1607,7 @@ static void project_capture(project_t *p)
         for (uint32_t j = 0; j < P_COUNT; j++) p->t[i].p[j] = motion_base_value(&trk[i], j);
         p->t[i].engine = trk[i].eng_req;
         p->t[i].preset = trk[i].preset;
+        p->t[i].ab_kit = trk[i].ab_kit;
         memcpy(p->t[i].step, trk[i].step, sizeof trk[i].step);
         fm6_pack(fm6_patch[i], p->fm6[i]);
     }
@@ -1722,6 +1761,7 @@ static void sound_put(project_t *p, uint32_t k)
     t->eng_req = (uint8_t)e;
     t->user = 0;
     t->preset = (uint8_t)(ENGINES[e]->npresets ? (s->preset >= PROJ_DEF_KEEP ? 0u : s->preset) % ENGINES[e]->npresets : 0u);
+    t->ab_kit = s->ab_kit;
     for (i = 0; i < P_COUNT; i++)
         if (!param_kept(i))
             t->p[i] = (int16_t)param_fit(param_desc_of(e, i), s->p[i]);
@@ -1809,6 +1849,7 @@ static int project_restore_runtime(const project_t *input)
         uint32_t e = s->engine;                         /* (< NENGINES: proj_engines_ok) */
         t->eng_req = (uint8_t)e;
         t->user = 0;                                    /* (no user preset slot is saved) */
+        t->ab_kit = s->ab_kit;
         for (i = 0; i < P_COUNT; i++) {                 /* every value back inside its range (param_fit) */
             const param_desc_t *d = param_desc_of(e, i);
             t->p[i] = (int16_t)param_fit(d, s->p[i]);

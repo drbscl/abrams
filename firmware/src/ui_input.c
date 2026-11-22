@@ -1112,6 +1112,19 @@ static void edit_param(uint32_t slot, int32_t steps)
         dx_knob(pg, slot, steps);
         return;
     }
+    if (pg->graph == GR_ABDRUM && ab_kit_engine(trk_eng(TSEL))) {
+        uint32_t lane = ui.edit_drum;
+        if (slot < AB_DRUM_N) {
+            int8_t *v = &TSEL->ab_kit.delta[lane][slot];
+            *v = (int8_t)clamp(*v + steps, -31, 31);
+        } else {
+            uint32_t id = P_LN0 + lane;
+            TSEL->p[id] = (int16_t)clamp(TSEL->p[id] + accel(EN_K4, steps, 127), 0, 127);
+            knob_cap(TSEL, id);
+        }
+        ui.force = 1;
+        return;
+    }
     if (pg->graph == GR_FOCUS) {                          /* (0.8.5) EDIT > FOCUS */
         focus_knob(slot, steps);
         return;
@@ -2520,6 +2533,10 @@ static void ui_input_frame(void)
                                                         * chain, a page a detent (HOME's: ECO MACROS BEING ROUTES GEN 1..3) */
         if (lock_held())                                /* (0.9.12) a step held on STEP: the page its locks take */
             lock_select(s);
+        else if (!ui.home && cur_page()->graph == GR_ABDRUM && ab_kit_engine(trk_eng(TSEL))) {
+            ui.edit_drum = (uint8_t)clamp((int32_t)ui.edit_drum + s, 0, NLANE - 1);
+            ui.force = 1;
+        }
         else
             nav_select(s);
     }
@@ -2552,7 +2569,7 @@ static void ui_input_frame(void)
             ((pg->graph == GR_USER || pg->graph == GR_MOD || pg->graph == GR_MSEQ || pg->graph == GR_PATS) &&
              k == 0u)
             || pg->graph == GR_SONG || pg->graph == GR_DXSND || pg->graph == GR_FOCUS || pg->graph == GR_STAGE ||
-            pg->graph == GR_LIVE) {   /* (not an empty column) */
+            pg->graph == GR_LIVE || pg->graph == GR_ABDRUM) {   /* (not an empty column) */
             ui.hot_col = (uint8_t)k;
             ui.hot_t = 40, ui.knob_ms = fm1_ms;
         }

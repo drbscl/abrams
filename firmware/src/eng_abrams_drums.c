@@ -49,10 +49,17 @@ static void ab_drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t lane = ab_drum_lane(v->note), is909 = t->engine == ENGI_TR909, i;
     int32_t amp = v->s[0], pitch = v->s[1], rng = v->s[2], z1 = v->s[3], z2 = v->s[4], elapsed = v->s[5];
     uint32_t pa = v->ph[0], pb = v->ph[1], pc = v->ph[2];
-    int32_t cents = (p[P_E0] - 64) * 13;
+    const int8_t *delta = t->ab_kit.delta[lane < NLANE ? lane : NLANE - 1u];
+    int32_t cents = (p[P_E0] - 64) * 13 + delta[AB_TUNE] * 50;
     uint32_t inc = cents_inc(v->s[6] + t->pfx_pit, cents, 0);
-    int32_t length = p[P_E1] + 20, coeff = v->s[7] ? 430 : 1 + 28500 / (LENGTH[lane] * length);
-    int32_t bw = 2500 + p[P_E2] * 102, drive = p[P_E7], click = p[P_E3] * 174;
+    int32_t length = clamp(p[P_E1] + delta[AB_DECAY] * 4, 0, 127) + 20;
+    int32_t coeff = v->s[7] ? 430 : 1 + 28500 / (LENGTH[lane] * length);
+    int32_t tone = clamp(p[P_E2] + delta[AB_TONE] * 4, 0, 127);
+    int32_t bw = 2500 + tone * 102, drive = p[P_E7], click = p[P_E3] * 174;
+    uint32_t clap_rate = 256;
+    if (lane == AB_CLAP && delta[AB_TUNE])
+        clap_rate = (cents_inc(49 * 16, delta[AB_TUNE] * 50, 0) >> 8) * 256u / (pitch_inc(49 * 16) >> 8);
+    int32_t metal_noise = clamp(p[P_E6] + delta[AB_TONE] * 4, 0, 127) * 90;
     int32_t gain = (v->vel * 180 + (v->vel >= 112 ? p[P_E5] * 78 : 0)) * p[P_E4] / 127;
     uint32_t lev = lane > AB_BELL ? AB_BELL : lane;
     gain = gain * p[P_LN0 + lev] / 127;
@@ -71,7 +78,7 @@ static void ab_drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             if (k + 1u >= pcm_n) { amp = 0; break; }
             x = pcm[k] * 256 + ((pcm[k + 1u] - pcm[k]) * (int32_t)(pa & 65535u) >> 8);
             z1 += mulq15(bw, x - z1);
-            x = z1 + mulq15(x - z1, p[P_E2] * 258);
+            x = z1 + mulq15(x - z1, tone * 258);
             pa += step;
         } else {
             int32_t white = (int32_t)(noise32(&rng) >> 16) - 32768;
@@ -94,7 +101,8 @@ static void ab_drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
                 pa += inc; pb += inc + (inc >> 1) + (inc >> 3);
                 break;
             case AB_CLAP: {
-                int32_t burst = elapsed < 990 ? 32767 - (elapsed % 330) * 70 : 10500;
+                int32_t age = (int32_t)((uint32_t)elapsed * clap_rate >> 8);
+                int32_t burst = age < 990 ? 32767 - (age % 330) * 70 : 10500;
                 x = mulq15(noise * 2, burst);
                 break;
             }
@@ -105,7 +113,7 @@ static void ab_drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             default: {
                 int32_t metal = ((pa >> 31) ? 6300 : -6300) + ((pb >> 31) ? 4100 : -4100) +
                                 ((pc >> 31) ? 5200 : -5200);
-                x = metal + mulq15(white - z2, p[P_E6] * 90);
+                x = metal + mulq15(white - z2, metal_noise);
                 pa += inc; pb += inc + (inc >> 2) + (inc >> 3); pc += inc + (inc >> 1) - (inc >> 5);
                 break;
             }

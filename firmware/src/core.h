@@ -382,6 +382,9 @@ enum { ST_NOTE, ST_TIE, ST_REST };
 #define SF_MFINE_SH 5u                   /* (0.9.1) MICRO's fine part: the 64ths under its sixteenth (ST_MICRO), bits 5..6 */
 #define SF_MFINE (3u << SF_MFINE_SH)
 #define NLANE 8                  /* drum lanes of a step (the DRUM engine's: eng_drum.c DRUM_LANE_NOTE) */
+enum { AB_TUNE, AB_DECAY, AB_TONE, AB_DRUM_N };
+typedef struct { int8_t delta[NLANE][AB_DRUM_N]; } ab_kit_t;
+static inline int ab_kit_engine(uint32_t e) { return e == ENGI_TR808 || e == ENGI_TR909; }
 typedef struct {                 /* acid-style step: up to 4 notes (POLY), time, accent, slide; drum hits */
     uint8_t note[4];
     uint8_t n;                   /* notes in use, 0 = empty */
@@ -579,6 +582,7 @@ typedef struct {
 
 typedef struct track {
     int16_t p[P_COUNT];
+    ab_kit_t ab_kit;             /* per-lane offsets from the kit's tune, decay and tone */
     uint8_t engine, preset;      /* engine: what the audio ISR renders */
     uint8_t eng_req;             /* engine the UI asked for (the ISR switches at a block start) */
     uint8_t user;                /* user preset slot + 1 the sound came from (UI), 0 = none */

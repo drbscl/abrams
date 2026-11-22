@@ -11477,8 +11477,16 @@ static void vxt_case(uint32_t e, const char *pre, const char *page, uint32_t k, 
     vxt_run(1500, 1);
     j = vxs.fr[k];
     vxt_snap();
-    vxt_run(160, 1);
-    *mv = !vxt_same() && vxs.fr[k] != j;
+    if (e == ENGI_FM6 && str_eq(page, "OP ENV")) {      /* an operator can be silent at either end of a short sample */
+        *mv = 0;
+        for (i = 0; i < 32u; i++) {
+            vxt_run(16, 1);
+            *mv |= !vxt_same() && vxs.fr[k] != j;
+        }
+    } else {
+        vxt_run(160, 1);
+        *mv = !vxt_same() && vxs.fr[k] != j;
+    }
     seq_stop();
     song.playing = 0;
     trk_all_off(TSEL);

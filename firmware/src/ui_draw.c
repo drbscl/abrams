@@ -1282,6 +1282,17 @@ static void draw_columns(void)
         live_cards();
         return;
     }
+    if (cur_page()->graph == GR_ABDRUM && ab_kit_engine(trk_eng(TSEL))) {
+        static const param_desc_t D[] = {PD("TUNE", F_INT, -31, 31, 0), PD("DECAY", F_INT, -31, 31, 0),
+                                         PD("TONE", F_INT, -31, 31, 0), PD("LEVEL", F_PCT, 0, 127, 127)};
+        for (c = 0; c < 4u; c++) {
+            uint32_t lane = ui.edit_drum;
+            int32_t v = c < AB_DRUM_N ? TSEL->ab_kit.delta[lane][c] : TSEL->p[P_LN0 + lane];
+            param_format(&D[c], v, val, &unit);
+            draw_column(c, D[c].label, val, unit, VAL(c), RATIO(&D[c], v), ICON_NONE);
+        }
+        return;
+    }
     if (cur_page()->graph == GR_FOCUS) {               /* (0.8.5) EDIT > FOCUS: PARAM, its value, SRC, AMT */
         uint32_t k = focus_k();
         int32_t j = focus_slot(k);

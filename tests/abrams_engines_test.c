@@ -43,6 +43,55 @@ static int drum_choke(uint32_t engine)
     return bad;
 }
 
+static uint32_t drum_sound(track_t *t, uint32_t note)
+{
+    int32_t out[CTL];
+    uint32_t hash = 2166136261u;
+    memset(t->v, 0, sizeof t->v);
+    t->rr = 0;
+    vage = 0;
+    trk_note_on(t, note, 100);
+    for (uint32_t i = 0; i < 32u; i++) {
+        track_render(t, out, CTL);
+        for (uint32_t j = 0; j < CTL; j++)
+            hash = (hash ^ (uint32_t)out[j]) * 16777619u;
+    }
+    return hash;
+}
+
+static int drum_lane_edit(uint32_t engine)
+{
+    static project_store_t image;
+    ui_power_on();
+    track_t *t = use_engine(0, engine);
+    uint32_t kick = drum_sound(t, 36), snare = drum_sound(t, 38);
+    for (uint32_t i = 0; i < 4u; i++)
+        open_family(FAM_EDIT);
+    turn(EN_SELECT, 1);
+    turn(EN_K1, 10);
+    turn(EN_K2, -15);
+    turn(EN_K3, 6);
+    int bad = check("EDIT > DRUM: SELECT chooses snare and the trims affect its sound, not the kick",
+                    cur_page()->graph == GR_ABDRUM && drum_sound(t, 36) == kick && drum_sound(t, 38) != snare);
+    turn(EN_K4, -60);
+    int16_t level = t->p[P_LN0 + DV_SNARE];
+    ab_kit_t kit = t->ab_kit;
+    int rc = up_store(0, "EDITED KIT");
+    project_capture(&proj_scratch);
+    int packed = proj_pack(&image, &proj_scratch);
+    apply_preset_to(t, 0);
+    bad += check("factory preset restores default drum trims and level",
+                 !t->ab_kit.delta[DV_SNARE][AB_TUNE] && t->p[P_LN0 + DV_SNARE] == 127);
+    bad += check("saved user kit restores trims and level",
+                 (rc == 0 || rc == 3) && !up_load(0) && !memcmp(&t->ab_kit, &kit, sizeof kit) &&
+                 t->p[P_LN0 + DV_SNARE] == level && level < 127);
+    apply_preset_to(t, 0);
+    bad += check("saved project restores trims and level",
+                 packed && proj_import(&proj_scratch, &image, sizeof image) && !project_restore_runtime(&proj_scratch) &&
+                 !memcmp(&t->ab_kit, &kit, sizeof kit) && t->p[P_LN0 + DV_SNARE] == level);
+    return bad;
+}
+
 static int drum_grid(uint32_t engine)
 {
     ui_power_on();
@@ -212,6 +261,7 @@ int main(void)
     uint32_t voices;
     int bad = drum_choke(ENGI_TR808) + drum_choke(ENGI_TR909);
     bad += drum_grid(ENGI_TR808) + drum_grid(ENGI_TR909);
+    bad += drum_lane_edit(ENGI_TR808) + drum_lane_edit(ENGI_TR909);
     unsigned long long dry = poly_sound(ENGI_JUNO106, 0, 0, &voices);
     bad += check("Juno supports six sounding voices", voices == 6u && dry > 10000);
     unsigned long long wet = poly_sound(ENGI_JUNO106, 0, 2, &voices);

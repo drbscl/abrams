@@ -62,6 +62,41 @@ typedef struct {
 _Static_assert(sizeof(up_rec_t) == 192, "user preset record layout");
 _Static_assert(P_COUNT <= UP_PMAX * 2u && P_COUNT < 128, "user preset record: P_COUNT");
 _Static_assert(P_COUNT <= UP_FM_AT, "user preset record: the FM mark past the parameters");
+/* Three signed six-bit trims per lane, in the unused tail of a kit record.
+ * The marker prevents older records (or old trailing data) from becoming edits. */
+#define UP_AB_BYTES (NLANE * AB_DRUM_N * 6u / 8u)
+#define UP_AB_AT (UP_FM_AT - 1u - UP_AB_BYTES)
+_Static_assert(P_COUNT <= UP_AB_AT, "user preset kit trims after stored parameters");
+
+static void up_ab_pack(up_rec_t *r, const ab_kit_t *kit)
+{
+    uint32_t bits = 0, n = 0, at = UP_AB_AT + 1u;
+    r->packed[UP_AB_AT] = 0xB8u;
+    for (uint32_t l = 0; l < NLANE; l++)
+        for (uint32_t k = 0; k < AB_DRUM_N; k++) {
+            bits |= ((uint32_t)kit->delta[l][k] & 63u) << n;
+            n += 6;
+            if (n >= 8u) {
+                r->packed[at++] = (uint8_t)bits;
+                bits >>= 8; n -= 8;
+            }
+        }
+}
+
+static void up_ab_unpack(const up_rec_t *r, ab_kit_t *kit)
+{
+    uint32_t bits = 0, n = 0, at = UP_AB_AT + 1u;
+    memset(kit, 0, sizeof *kit);
+    if (!ab_kit_engine(r->engine) || r->ver < UP_VER || r->np > UP_AB_AT || r->packed[UP_AB_AT] != 0xB8u)
+        return;
+    for (uint32_t l = 0; l < NLANE; l++)
+        for (uint32_t k = 0; k < AB_DRUM_N; k++) {
+            if (n < 6u) { bits |= (uint32_t)r->packed[at++] << n; n += 8; }
+            int32_t v = (int32_t)(bits & 63u);
+            kit->delta[l][k] = (int8_t)(v < 32 ? v : v == 32 ? -31 : v - 64);
+            bits >>= 6; n -= 6;
+        }
+}
 static up_bank_t up_bank[UP_SLOTS / UP_PER_BANK] __attribute__((section(".pool")));   /* (0.9.0: the pool, was .bss: main
                                                    * loop only, 6 KiB of the RAM region back) */
 
@@ -378,6 +413,8 @@ static int up_store(uint32_t k, const char *name)
     up_set_name(&r, k, name);
     for (i = 0; i < P_COUNT; i++)
         up_set_value(&r, i, motion_base_value(TSEL, i));
+    if (ab_kit_engine(r.engine))
+        up_ab_pack(&r, &TSEL->ab_kit);
     up_pat_from(&r, TSEL->step);
     if (drum_track(TSEL)) {                             /* a DRUM track that strikes a lane: its grid */
         uint32_t any = 0;
@@ -440,6 +477,7 @@ static int up_load(uint32_t k)
     {
         fm1_irq_off();                                  /* the audio ISR must not see half a sound */
         t->eng_req = r->engine;
+        up_ab_unpack(r, &t->ab_kit);
         for (i = 0; i < P_COUNT; i++)
             if (!param_kept(i))
                 t->p[i] = v[i];

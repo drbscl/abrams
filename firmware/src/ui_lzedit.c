@@ -335,6 +335,25 @@ static void graph_focus_lz(const track_t *t)
 static int graph_edit_lz(const track_t *t, const page_t *pg)
 {
     uint32_t e = trk_eng(t);
+    if (pg->graph == GR_ABDRUM && ab_kit_engine(e)) {
+        uint32_t lane = ui.edit_drum;
+        cv_oy = 0;
+        ed_cap(12, 15, "SELECT DRUM", T_MID);
+        cv_text_in(12, 36 - AF_M_CAP_Y, 216, &AF_M, drum_lane_name(t, lane), T_TEXT, T_SURF);
+        for (uint32_t i = 0; i < NLANE; i++) {
+            int32_t x = 12 + (int32_t)i * 27;
+            uint16_t bg = i == lane ? T_THEME : T_RAISE;
+            cv_rect(x, 62, 25, 22, bg);
+            cv_text_in(x, 69 - AF_X_CAP_Y, 25, &AF_X, drum_lane_abbr(t, i),
+                       i == lane ? T_INK : T_TEXT, bg);
+        }
+        cv_text_in(12, 101 - AF_X_CAP_Y, 216, &AF_X, "TUNE / DECAY / TONE TRIM", T_MID, T_SURF);
+        return 1;
+    }
+    if (pg->scope == SC_ENGINE && e == ENGI_FM6 && !ui_scope) {
+        vx_fm6_page(t, 6u);
+        return 1;
+    }
     if (pg->scope == SC_ENGINE && e >= ENGI_TB303 && !ui_scope) {
         graph_abrams_panel(t, pg);
         return 1;

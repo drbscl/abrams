@@ -79,9 +79,18 @@ static struct {
  * the 0.6's, the JIANT palette); every other palette as the beings (bg_col) */
 static const uint8_t VK_HP[8] = {0, 26, 51, 82, 118, 154, 200, 255};
 static const uint16_t VK_HC[8] = {0x13D4u, 0x2DFCu, 0x4B5Fu, 0x8B7Fu, 0xFA49u, 0xFC43u, 0xFE87u, 0xFFFFu};
+/* DX7-inspired panel colours, neutralized for GREY and MONO. */
+static uint16_t vx_fm_ink(uint16_t c)
+{
+    return ux.mono || settings.palette == UI_BW_INDEX ? ux_gray(ux_luma(c) >> 3) : c;
+}
+
 static uint16_t vx_col(int32_t h)
 {
     uint32_t k = 0;
+    if (vxs.kc == 2u)
+        return h < -1 ? vx_fm_ink(0xAFE9u) :
+               ux_mix(vx_fm_ink(0x2145u), vx_fm_ink(0x9FCAu), 22 + clamp(h, 0, 255) * 78 / 255);
     if (h < -1)                                          /* (0.9.6: -2 the theme's: the operator picked, the mock-up's) */
         return T_THEME;
     if (h < 0)                                           /* (a muted sound: dim, as the colony's) */
@@ -607,23 +616,27 @@ static void vx_fm_box(const vxf_t *f, const vxfm_t *o, uint32_t k, int sel)
     int32_t half = clamp((f->s * 9) >> 8, 4, 12), h = clamp(half * 2 - 1, 9, 18);
     int32_t fill = (2 * half - 2) * o->amp[k] / 256;
     char n[2] = {(char)('1' + k), 0};
-    uint16_t edge = sel ? T_ACCENT : (o->car >> k & 1u) ? T_THEME : T_MID;
-    cv_rect(x - half, y - h / 2, 2 * half + 1, h, T_RAISE);
+    int panel = vxs.kc == 2u;
+    uint16_t bg = panel ? vx_fm_ink(0x2945u) : T_RAISE;
+    uint16_t edge = panel ? vx_fm_ink(sel ? 0xCFF0u : (o->car >> k & 1u) ? 0x9FCAu : 0x6D89u) :
+                    sel ? T_ACCENT : (o->car >> k & 1u) ? T_THEME : T_MID;
+    cv_rect(x - half, y - h / 2, 2 * half + 1, h, bg);
     cv_frame(x - half, y - h / 2, 2 * half + 1, h, edge);
-    cv_text_in(x - half, y - h / 2 + CAP_IN(X, h - 1), 2 * half + 1, &AF_X, n, T_TEXT, T_RAISE);
+    cv_text_in(x - half, y - h / 2 + CAP_IN(X, h - 1), 2 * half + 1, &AF_X, n,
+               panel ? vx_fm_ink(0xEFFFu) : T_TEXT, bg);
     if (fill)
         cv_rect(x - half + 1, y - h / 2 + h - 2, fill, 1, edge);
     VX_FM6_HOOK(k, x * 16, y * 16, half * 16);
 }
 /* Fixed algorithm wiring: carriers connect to the output bus. Signal level
  * affects the level bars and wire colour, not the geometry. */
-static VX_CODE void vx_fm6(const track_t *t, const int32_t *A, int32_t en_home, uint32_t sel)
+static VX_CODE void vx_fm6(const track_t *t, const int32_t *A, int32_t en_home, uint32_t sel, int panel)
 {
     vxfm_t o;
     vxf_t f = vx_uf(A, 100, 0);
     int32_t en = vx_level(t, VX_FM6, en_home), x0 = 9999, x1 = -9999, y0 = 9999, s, l = 9999, r = -9999, k, j, fb;
     const int32_t half = 9 * 16;
-    vxs.kc = 1;
+    vxs.kc = panel ? 2u : 1u;
     vx_fm_ops(t, &o);
     for (k = 0; k < 6; k++) {
         x0 = o.x[k] < x0 ? o.x[k] : x0; x1 = o.x[k] > x1 ? o.x[k] : x1; y0 = o.y[k] < y0 ? o.y[k] : y0;
@@ -667,22 +680,35 @@ static VX_CODE void vx_fm6(const track_t *t, const int32_t *A, int32_t en_home, 
         vx_fm_box(&f, &o, (uint32_t)k, (uint32_t)k == sel);
     vxs.kc = 0;
 }
+static void vx_fm_chassis(void)
+{
+    uint16_t brown = vx_fm_ink(0x4146u), edge = vx_fm_ink(0x6ACBu);
+    cv_oy = 0;
+    cv_rect(6, 3, 228, 130, edge);
+    cv_rect(8, 5, 224, 126, brown);
+    cv_rect(13, 10, 214, 106, vx_fm_ink(0x2145u));
+    cv_rect(13, 10, 214, 16, vx_fm_ink(0x3DCAu));
+    for (int32_t i = 0; i < 8; i++)
+        cv_rect(14 + i * 27, 121, 23, 5, vx_fm_ink(i < 6 ? 0x35D1u : 0x7B77u));
+}
+
 /* OPERATOR and OPERATOR 2 share the algorithm view and frequency readout. */
 static VX_CODE void vx_fm6_page(const track_t *t, uint32_t sel)
 {
-    static const int32_t A[4] = {4, 14, 232, 124};
+    static const int32_t A[4] = {17, 28, 206, 86};
     const uint8_t *pt = fm6_patch[(t - trk) % NTRK];
     uint32_t alg = fm6_alg_of(t);
     uint32_t hot = ui.hot_t ? (uint32_t)cur_page()->id[ui.hot_col & 3u] : 0u;
     char b[16] = {'A', 'L', 'G', ' ', (char)('0' + (alg + 1u) / 10u), (char)('0' + (alg + 1u) % 10u), 0};
     char fq[16] = {'O', 'P', (char)('1' + sel), ' ', 0};
-    cv_oy = 0;
-    vx_fm6(t, A, -1, sel);
+    vx_fm_chassis();
+    vx_fm6(t, A, -1, sel, 1);
     if (!t->p[P_E0])
         str_cpy(b + 6, " PAT", 5);
-    cv_text(10, 4, &AF_S, b, hot == P_E0 || hot == P_E7 ? T_ACCENT : T_MID);
-    fop_freq(pt + (5u - sel) * FP_OP, fq + 4);
-    cv_text_r(228, 4, &AF_S, fq, T_TEXT, T_SURF);
+    cv_text_on(18, 13, &AF_X, b, vx_fm_ink(hot == P_E0 || hot == P_E7 ? 0xFFFFu : 0xEFFFu), vx_fm_ink(0x3DCAu));
+    if (sel < 6u)
+        fop_freq(pt + (5u - sel) * FP_OP, fq + 4);
+    cv_text_r(222, 13, &AF_X, sel < 6u ? fq : "FM6", vx_fm_ink(0xEFFFu), vx_fm_ink(0x3DCAu));
 }
 /* OP ENV: the picked operator's envelope as the patch has it (from L4 to L1 at R1, L2 at R2, L3 at R3, held while the key
  * is down: a dashed line where it is let go, back to L4 at R4; a stage as wide as its rate is slow), the stage KNOB 3 / 4
@@ -690,7 +716,7 @@ static VX_CODE void vx_fm6_page(const track_t *t, uint32_t sel)
 static VX_CODE void vx_fm6env(const track_t *t)
 {
     static const char *const STG[4] = {"ATK", "DEC", "SUS", "REL"};
-    static const int32_t A[4] = {4, 12, 232, 126};
+    static const int32_t A[4] = {14, 22, 212, 102};
     const uint8_t *op = fop_bytes((uint32_t)(t - trk));
     vxfm_t o;
     vxf_t f = vx_uf(A, 100, 0);
@@ -698,8 +724,8 @@ static VX_CODE void vx_fm6env(const track_t *t)
     uint32_t ko = fop_op % 6u, st;
     char b[24] = {'O', 'P', (char)('1' + ko), 0};
     (void)vx_level(t, VX_FM6, -1);
-    cv_oy = 0;
-    vxs.kc = 1;
+    vx_fm_chassis();
+    vxs.kc = 2;
     vx_fm_ops(t, &o);
 #define VFY(l) (22 * 16 - (int32_t)(l) * 42 * 16 / 99)
 #define VFW(r) ((4 + (99 - (int32_t)(r)) * (99 - (int32_t)(r)) * 44 / 9801) * 112 * 16 / 216)
@@ -742,22 +768,30 @@ static VX_CODE void vx_fm6env(const track_t *t)
     if (k == 5) { k = 4; u = 256; }
     if (k != 4) vxs.frel = (int16_t)e;                   /* (the level its release sets out from) */
     px = x[k] + (x[k + 1] - x[k]) * u / 256;
-    if (o.amp[ko])
-        vx_dot(&f, px, py, 3, -2);
+    if (o.amp[ko]) {
+        int32_t cx = (f.cx + ((px * f.s) >> 8)) >> 4;
+        int32_t cy = (f.cy + ((py * f.s) >> 8)) >> 4;
+        cv_rect(cx - 2, cy - 2, 5, 5, vx_fm_ink(0x2145u));
+        cv_rect(cx - 1, cy - 1, 3, 3, vx_fm_ink(0xEFFFu));
+    }
+    cv_rect(210, 45, 4, 57, vx_fm_ink(0x3DCAu));
+    int32_t meter = o.amp[ko] * 57 / 256;
+    if (meter)
+        cv_rect(210, 102 - meter, 4, meter, vx_fm_ink(0xAFE9u));
     k = sg < 3 ? (x[sg] + x[sg + 1]) / 2 : (x[4] + x[5]) / 2;
     k = clamp(k, -49 * 16, 49 * 16);                     /* (the stage's name under it, inside the curve's ends) */
     vx_text(f.cx + ((k * f.s) >> 8),
-            f.cy + ((31 * 16 * f.s) >> 8) - 112, STG[sg], T_THEME);
+            f.cy + ((31 * 16 * f.s) >> 8) - 112, STG[sg], vx_fm_ink(0xAFE9u));
 #undef VFY
 #undef VFW
     vxs.kc = 0;
-    cv_text(10, 4, &AF_S, b, T_MID);
+    cv_text_on(18, 13, &AF_X, b, vx_fm_ink(0xEFFFu), vx_fm_ink(0x3DCAu));
     str_cpy(b, STG[sg], sizeof b);
     str_cpy(b + str_len(b), "  R ", 5);
     fmt_int(b + str_len(b), op[FP_R1 + sg]);
     str_cpy(b + str_len(b), "  L ", 5);
     fmt_int(b + str_len(b), op[FP_L1 + sg]);
-    cv_text_r(228, 4, &AF_S, b, T_TEXT, T_SURF);
+    cv_text_r(222, 13, &AF_X, b, vx_fm_ink(0xEFFFu), vx_fm_ink(0x3DCAu));
 }
 
 /* -------------------------------------------------------------------------------------------- WHEEL --- */
@@ -1506,7 +1540,7 @@ static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h,
     } else if (e == &ENG_ANALOG)
         vx_analog(t, A, en_home);
     else if (trk_eng(t) == ENGI_FM6)
-        vx_fm6(t, A, en_home, 6u);
+        vx_fm6(t, A, en_home, 6u, 0);
     else if (e == &ENG_WHEEL)
         vx_wheel(t, A, en_home);
     else if (e == &ENG_NOISE)
