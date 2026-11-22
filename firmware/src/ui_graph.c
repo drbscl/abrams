@@ -100,6 +100,10 @@ static uint16_t heat_y(int32_t y, int32_t y0, int32_t y1, uint16_t c)
 {
     return settings.palette == UI_JIANT_INDEX && y1 > y0 ? heat_col(24 + (y1 - y) * 232 / (y1 - y0)) : c;
 }
+/* Instrument and HOME panels leave the same inset on both sides of the viewport. */
+enum { PANEL_INSET = 8 };
+static int32_t panel_bottom(void) { return (int32_t)cv_h - PANEL_INSET; }
+
 #include "ui_being.c"                                /* (JIANT 0.5) the beings: the engine pages' creatures */
 #include "ui_engvis.c"                               /* (0.9.4) VOICE's head, ANIMAL's creature, DRUM-X's kit */
 

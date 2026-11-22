@@ -686,19 +686,20 @@ static VX_CODE void vx_fm6(const track_t *t, const int32_t *A, int32_t en_home, 
 static void vx_fm_chassis(void)
 {
     uint16_t brown = vx_fm_ink(0x4146u), edge = vx_fm_ink(0x6ACBu);
+    int32_t bottom = panel_bottom();
     cv_oy = 0;
-    cv_rect(6, 3, 228, 130, edge);
-    cv_rect(8, 5, 224, 126, brown);
-    cv_rect(13, 10, 214, 106, vx_fm_ink(0x2145u));
-    cv_rect(13, 10, 214, 16, vx_fm_ink(0x3DCAu));
+    cv_rect(8, PANEL_INSET, 224, bottom - PANEL_INSET, edge);
+    cv_rect(10, PANEL_INSET + 2, 220, bottom - PANEL_INSET - 4, brown);
+    cv_rect(13, 13, 214, bottom - 30, vx_fm_ink(0x2145u));
+    cv_rect(13, 13, 214, 16, vx_fm_ink(0x3DCAu));
     for (int32_t i = 0; i < 8; i++)
-        cv_rect(14 + i * 27, 121, 23, 5, vx_fm_ink(i < 6 ? 0x35D1u : 0x7B77u));
+        cv_rect(14 + i * 27, bottom - 11, 23, 5, vx_fm_ink(i < 6 ? 0x35D1u : 0x7B77u));
 }
 
 /* OPERATOR and OPERATOR 2 share the algorithm view and frequency readout. */
 static VX_CODE void vx_fm6_page(const track_t *t, uint32_t sel)
 {
-    static const int32_t A[4] = {17, 28, 206, 86};
+    const int32_t A[4] = {17, 30, 206, panel_bottom() - 49};
     const uint8_t *pt = fm6_patch[(t - trk) % NTRK];
     uint32_t alg = fm6_alg_of(t);
     uint32_t hot = ui.hot_t ? (uint32_t)cur_page()->id[ui.hot_col & 3u] : 0u;
@@ -708,10 +709,10 @@ static VX_CODE void vx_fm6_page(const track_t *t, uint32_t sel)
     vx_fm6(t, A, -1, sel, 1);
     if (!t->p[P_E0])
         str_cpy(b + 6, " PAT", 5);
-    cv_text_on(18, 13, &AF_X, b, vx_fm_ink(hot == P_E0 || hot == P_E7 ? 0xFFFFu : 0xEFFFu), vx_fm_ink(0x3DCAu));
+    cv_text_on(18, 16, &AF_X, b, vx_fm_ink(hot == P_E0 || hot == P_E7 ? 0xFFFFu : 0xEFFFu), vx_fm_ink(0x3DCAu));
     if (sel < 6u)
         fop_freq(pt + (5u - sel) * FP_OP, fq + 4);
-    cv_text_r(222, 13, &AF_X, sel < 6u ? fq : "FM6", vx_fm_ink(0xEFFFu), vx_fm_ink(0x3DCAu));
+    cv_text_r(222, 16, &AF_X, sel < 6u ? fq : "FM6", vx_fm_ink(0xEFFFu), vx_fm_ink(0x3DCAu));
 }
 /* OP ENV: the picked operator's envelope as the patch has it (from L4 to L1 at R1, L2 at R2, L3 at R3, held while the key
  * is down: a dashed line where it is let go, back to L4 at R4; a stage as wide as its rate is slow), the stage KNOB 3 / 4
@@ -719,7 +720,8 @@ static VX_CODE void vx_fm6_page(const track_t *t, uint32_t sel)
 static VX_CODE void vx_fm6env(const track_t *t)
 {
     static const char *const STG[4] = {"ATK", "DEC", "SUS", "REL"};
-    static const int32_t A[4] = {14, 22, 212, 102};
+    int32_t meter_bottom = panel_bottom() - 24;
+    const int32_t A[4] = {14, 26, 212, panel_bottom() - 42};
     const uint8_t *op = fop_bytes((uint32_t)(t - trk));
     vxfm_t o;
     vxf_t f = vx_uf(A, 100, 0);
@@ -777,10 +779,10 @@ static VX_CODE void vx_fm6env(const track_t *t)
         cv_rect(cx - 2, cy - 2, 5, 5, vx_fm_ink(0x2145u));
         cv_rect(cx - 1, cy - 1, 3, 3, vx_fm_ink(0xEFFFu));
     }
-    cv_rect(210, 45, 4, 57, vx_fm_ink(0x3DCAu));
-    int32_t meter = o.amp[ko] * 57 / 256;
+    cv_rect(210, 45, 4, meter_bottom - 45, vx_fm_ink(0x3DCAu));
+    int32_t meter = o.amp[ko] * (meter_bottom - 45) / 256;
     if (meter)
-        cv_rect(210, 102 - meter, 4, meter, vx_fm_ink(0xAFE9u));
+        cv_rect(210, meter_bottom - meter, 4, meter, vx_fm_ink(0xAFE9u));
     k = sg < 3 ? (x[sg] + x[sg + 1]) / 2 : (x[4] + x[5]) / 2;
     k = clamp(k, -49 * 16, 49 * 16);                     /* (the stage's name under it, inside the curve's ends) */
     vx_text(f.cx + ((k * f.s) >> 8),
@@ -788,13 +790,13 @@ static VX_CODE void vx_fm6env(const track_t *t)
 #undef VFY
 #undef VFW
     vxs.kc = 0;
-    cv_text_on(18, 13, &AF_X, b, vx_fm_ink(0xEFFFu), vx_fm_ink(0x3DCAu));
+    cv_text_on(18, 16, &AF_X, b, vx_fm_ink(0xEFFFu), vx_fm_ink(0x3DCAu));
     str_cpy(b, STG[sg], sizeof b);
     str_cpy(b + str_len(b), "  R ", 5);
     fmt_int(b + str_len(b), op[FP_R1 + sg]);
     str_cpy(b + str_len(b), "  L ", 5);
     fmt_int(b + str_len(b), op[FP_L1 + sg]);
-    cv_text_r(222, 13, &AF_X, b, vx_fm_ink(0xEFFFu), vx_fm_ink(0x3DCAu));
+    cv_text_r(222, 16, &AF_X, b, vx_fm_ink(0xEFFFu), vx_fm_ink(0x3DCAu));
 }
 
 /* -------------------------------------------------------------------------------------------- WHEEL --- */

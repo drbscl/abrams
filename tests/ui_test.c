@@ -11551,7 +11551,7 @@ static int test_engvis(void)
             go_title(PG[k]);
             trk_all_off(TSEL);
             vxt_run(400, 1);
-            const uint16_t *meters = host_screen + (graph_y() + 107u) * 240u;
+            const uint16_t *meters = host_screen + (graph_y() + graph_h() - PANEL_INSET - 15u) * 240u;
             uint16_t ch = meters[98], oh = meters[125];
             for (uint32_t hit = 0; hit < 3u; hit++) {
                 trk_note_on(TSEL, 42, 110);

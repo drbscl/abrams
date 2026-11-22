@@ -97,23 +97,31 @@ static uint32_t home_graph_sig(uint32_t h)
     return h;
 }
 
-enum { HM_X = 8, HM_W = 110, HM_DX = 114 };
+enum { HM_X = PANEL_INSET, HM_W = 110, HM_DX = 114, HM_GAP = 4 };
+
+/* Choose row pitch and split any rounding remainder between the edges. */
+static int32_t home_rows(int32_t *top, int32_t rows)
+{
+    int32_t room = panel_bottom() - *top + HM_GAP;
+    int32_t pitch = room / rows;
+    *top += (room - pitch * rows) / 2;
+    return pitch;
+}
 
 static void graph_eco(void)
 {
     uint32_t c, k, macros = home_set();
-    int32_t top = macros ? 13 : 2, h = clamp(((int32_t)cv_h - top - 2) / 3, 1, 30);
-    int32_t y0 = top + ((int32_t)cv_h - top - 3 * h) / 2;
+    int32_t y0 = PANEL_INSET + (macros ? 16 : 0), h = home_rows(&y0, 3);
     if (macros) {
         char b[16];
         fmt_int(b, (int32_t)routes_count());
         str_cpy(b + str_len(b), " ROUTES", 8);
-        cv_text(HM_X, CAP_IN(X, 12), &AF_X, b, T_MID);
-        cv_text_r(232, CAP_IN(X, 12), &AF_X, mac_latch ? "LATCH" : "HOLD LFO", mac_latch ? T_ACCENT : T_MID, cv_bg);
+        cv_text(HM_X, PANEL_INSET + CAP_IN(X, 12), &AF_X, b, T_MID);
+        cv_text_r(232, PANEL_INSET + CAP_IN(X, 12), &AF_X, mac_latch ? "LATCH" : "HOLD LFO", mac_latch ? T_ACCENT : T_MID, cv_bg);
     }
     for (c = 0; c < NTRK; c++) {
         int32_t x = HM_X + (int32_t)(c % 2u) * HM_DX, y = y0 + (int32_t)(c / 2u) * h;
-        int32_t label_y = y + (h - 15) / 2 + 1 - AF_X_CAP_Y;
+        int32_t label_y = y + (h - HM_GAP - 12) / 2 - AF_X_CAP_Y;
         int off = home_track_off(c), sel = c == song.sel, clip = !off && home_meter.clip[c];
         uint32_t engine = trk_eng(&trk[c]);
         char name[20] = {(char)('1' + c), '.', ' ', '\0'};
@@ -123,9 +131,9 @@ static void graph_eco(void)
         str_cpy(name + 3, engine == ENGI_DRUM ? "DRUM-X" : ENGINES[engine]->name, sizeof name - 3);
         if (status[0])
             label_w -= text_w(&AF_X, status) + 4;
-        cv_rect(x, y, HM_W, h - 2, T_RAISE);
+        cv_rect(x, y, HM_W, h - HM_GAP, T_RAISE);
         if (sel)
-            cv_rect(x, y, 2, h - 2, T_THEME);
+            cv_rect(x, y, 2, h - HM_GAP, T_THEME);
         cv_clip_text(x + 6, label_y, &AF_X, name, color, T_RAISE, label_w);
         if (status[0])
             cv_text_r(x + HM_W - 6, label_y, &AF_X, status,
@@ -140,20 +148,20 @@ static void graph_home_params(void)
 {
     char sound[16];
     uint32_t k;
-    int32_t h = clamp(((int32_t)cv_h - 20) / 2, 1, 34), top = ((int32_t)cv_h - 2 * h - 20) / 2;
-    cv_text_in(HM_X, top + CAP_IN(S, 16), 2 * HM_W + 4, &AF_S, home_sound_name(sound), T_TEXT, cv_bg);
+    int32_t top = PANEL_INSET + 18, h = home_rows(&top, 2);
+    cv_text_in(HM_X, PANEL_INSET + CAP_IN(S, 16), 2 * HM_W + 4, &AF_S, home_sound_name(sound), T_TEXT, cv_bg);
     for (k = 0; k < 4u; k++) {
         int16_t *v;
         const param_desc_t *d = home_param(k, &v);
         const char *unit;
         char b[24];
-        int32_t x = HM_X + (int32_t)(k % 2u) * HM_DX, y = top + 18 + (int32_t)(k / 2u) * h, w = HM_W - 12;
-        int32_t f = clamp(RATIO(d, enum_rank(d, *v)), 0, 1000), ty = y + (h - 14) / 2 - AF_X_CAP_Y;
+        int32_t x = HM_X + (int32_t)(k % 2u) * HM_DX, y = top + (int32_t)(k / 2u) * h, w = HM_W - 12;
+        int32_t f = clamp(RATIO(d, enum_rank(d, *v)), 0, 1000), ty = y + (h - HM_GAP - 12) / 2 - AF_X_CAP_Y;
         uint16_t col = ui.hot_t && ui.hot_col == k ? T_ACCENT : T_THEME;
         param_format(d, *v, b, &unit);
         if (unit)
             str_cpy(b + str_len(b), unit, sizeof b - str_len(b));
-        cv_rect(x, y, HM_W, h - 2, T_RAISE);
+        cv_rect(x, y, HM_W, h - HM_GAP, T_RAISE);
         cv_clip_text(x + 6, ty, &AF_X, d->label, T_MID, T_RAISE, w - text_w(&AF_X, b) - 4);
         cv_text_r(x + HM_W - 6, ty, &AF_X, b, col, T_RAISE);
         cv_rect(x + 6, ty + AF_X_CAP_Y + 10, w, 2, T_LINE);
@@ -165,8 +173,8 @@ static void graph_home_params(void)
 static void graph_home_routes(void)
 {
     uint32_t m, c, k;
-    int32_t h = clamp(((int32_t)cv_h - 2) / 2, 1, 50), top = ((int32_t)cv_h - 2 * h) / 2;
-    int32_t line = (h - 2) / 4;
+    int32_t top = PANEL_INSET, h = home_rows(&top, 2);
+    int32_t line = (h - HM_GAP) / 4;
     for (m = 0; m < 4u; m++) {
         int32_t x = HM_X + (int32_t)(m % 2u) * HM_DX, y = top + (int32_t)(m / 2u) * h;
         int32_t ty = y + CAP_IN(X, line);
@@ -176,7 +184,7 @@ static void graph_home_routes(void)
         name[1] += (char)m;
         fmt_int(val, macro_v[m] * 100 / 127);
         str_cpy(val + str_len(val), "%", 2);
-        cv_rect(x, y, HM_W, h - 2, T_RAISE);
+        cv_rect(x, y, HM_W, h - HM_GAP, T_RAISE);
         cv_text_on(x + 6, ty, &AF_X, name, col, T_RAISE);
         cv_text_r(x + HM_W - 6, ty, &AF_X, val, col, T_RAISE);
         for (c = 0; c < NTRK; c++)

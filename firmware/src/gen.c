@@ -2746,43 +2746,45 @@ static void gen_panel(void)
     static const char *const ROLE[5] = {"DRUMS", "BASS", "CHORDS", "ARP", "LEAD"};
     uint8_t ord[GF_MAXROWS], mul[GF_MAXROWS];
     uint32_t k, i, p = gp.page % 3u, n;
-    int32_t bw;
+    int32_t bw, bottom = panel_bottom(), pitch = (bottom - PANEL_INSET - 28) / 5, rh = pitch - 3;
     char v[24];
     for (k = 0; k < 5u; k++) {
-        int32_t y = 4 + (int32_t)k * 19, dn;
+        int32_t y = PANEL_INSET + (int32_t)k * pitch, dn;
         uint32_t a = gp.amt[k];
         int on = (p == 1u && k < 4u) || (p == 2u && k == 4u);
         uint16_t bg = on ? T_TINT : T_RAISE;               /* (the mock-up's selection: a tint) */
-        cv_rect(4, y, 232, 16, bg);
-        GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "GEN part name centred up/down");
-        cv_text_on(8, y + CAP_IN(X, 16), &AF_X, ROLE[k], on ? T_TEXT : T_MID, bg);
+        cv_rect(PANEL_INSET, y, 224, rh, bg);
+        GFX_HOOK_ALIGN(0, y, 0, y + rh, AL_V, "GEN part name centred up/down");
+        cv_text_on(12, y + CAP_IN(X, rh), &AF_X, ROLE[k], on ? T_TEXT : T_MID, bg);
         str_cpy(v, a == GA_AUTO ? "AUTO" : a ? "" : "OFF", sizeof v);
         if (a && a != GA_AUTO) { fmt_int(v, (int32_t)a); str_cpy(v + str_len(v), "%", 2); }
-        GFX_HOOK_ALIGN(0, y, 0, y + 16, AL_V, "GEN part name centred up/down");
-        cv_text_r(232, y + CAP_IN(X, 16), &AF_X, v, T_DIM, bg);
+        GFX_HOOK_ALIGN(0, y, 0, y + rh, AL_V, "GEN part name centred up/down");
+        cv_text_r(228, y + CAP_IN(X, rh), &AF_X, v, T_DIM, bg);
         dn = a == GA_AUTO ? 550 : (int32_t)a * 10;
         for (i = 0; i < 32u; i++) {
             uint32_t h = gen_hash(gp.seed * 13u + k * 101u + i + (i > 15u ? gp.complex * 3u / 100u : 0u)), vv = gen_hash(i * 7u + k);
             if ((int32_t)h < dn * (k ? 8 : 10) / 10) {
-                int32_t x = 52 + (int32_t)i * 49 / 10, yy = y + 3 + (k == 1u || k == 4u ? (int32_t)(1000u - vv) * 8 / 1000 : 0);
-                cv_rect(x, yy, k == 2u ? 9 : 3, k == 2u ? 10 : 3, heat_col(64 + (int32_t)gp.energy * 154 / 100 + (int32_t)vv * 38 / 1000));
+                int32_t x = 52 + (int32_t)i * 49 / 10, yy = y + (rh - 10) / 2;
+                if (k == 1u || k == 4u) yy += (int32_t)(1000u - vv) * 7 / 1000;
+                cv_rect(x, yy, k == 2u ? 9 : 3, k == 2u ? 10 : 3,
+                        heat_col(64 + (int32_t)gp.energy * 154 / 100 + (int32_t)vv * 38 / 1000));
             }
         }
     }
     if (gp.form % 3u == 0u) { ord[0] = 0; n = 1; }      /* the FORM's sections, in the order this seed makes */
     else n = gform_order(gp.form == 2u ? (gp.genre && GENRE[(gp.genre - 1u) % NGENRE].form == FM_ARC ? FM_ARC : FM_CLUB) : FM_PARTS,
                          ord, mul);
-    bw = 228 / (int32_t)n;
+    bw = 226 / (int32_t)n;
     for (i = 0; i < n; i++) {
         uint32_t sc = ord[i];
         char l[2] = {(char)('A' + ord[i]), 0};
-        int32_t x = 6 + (int32_t)i * bw;
-        cv_rect(x, 102, bw - 2, 14, sec_col(sc));
-        GFX_HOOK_ALIGN(x, 102, x + bw - 2, 116, AL_HV, "GEN section letter centred");
-        cv_text_in(x, 102 + CAP_IN(X, 14), bw - 2, &AF_X, l, T_INK, sec_col(sc));
+        int32_t x = PANEL_INSET + (int32_t)i * bw, y = bottom - 26;
+        cv_rect(x, y, bw - 2, 14, sec_col(sc));
+        GFX_HOOK_ALIGN(x, y, x + bw - 2, y + 14, AL_HV, "GEN section letter centred");
+        cv_text_in(x, y + CAP_IN(X, 14), bw - 2, &AF_X, l, T_INK, sec_col(sc));
     }
     str_cpy(v, "LAST: ", sizeof v);
     str_cpy(v + 6, gp.last[0] ? gp.last : "-", sizeof v - 6);
-    cv_clip_text(6, 126, &AF_X, v, T_MID, T_SURF, 150);
-    cv_text_r(234, 126, &AF_X, "OCT+ MAKE", T_ACCENT, T_SURF);
+    cv_clip_text(PANEL_INSET, bottom - 7 - AF_X_CAP_Y, &AF_X, v, T_MID, cv_bg, 150);
+    cv_text_r(240 - PANEL_INSET, bottom - 7 - AF_X_CAP_Y, &AF_X, "OCT+ MAKE", T_ACCENT, cv_bg);
 }
