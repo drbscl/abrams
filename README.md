@@ -9,6 +9,27 @@ engines, then tap **EDIT** for the instrument panel. New units start in four-tra
 use **GLO → SYSTEM → TRACKS → 6** to enable tracks 5 and 6.
 See [Building](BUILDING.md#browser-emulator) to run this fork's emulator and
 [the baseline procedure](docs/CLASSIC_BASELINE.md) for physical-device validation.
+
+### Abrams settings
+
+Hold **HOME** to open Settings. **SELECT** moves between pages, **ALGORITHM** jumps
+between tabs, and **KNOBS 1–4** change settings. Press **HOME** to save and close.
+
+| Page | What the settings control |
+| --- | --- |
+| SCREEN | **Color** sets the palette; **Skin** sets the panel layout; **Style** switches filled cards and line dividers; **Large** prioritizes bigger labels and values. |
+| SCREEN 2 | **Edit View** chooses the instrument panel or the mono master waveform on Edit 1 and 2; **Animation** controls smooth transitions and live Tracks traces; **Screen Sleep** blanks the display after panel inactivity. |
+| LEDS | **LED Glow** sets idle brightness or inversion; **Scale LEDs** highlights the selected melodic track’s scale. |
+| AUDIO | **Speaker EQ** shapes the whole mix; **Tracks** enables or disables tracks 5–6; **Load** trades polyphony and FX quality for CPU headroom; **GEN BPM Lock** stops GEN from changing the tempo. |
+| CLICK | **Click** sets when the hardware output gets a metronome; **Click Level** sets its volume; **Count-in** sets the bars before recording and clicks even with Click off. |
+| MIDI | **MIDI Out** selects which notes and clock messages leave over USB; **Learn** arms CC mapping (then close Settings, turn a knob and send a CC); **Learn Clear** erases the mappings. |
+| USB | **USB Audio** selects the FM-1’s stereo, console, stems, or duplex interface; **USB Level** sets master-follow or fixed recording gain. Interface changes take effect on closing Settings. |
+| CONTROLS | **Hold Time** sets the long-press threshold; **Knob Speedup** accelerates wide ranges; **FX Latch** toggles punch-in FX instead of requiring a held key; **Calibration** maps the physical controls. |
+| SYSTEM | **Restore Last** autosaves and reopens the last session; **CPU Cores** and **CPU Clock** apply after power-cycling the FM-1; **About** shows the build, load profile and credits. |
+
+USB audio routing, physical calibration, and CPU core and clock changes require an
+FM-1 to validate; the browser emulator does not reproduce those hardware behaviors.
+
 The release links and history below describe upstream JIANT, not Abrams.
 
 ## Upstream: JIANT FM

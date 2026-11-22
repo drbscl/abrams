@@ -3,9 +3,7 @@
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
 /* (0.8.5) EDIT's lens panels (ui_lens.c), as the approved mock-up's; included by ui_graph.c. The canvas is the
  * lens's panel (240 x 140, x 4..236).
- *   SOUND   (EDIT 1 / EDIT 2 of a synth) the engine's being on the left (graph_being's, alive with the sound), the
- *           engine's page name over it and the sound's name under it; on the right the scope in a well and the eight
- *           E parameters as chips, the page's four lit. Abrams instruments have their own panels.
+ *   SOUND   engine panel, or the optional master scope and parameter overview
  *   FILTER  the response of TYPE at CUT with RES (LP HP BP COMB), CUT a line, DRIVE a row of cells
  *   VOICE   the track's voices one a row, each as full as its envelope now; VOICE and PRIO (VOICE 2: ALLOC); GLIDE's
  *           curve
@@ -449,13 +447,13 @@ static int graph_engine_console(const track_t *t, const page_t *pg)
         ed_drumx(t, pg);
     else if (e == ENGI_WHEEL && pg->id[0] == P_WRDEP)
         ed_wheel(t);
-    else if (!ui_scope && pg->scope == SC_ENGINE && e == ENGI_ANALOG)
+    else if (pg->scope == SC_ENGINE && e == ENGI_ANALOG)
         ed_analog(t);
-    else if (!ui_scope && pg->scope == SC_ENGINE && e == ENGI_PHASE)
+    else if (pg->scope == SC_ENGINE && e == ENGI_PHASE)
         ed_phase(t);
-    else if (!ui_scope && pg->scope == SC_ENGINE && e == ENGI_WHEEL)
+    else if (pg->scope == SC_ENGINE && e == ENGI_WHEEL)
         ed_wheel(t);
-    else if (!ui_scope && pg->scope == SC_ENGINE && e == ENGI_NOISE)
+    else if (pg->scope == SC_ENGINE && e == ENGI_NOISE)
         ed_noise(t);
     else if (pg->scope == SC_ENGINE && e == ENGI_LOFI)
         ed_lofi(t, pg);
@@ -464,75 +462,18 @@ static int graph_engine_console(const track_t *t, const page_t *pg)
     return 1;
 }
 #undef ED_RGB
-static void graph_sound_lz(const track_t *t)
+static void graph_edit_scope(const track_t *t, const page_t *pg)
 {
-    const engine_t *e = trk_engp(t);
-    uint32_t k, two = cur_page()->id[0] != P_E0, n = 0;
-    int32_t x = 122, w = 106, ty = 2, bare = ux.skin != 0u;
-    uint16_t tb = lz_tile_bg();
-    char b[40];
-    /* (0.8.9, the skins' mock-up) the being large on the left (its tendrils kept on its side), the page's name over it, the
-     * sound's under it; on the right the scope in a tile (COLORS) or bare (BOTTOM, HUD), the page's four parameters as
-     * chips in their knobs' colours (the knob turning: its label TEXT), the other page's names under them */
-    if (!ui_scope && vx_draw(t, 4, 2, 232, (int32_t)cv_h - 4, -1)) {   /* (0.9.7) MENU > DISPLAY > SCOPE
-                                                         * OFF (the default): the creature on the whole panel, centred, no
-                                                         * SCOPE card and no chips (the knobs' cards say them); the page's name
-                                                         * and the sound's small in its corners (BOTTOM, HUD, AIR: outlined) */
-        cv_halo = (uint8_t)bare;
-        ed_cap(10, 6, e->page_title[two] && e->page_title[two][0] != '-' ? e->page_title[two] : e->name, T_THEME);
-        sound_name(t, b);
-        cv_clip_text(10, (int32_t)cv_h - 12 - AF_X_CAP_Y, &AF_X, b[0] ? b : e->name, bare ? T_TEXT : T_MID, T_SURF, 104);
-        cv_halo = 0;
-        return;
+    int32_t x = PANEL_INSET, top = PANEL_INSET, bottom = panel_bottom();
+    int32_t values = bottom - 2 * ED_CH, cy = (top + 13 + values) / 2;
+    cv_rect(x, top, 240 - 2 * x, values - top - 3, T_RAISE);
+    ed_cap(x + 6, top + 4, "MIX SCOPE", T_MID);
+    scope_trace(x + 6, 240 - 2 * (x + 6), cy, values - cy - 5, T_THEME, T_LINE, 0);
+    for (uint32_t k = 0; k < 8u; k++) {
+        uint32_t id = P_E0 + k;
+        ed_chip(x + (int32_t)(k % 4u) * 57, values + (int32_t)(k / 4u) * ED_CH,
+                53, track_desc(t, id), t->p[id], (id - P_E0) / 4u == (pg->id[0] - P_E0) / 4u);
     }
-    if (trk_eng(t) >= ENGI_TB303 || e == &ENG_ANALOG || e == &ENG_PHASE || e == &ENG_WHEEL || e == &ENG_NOISE) {
-        cv_rect(12, 27, 94, 72, T_SURF);
-        cv_rect(12, 27, 94, 2, T_THEME);
-        cv_text_in(14, 58 - AF_X_CAP_Y, 90, &AF_X, e->name, T_TEXT, T_SURF);
-    } else if (!vx_draw(t, 8, 14, 108, 112, -1))
-        graph_being_at(t, 60 * 16, 68 * 16, 22 * 16);
-    cv_rect(0, 0, 4, (int32_t)cv_h, T_BG);
-    cv_rect(116, 0, 60, (int32_t)cv_h, T_SURF);
-    cv_halo = (uint8_t)bare;                            /* (0.9.0) BOTTOM, HUD: no panel, the being's spikes reach the words:
-                                                         * outlined, as HUD's */
-    ed_cap(10, 6, e->page_title[two] && e->page_title[two][0] != '-' ? e->page_title[two] : e->name, T_THEME);
-    sound_name(t, b);
-    cv_clip_text(10, 128 - AF_X_CAP_Y, &AF_X, b[0] ? b : e->name, bare ? T_TEXT : T_MID, T_SURF, 104);
-    cv_halo = 0;
-    lz_tile(x, ty, w, 58, 0, T_THEME);
-    GFX_HOOK_ALIGN(0, ty + 4, 0, ty + 11, AL_V | AL_PASS, "EDIT scope title");
-    cv_text_on(x + (bare ? 0 : 4), ty + 4 - AF_X_CAP_Y, &AF_X, "SCOPE", bare ? T_MID : T_TEXT, tb);
-    scope_at(x + 4, w - 8, ty + 36, 18, T_THEME);
-    for (k = 0; k < 4u; k++) {                          /* the page's four */
-        const param_desc_t *d = track_desc(t, P_E0 + two * 4u + k);
-        int32_t y = ty + 63 + (int32_t)k * 13, hot = ui.hot_t && ui.hot_col == k;
-        const char *u = "";
-        char v[16];
-        int32_t r = d && d->label && d->label[0] != '-' ? RATIO(d, enum_rank(d, t->p[P_E0 + two * 4u + k])) : -1;
-        uint16_t kc = knob_col(k, r, d && d->min < 0 && d->max > 0);   /* (0.9.5 JIANT: its value's heat) */
-        if (!bare) {
-            cv_rrect(x, y, w, 12, 3, T_RAISE, T_SURF);
-            cv_rect(x, y + 2, 2, 8, kc);
-        }
-        if (!d || !d->label || d->label[0] == '-')
-            continue;
-        param_format(d, t->p[P_E0 + two * 4u + k], v, &u);
-        str_cpy(v + str_len(v), u, sizeof v - str_len(v));
-        GFX_HOOK_ALIGN(0, y, 0, y + 12, AL_V | AL_N(2), "EDIT chip on its row");
-        cv_clip_text(x + (bare ? 2 : 6), y + 3 - AF_X_CAP_Y, &AF_X, d->label, hot ? T_TEXT : T_MID, tb, 58);
-        cv_text_r(x + w - (bare ? 2 : 4), y + 3 - AF_X_CAP_Y, &AF_X, v, heat_on(r) ? ux_mix(kc, T_TEXT, 20) : kc, tb);
-    }
-    str_cpy(b, two ? "1/2" : "2/2", sizeof b);          /* the other page's names, as many as fit */
-    for (k = 0; k < 4u; k++) {
-        const param_desc_t *d = track_desc(t, P_E0 + (1u - two) * 4u + k);
-        if (d && d->label && d->label[0] != '-' && text_w(&AF_X, b) + text_w(&AF_X, d->label) + 6 <= w - 2) {
-            str_cpy(b + str_len(b), " ", 2);
-            str_cpy(b + str_len(b), d->label, sizeof b - str_len(b));
-            n++;
-        }
-    }
-    if (n)
-        cv_text(x + 2, ty + 63 + 52 + 3 - AF_X_CAP_Y, &AF_X, b, T_DIM);
 }
 /* FILTER: y of the response at x (px, 10..226), the cut at xc, res 0..1000; the unity line at y 62 */
 static int32_t ed_resp(uint32_t ty, int32_t x, int32_t xc, int32_t res)
@@ -682,17 +623,15 @@ static int graph_edit_lz(const track_t *t, const page_t *pg)
         cv_text_in(12, bottom - 16 - AF_X_CAP_Y, 216, &AF_X, "TUNE / DECAY / TONE TRIM", T_MID, T_SURF);
         return 1;
     }
-    if (pg->scope == SC_ENGINE && e == ENGI_FM6 && !ui_scope) {
+    if (pg->scope == SC_ENGINE && e == ENGI_FM6) {
         vx_fm6_page(t, 6u);
         return 1;
     }
-    if (pg->scope == SC_ENGINE && e >= ENGI_TB303 && !ui_scope) {
+    if (pg->scope == SC_ENGINE && e >= ENGI_TB303) {
         graph_abrams_panel(t, pg);
         return 1;
     }
-    if (pg->scope == SC_ENGINE && e != ENGI_DRUM && !(FELUCCA_FM4 && e == ENGI_DIGITAL))
-        graph_sound_lz(t);
-    else if (pg->id[0] == P_FTYPE)
+    if (pg->id[0] == P_FTYPE)
         graph_filter_lz(t, pg);
     else if (pg->id[0] == P_VOICE || pg->id[0] == P_ALLOC)
         graph_voice_lz(t, pg);

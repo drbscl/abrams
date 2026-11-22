@@ -2506,6 +2506,16 @@ static int test_menu_tabs(void)
     turn(EN_K2, -1); ok &= !(ui_prefs & PREF_USB_FIXED) && !fx_usb_fixed;
     turn(EN_K3, 1); turn(EN_K4, 1); ok &= ui.menu_sel == MI_USB && !(ui_prefs & PREF_USB_FIXED);
     bad += check("0.9.18 MENU: KNOB n changes the page's setting n (the one turned framed, its card lit), an empty card nothing", ok && ui.menu == 1);
+    {
+        static uint16_t fixed[240 * 148];
+        uint16_t *pixels = host_screen + 240u * graph_y();
+        uint32_t bytes = 240u * graph_h() * sizeof fixed[0];
+        press(B_OCTUP);                               /* FIXED */
+        memcpy(fixed, pixels, bytes);
+        press(B_OCTUP);                               /* -6 dB: already fixed, and the selected row did not move */
+        bad += check("USB LEVEL: stepping from FIXED to -6 dB refreshes the visible menu",
+                     fx_usb_fixed && fx_usb_gain == 2048 && memcmp(fixed, pixels, bytes) != 0);
+    }
 
     /* OCT+ / OCT-: the next / previous value on every kind of row (as the knobs: stopping at the ends; COLOR wraps) */
     ok = 1;
@@ -9760,7 +9770,7 @@ static int test_bpm_lock(void)
     ui.force = 1; ui_draw();
     b0 = song.g[G_BPM];
     turn(EN_SELECT, 3);
-    ok = str_eq(MI_NAME[MI_BPMLOCK], "BPM LOCK") && ui.menu == 1u && song.g[G_BPM] == b0;   /* (the menu: no tempo) */
+    ok = ui.menu == 1u && song.g[G_BPM] == b0;        /* (the menu: no tempo) */
     ok &= menu_page() == menu_page_of(MI_BPMLOCK) + 3u;   /* (0.9.18: SELECT the pages) */
     ui.menu_sel = MI_BPMLOCK;
     turn(menu_knob(MI_BPMLOCK), 1); ok &= (ui_prefs & PREF_BPM_LOCK) != 0u;          /* right: ON */
@@ -10300,26 +10310,6 @@ static int test_skin(void)
     return bad;
 }
 
-/* (0.9.7) MENU > DISPLAY > SCOPE (ui.c ui_scope, ui_lzedit.c graph_sound_lz): OFF by default (new settings and older ones),
- * a synth's EDIT pages the creature on the whole panel (no SCOPE card, no chips); ON as before (the creature on the left,
- * the SCOPE card, the chips); saved with the settings; every engine with a creature, every skin */
-static uint32_t sc_count(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int eq)
-{
-    int32_t x, y;
-    uint32_t n = 0;
-    for (y = y0; y < y1; y++)
-        for (x = x0; x < x1; x++)
-            n += (lg_px(x, y) == c) == eq;
-    return n;
-}
-static uint32_t sc_rows(int32_t y0, int32_t y1, uint16_t c)   /* rows of x 122..228 at least 90 px of c (a tile, a chip) */
-{
-    int32_t y;
-    uint32_t n = 0;
-    for (y = y0; y < y1; y++)
-        n += sc_count(122, y, 228, y + 1, c, 1) >= 90u;
-    return n;
-}
 static int test_home_a(void)
 {
     static uint16_t panel[240 * 148];
@@ -10354,19 +10344,17 @@ static int test_home_a(void)
 static int test_scope(void)
 {
     int bad = 0, ok;
-    uint32_t e, sk, nseen = 0;
+    uint32_t e, sk;
     ui_power_on(); frame();
-    ok = ui_scope == 0u && MI_SCOPE == MI_SKIN + 1u && str_eq(MI_NAME[MI_SCOPE], "SCOPE") && mi_tab(MI_SCOPE) == MTAB_SCREEN &&
-         menu_n(MI_SCOPE) == 2u && str_eq(menu_vname(MI_SCOPE, 0), "OFF") && str_eq(menu_vname(MI_SCOPE, 1), "ON") &&
-         menu_get(MI_SCOPE) == 0u;
+    ok = menu_get(MI_SCOPE) == 0u && mi_tab(MI_SCOPE) == MTAB_SCREEN;
     hold(B_HOME); ui.menu_sel = MI_SCOPE;
     turn(EN_K1, 1); ok &= ui_scope == 1u && menu_get(MI_SCOPE) == 1u;
     turn(EN_K1, 1); ok &= ui_scope == 1u;                         /* (stops at the end) */
     press(B_OCTDN); ok &= ui_scope == 0u;
     press(B_OCTUP); ok &= ui_scope == 1u;
     press(B_HOME); ok &= !ui.menu;
-    bad += check("SCOPE: OFF by default, a row of DISPLAY under SKIN; KNOB 1 / OCT+- OFF ON, stopping at the ends", ok);
-    {   /* saved with the settings (byte 19 of engine 15); older settings (0) and unknown values: OFF; new settings: OFF */
+    bad += check("EDIT VIEW defaults to PANEL and can select MIX SCOPE from SCREEN 2", ok);
+    {   /* Same setting byte; unknown values load as PANEL. */
         persist_t p, q;
         ui_scope = 1u;
         settings_export(&p);
@@ -10386,31 +10374,36 @@ static int test_scope(void)
         ui_scope = 1u;
         settings_fresh();
         ok &= ui_scope == 1u;                                     /* (settings_fresh leaves it: a new FM-1's byte is 0, OFF) */
-        bad += check("SCOPE saved with the settings and read back; older settings, unknown values: OFF (idempotent)", ok);
+        bad += check("EDIT VIEW survives settings reload; legacy and unknown values default to PANEL", ok);
     }
-    for (sk = 0; sk < SKIN_N; sk++)                               /* EDIT pages with an optional scope */
+    ok = 1;
+    for (sk = 0; sk < SKIN_N; sk++)
         for (e = 0; e < NENGINES; e++) {
-            uint32_t on_tile, on_mid, off_tile, off_mid, gy, chips;
-            if (!eng_ok(e) || e == ENGI_DRUM || e == ENGI_FM6 || e == ENGI_LOFI || eng_gone(e) || str_eq(ENGINES[e]->name, "DIGITAL"))
-                continue;                                         /* (DIGITAL, FELUCCA_FM4=1: its OP pages, no creature) */
+            static uint16_t panel[240 * 148], idle[240 * 148];
+            uint32_t bytes;
+            uint16_t *pixels;
+            if (!eng_ok(e) || eng_gone(e))
+                continue;
             ui_power_on(); ui_skin = (uint8_t)sk; set_engine_of(TSEL, e); TSEL->engine = TSEL->eng_req;
-            go_title("EDIT 1"); ui.force = 1; frame(); frame();
-            gy = graph_y();
-            ui_scope = 1u; ui.force = 1; frame();
-            on_tile = sc_rows((int32_t)gy + 2, (int32_t)gy + 60, T_RAISE);   /* (COLORS: the SCOPE card) */
-            chips = sc_rows((int32_t)gy + 63, (int32_t)gy + 115, T_RAISE);   /* (.. the chips) */
-            on_mid = sc_count(117, (int32_t)gy + 20, 121, (int32_t)gy + 120, T_SURF, 0);   /* (the gap left of the card: clear) */
-            ui_scope = 0u; ui.force = 1; frame();
-            off_tile = sc_rows((int32_t)gy + 2, (int32_t)gy + 115, T_RAISE);   /* (no card, no chips) */
-            off_mid = sc_count(117, (int32_t)gy + 20, 121, (int32_t)gy + 120, T_SURF, 0);   /* (the creature across the middle) */
-            ok = on_mid == 0u && off_mid > 0u && off_tile == 0u && (ux.skin || (on_tile > 40u && chips >= 20u));
-            if (!ok) printf("  %s skin %u: on card %u chips %u mid %u, off card %u mid %u\n", ENGINES[e]->name, sk, on_tile, chips, on_mid,
-                            off_tile, off_mid);
-            nseen += ok;
-            bad += ok ? 0 : 1;
+            memset(scope_buf, 0, sizeof scope_buf);
+            go_title("EDIT 1"); frame();
+            pixels = host_screen + graph_y() * 240u;
+            bytes = graph_h() * 240u * sizeof panel[0];
+            memcpy(panel, pixels, bytes);
+            menu_put(MI_SCOPE, 1); frame();
+            ok &= memcmp(panel, pixels, bytes) != 0;
+            memcpy(idle, pixels, bytes);
+            for (uint32_t i = 0; i < SCOPE_N; i++)
+                scope_buf[i] = (i & 16u) ? 10000 : -10000;
+            frames(90);
+            ok &= memcmp(idle, pixels, bytes) != 0;    /* sound changes the LCD without a knob turn */
+            memcpy(panel, pixels, bytes);
+            turn(EN_SELECT, 1);
+            ok &= cur_page()->scope == SC_ENGINE && cur_page()->id[0] == P_E4 &&
+                  memcmp(panel, pixels, bytes) != 0;   /* keeps a separate active bank */
         }
-    bad += check("SCOPE: ON shows the scope and parameter values; OFF uses the entire edit panel",
-                 nseen == SKIN_N * 9u);
+    memset(scope_buf, 0, sizeof scope_buf);
+    bad += check("EDIT VIEW switches every engine and skin to the live master scope on both sound pages", ok);
     ui_power_on(); frame();
     return bad;
 }

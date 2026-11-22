@@ -39,12 +39,15 @@ static void lcd_power(uint32_t s) { (void)s; }   /* (MENU > SCREEN OFF: lcd.c) *
 static void lcd_wake_now(void) {}
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *p)
 { (void)x; (void)y; (void)w; (void)h; (void)p; }
+static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
+{ (void)x; (void)y; (void)w; (void)h; (void)c; }
 #include "../firmware/src/gfx.c"
 #include "../firmware/src/panel.c"
 #include "../firmware/src/ui.c"
 #include "../firmware/src/menu_items.c"
 static void panel_setup(void) {}
 #include "../firmware/src/upreset.c"
+static void live_return(uint32_t mask) { (void)mask; }   /* This harness does not open the LIVE layer. */
 #include "../firmware/src/project.c"
 
 static uint32_t flash_ok = 1;
@@ -666,9 +669,9 @@ static int live_sync(void)
         other += sync_pass() != 0;
     }
     bad += check("PRESET of other engines: no push at all", !other && ed_w.eng == ed_eng(TSEL));
-    a[0] = 1; a[1] = G_ENGSEL; a[2] = (8192 + 5) & 127; a[3] = (8192 + 5) >> 7;
+    a[0] = 1; a[1] = G_ENGSEL; a[2] = (8192 + ENGI_PHASE) & 127; a[3] = (8192 + ENGI_PHASE) >> 7;
     request(ED_SET, a, 4);
-    bad += check("SET of G_ENGSEL: no RELOAD", ed_eng(TSEL) == 5u && !sync_pass());
+    bad += check("SET of G_ENGSEL: no RELOAD", ed_eng(TSEL) == ENGI_PHASE && !sync_pass());
     sync_reload = 1;                                     /* a load on the device, not pushed yet */
     a[0] = 0; a[1] = 1;
     request(ED_PRESET, a, 2);
@@ -767,7 +770,11 @@ static int usb_burst(void)
 }
 
 /* ---- MENU_DESC / MENU_SET (72, 73): the menu's settings over the editor ---- */
-typedef struct { uint32_t index, id, kind, nnames, tab, rest; int32_t value, min, max; char name[16], names[12][12], tabname[16]; } menu_item_t;
+typedef struct {
+    uint32_t index, id, kind, nnames, tab, rest;
+    int32_t value, min, max;
+    char name[16], names[NPALETTES][13], tabname[16];
+} menu_item_t;
 static uint32_t menu_desc(uint32_t index, menu_item_t *it)   /* the reply's payload length; it parsed */
 {
     uint8_t a[1] = {(uint8_t)index};
@@ -780,8 +787,9 @@ static uint32_t menu_desc(uint32_t index, menu_item_t *it)   /* the reply's payl
     it->value = ed_rv(host_wire + 8); it->min = ed_rv(host_wire + 10); it->max = ed_rv(host_wire + 12);
     for (k = 0; p < n - 1u && host_wire[p] && k < 15u; ) it->name[k++] = (char)host_wire[p++];
     p++;
-    while (p < n - 1u && it->nnames < 12u && (int32_t)it->nnames < it->max - it->min + 1) {   /* (kind 0: max - min + 1) */
-        for (k = 0; p < n - 1u && host_wire[p] && k < 11u; ) it->names[it->nnames][k++] = (char)host_wire[p++];
+    while (p < n - 1u && it->nnames < NELEM(it->names) && (int32_t)it->nnames < it->max - it->min + 1) {
+        for (k = 0; p < n - 1u && host_wire[p] && k + 1u < sizeof it->names[0]; )
+            it->names[it->nnames][k++] = (char)host_wire[p++];
         p++; it->nnames++;
     }
     it->tab = 127;                                          /* 1.0.5: then the row's tab, index and name */
@@ -803,7 +811,7 @@ static int menu_protocol(void)
 {
     static const char *const WANT[20][2] = {
         {"COLOR", 0}, {"STYLE", "FLAT,LINE"}, {"LARGE", "OFF,ON"}, {"ANIMATION", "ON,OFF"}, {"LED GLOW", "OFF,LOW,HIGH,INVERT"},
-        {"HOLD TIME", "0.3 s,0.4 s,0.5 s,0.6 s"}, {"KNOB SPEEDUP", "ON,OFF"}, {"FX LATCH", "OFF,ON"}, {"BPM LOCK", "OFF,ON"},
+        {"HOLD TIME", "0.3 s,0.4 s,0.5 s,0.6 s"}, {"KNOB SPEEDUP", "ON,OFF"}, {"FX LATCH", "OFF,ON"}, {"GEN BPM LOCK", "OFF,ON"},
         {"SPEAKER EQ", "FLAT,LOWCUT,BASS+"}, {"USB LEVEL", "MASTER,FIXED,-6 dB,-12 dB,-18 dB,-24 dB"}, {"USB AUDIO", "CONSOLE,STEREO,STEMS,IN+OUT,STEMS+IN"},
         {"CLICK", "OFF,REC,ON"}, {"CLICK LEVEL", "LOW,MID,HIGH"}, {"COUNT-IN", "OFF,1 BAR,2 BARS"},   /* (1.1: appended) */
         {"RESTORE LAST", "OFF,ON"}, {"SCALE LEDS", "OFF,ON"},                                        /* (1.2) */
@@ -816,7 +824,7 @@ static int menu_protocol(void)
     int bad = 0, ok = 1;
     uint32_t i, k, n;
     menu_item_t it;
-    char joined[96];
+    char joined[sizeof it.names + 1];
     const char *json = getenv("MENU_JSON");
     FILE *jf = json ? fopen(json, "w") : 0;
     reset();
@@ -841,7 +849,7 @@ static int menu_protocol(void)
         }
     }
     if (jf) { fprintf(jf, "]\n"); fclose(jf); }
-    bad += check("MENU_DESC: 18 items (1.0.4's 12 in the menu's order, then 1.1's CLICK, CLICK LEVEL, COUNT-IN, 1.2's RESTORE LAST, SCALE LEDS, SCREEN OFF), ids 0..17, names, defaults", ok);
+    bad += check("MENU_DESC: settings 0..19 retain their IDs and report the full list of choices and defaults", ok);
     bad += check("MENU_DESC (1.0.5): after the names each item's tab, index and name (0.9.18: SCREEN AUDIO MIDI USB SYSTEM)", ok);
     {   /* an older editor reads the names and stops: the tab is past them, nothing it reads moved */
         uint32_t m = menu_desc(4, &it), p = 14, q;
@@ -860,9 +868,9 @@ static int menu_protocol(void)
     ok &= !strcmp(it.name, "SKIN") && it.id == 21 && it.tab == 0 && it.value == 1 && it.max == 2 &&   /* (0.8.9) DISPLAY; (0.9.7)
                                                          * AIR first: COLORS (the tests' settings) at 1; 0.9.17: no BOTTOM */
           !strcmp(it.names[0], "AIR") && !strcmp(it.names[1], "COLORS") && !strcmp(it.names[2], "HUD");
-    menu_desc(22, &it);                                   /* (0.9.7) SCOPE, a row of DISPLAY: OFF (the default) ON */
-    ok &= !strcmp(it.name, "SCOPE") && it.id == 22 && it.tab == 0 && it.value == 0 && it.max == 1 && !strcmp(it.names[0], "OFF") &&
-          !strcmp(it.names[1], "ON");
+    menu_desc(22, &it);
+    ok &= !strcmp(it.name, "EDIT VIEW") && it.id == 22 && it.tab == 0 && it.value == 0 && it.max == 1 &&
+          !strcmp(it.names[0], "PANEL") && !strcmp(it.names[1], "MIX SCOPE");
     menu_desc(23, &it);                                   /* (0.9.12) CPU, CPU CLOCK, rows of SYSTEM (tab 4 since MIDI) */
     ok &= !strcmp(it.name, "CPU CORES") && it.id == 23 && it.tab == 4 && it.max == 1 && !strcmp(it.names[0], "1 CORE") &&
           !strcmp(it.names[1], "2 CORES");

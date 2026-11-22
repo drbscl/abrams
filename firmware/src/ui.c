@@ -85,8 +85,7 @@ static void list_put(uint32_t v)
 #define prefs_rev (favorites.factory[15][25])  /* (JIANT 0.6.44) the settings' revision (a byte no engine uses: engine 15):
                                                 * 0 before; 1: FX LATCH turned ON once (main.c prefs_update); 2: OFF once (0.6.64) */
 #define PREF_ANIM_OFF 2u                       /* MENU > ANIM OFF (#46): values snap (no rolling digits, no glide) */
-/* (0.6.57) values snap: MENU > ANIM OFF, or LOAD LITE / ECO (the rolling digits, the roll's and the tabs' glides are
- * frames drawn again for a look: the time goes to the keys and knobs instead; the beings still move) */
+/* Snap values and UI transitions with ANIMATION off or LOAD at LITE / ECO. */
 #define ANIM_SNAP() ((ui_prefs & PREF_ANIM_OFF) || sys_load)
 #define PREF_ACCEL_OFF 4u                      /* MENU > KNOB ACCEL OFF (#52; JIANT: ON by default, the bit now means OFF):
                                                 * fast turns of wide values x2..x16 */
@@ -97,8 +96,7 @@ static void list_put(uint32_t v)
 #define usb_lvl (favorites.factory[15][22])   /* (0.7.0) MENU > USB LEVEL past FIXED: 0 FULL, 1..4 = -6 -12 -18 -24 dB
                                                  * (with PREF_USB_FIXED; a byte no engine uses, 0 in older settings) */
 static const int16_t USB_GAIN[5] = {4096, 2048, 1024, 512, 256};   /* Q12: 0 -6 -12 -18 -24 dB */
-#define PREF_BPM_LOCK 16u                      /* MENU > BPM LOCK ON (#58): DICE ALL keeps the tempo; (0.6.67) SELECT
-                                                * alone never sets it (GLO + SELECT does) */
+#define PREF_BPM_LOCK 16u                      /* GEN does not change the current tempo */
 #define PREF_LARGE 32u                         /* MENU > LARGE ON (#15, Discussion #80): big knob labels and values
                                                 * (ui_draw.c large_kind); clear in every older setting = OFF */
 #define PREF_SERIAL_OFF 64u                    /* MENU > USB SERIAL OFF (#67): no serial console, the device enumerates as
@@ -176,9 +174,7 @@ static void rp_put(uint32_t f, uint32_t v)
  * byte 20), saved with the settings; 0 in older ones = COLORS, unknown = COLORS (settings_persist.c). gfx.c draws from its
  * copy, ux.skin (ui_draw.c style_apply) */
 #define ui_skin (favorites.factory[15][20])
-/* (0.9.7) MENU > DISPLAY > SCOPE (ui_lzedit.c graph_sound_lz): 1 ON, an engine's EDIT pages as before (the creature on the left,
- * the SCOPE card, the chips); 0 OFF (the default: new settings and older ones, which never held it), the creature on the
- * whole panel, centred, the page's and the sound's names in its corners. A byte no engine uses (engine 15) */
+/* EDIT VIEW: 0 instrument panel (default), 1 master scope. Keep the existing saved byte. */
 #define ui_scope (favorites.factory[15][19])
 static void draw_rules(uint32_t y, uint32_t h);       /* (ui_draw.c) */
 

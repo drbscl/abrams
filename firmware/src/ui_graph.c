@@ -829,6 +829,8 @@ static uint32_t strip_kind(void)
     if (ui.home)
         return ui.confirm == CF_DICE_ALL ? SK_SCOPE : SK_NONE;
     g = cur_page()->graph;
+    if (ui_scope && cur_page()->scope == SC_ENGINE)
+        return SK_SCOPE;
     return g == GR_ADSR ? SK_ADSR : g == GR_LFO ? SK_LFO : g == GR_STEPS ? SK_STEPS : g == GR_TRK ? SK_TRK : SK_TITLE;
 }
 /* the page's title and its number in its family ("ENV DEST 2/2", EDIT: the engine's "OSC 1/2"); the piano roll: its
@@ -1064,6 +1066,7 @@ static uint32_t graph_signature(void)
 {
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
+    int edit_scope = ui_scope && pg->scope == SC_ENGINE;
     uint32_t h = 2166136261u, i;
     if (toast_on())                                  /* (0.8.5) the toast over the panel (0.9.5: a pill on the page) */
         h = str_hash(h ^ 0x70A57u, ui.msg);
@@ -1075,8 +1078,15 @@ static uint32_t graph_signature(void)
     h ^= (uint32_t)pg->graph * 131u + TSEL->eng_req + song.sel * 7777u + ui.page * 1291u;
     if (strip_kind() == SK_TITLE)                    /* MENU > LARGE: the page's title (its engine, its number) */
         return h ^ 0x5A17u;
-    if ((pg->graph == GR_NONE && !fx_on()) || pg->graph == GR_ARP || (pg->graph == GR_MOTION && !lens_on())) h ^= ui.frame / 2u;   /* (0.8.5:
-                                                         * FX's lens pictures change with their values, */
+    if (edit_scope) {
+        if (bg_energy() > 0)
+            h ^= ui.frame / 2u * 2654435761u;
+        if (strip_kind() == SK_SCOPE)
+            return h;
+    }
+    if ((pg->graph == GR_NONE && !fx_on() && !edit_scope) || pg->graph == GR_ARP ||
+        (pg->graph == GR_MOTION && !lens_on()))
+        h ^= ui.frame / 2u;
     if (fx_on() && (song.playing || bg_energy() > 2))   /* .. and with the sound while it sounds: FX live) */
         h ^= ui.frame / 2u * 2246822519u;
     if (pg->graph == GR_LFO)                         /* (JIANT 0.5) the LFO runs: its phase, its level */
@@ -1088,6 +1098,8 @@ static uint32_t graph_signature(void)
         h = (h ^ (uint32_t)t->p[i]) * 16777619u;
     h ^= (uint32_t)TSEL->preset * 7u + (uint32_t)song.g[G_SLOT] * 13u + TSEL->user * 257u + up_gen * 7919u + ui.uslot * 104729u +
          ui.ppick * 1299709u;
+    if (edit_scope)
+        return h;
     if (pg->graph == GR_MSEQ)                        /* (JIANT) the step picked, the one playing, the level now */
         h ^= (ms_ui_step + 1u) * 40503u + (song.playing ? ui.frame * 2654435761u : 0u);
     if (pg->graph == GR_SONG) {
@@ -1822,6 +1834,9 @@ static void draw_graph(void)
     } else if (lz_on() && lz_fam() == LZ_FX) {       /* (0.8.5) FX's lens */
         cv_oy = 0;
         graph_fx_lz(t, pg);
+    } else if (ui_scope && pg->scope == SC_ENGINE) {
+        cv_oy = 0;
+        graph_edit_scope(t, pg);
     } else if (pg->fam == FAM_EDIT && (cv_oy = 0, graph_engine_console(t, pg))) {
     } else if (lz_on() && lz_fam() == LZ_EDIT && (cv_oy = 0, graph_edit_lz(t, pg))) {
     } else if (lz_on() && lz_fam() == LZ_ENV && (cv_oy = 0, graph_env_lz(t, pg))) {     /* .. ENV's (ui_lzpage.c) */

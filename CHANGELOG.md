@@ -39,6 +39,9 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 - Notes aimed at a disabled track no longer raise warnings. Only that track's
   `OFF` badge flashes red in HOME → TRACKS.
 - HOME → TRACKS shows each synth's live dry waveform above its level meter.
+- Audited Settings for Abrams. **Edit View** switches every instrument’s sound
+  pages between its panel and a live master scope; **GEN BPM Lock** names its
+  actual scope. USB attenuation changes now redraw the Settings screen.
 - Retired ANIMAL (14) and VOICE (5). Older projects and presets keep their sequences and
   load the ANALOG fallback; former VOICE control locks are cleared, and legacy lyric text
   remains in project storage. New projects use PHASE and WHEEL on tracks 2 and 3.

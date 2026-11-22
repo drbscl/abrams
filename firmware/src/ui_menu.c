@@ -296,8 +296,8 @@ static const char *menu_short(uint32_t row)          /* a card's label: a whole 
     static const struct { uint8_t row; char s[9]; } SH[] = {
         {MI_LOWCUT, "SPEAKER"}, {MI_CPU, "CORES"}, {MI_CLKLVL, "LEVEL"}, {MI_USB, "LEVEL"}, {MI_SERIAL, "USB AUD"},
         {MI_ANIM, "ANIMATE"}, {MI_SCROFF, "SLEEP"}, {MI_HOLD, "HOLD"}, {MI_ACCEL, "SPEEDUP"}, {MI_SCLLED, "SCALE"},
-        {MI_RESTORE, "RESTORE"}, {MI_CLOCK, "CPU MHZ"}, {MI_PANEL, "CALIB"}, {MI_LCLEAR, "CLEAR"}};   /* (no two alike on a
-                                                         * page: tests/ui_test.c) */
+        {MI_RESTORE, "RESTORE"}, {MI_CLOCK, "CPU MHZ"}, {MI_PANEL, "CALIB"}, {MI_LCLEAR, "CLEAR"},
+        {MI_SCOPE, "EDIT"}, {MI_BPMLOCK, "BPM LOCK"}};
     uint32_t k;
     for (k = 0; k < NELEM(SH); k++)
         if (SH[k].row == row)
@@ -307,33 +307,34 @@ static const char *menu_short(uint32_t row)          /* a card's label: a whole 
 /* the panel's line under a row: what it does, in plain words; a value's own (v) where the values differ in kind */
 static const struct { uint8_t row, v; const char *s; } MI_HELP[] = {
     {MI_COLOR, 255, "THE SCREEN'S COLOURS"},
-    {MI_SKIN, 0, "VALUES ON TOP, THE PICTURE BELOW"},
-    {MI_SKIN, 1, "CARDS AND A PANEL, AS 0.6"},
-    {MI_SKIN, 2, "PICTURE FULL, VALUES AT THE FOOT"},
+    {MI_SKIN, 0, "CONTROLS ABOVE THE PANEL"},
+    {MI_SKIN, 1, "CONTROLS AND A FRAMED PANEL"},
+    {MI_SKIN, 2, "PANEL ABOVE THE CONTROLS"},
     {MI_STYLE, 255, "FILLED CARDS, OR LINES"},
     {MI_LARGE, 255, "BIG LABELS AND VALUES"},
-    {MI_SCOPE, 255, "EDIT PAGES: A SCOPE BY THE BEING"},
-    {MI_ANIM, 255, "OFF: VALUES SNAP, NOTHING ROLLS"},
+    {MI_SCOPE, 0, "INSTRUMENT PANELS ON EDIT 1 AND 2"},
+    {MI_SCOPE, 1, "MASTER WAVEFORM ON EDIT 1 AND 2"},
+    {MI_ANIM, 255, "OFF: SNAP VALUES, NO TRACK WAVES"},
     {MI_LEDS, 255, "HOW IDLE KEYS AND BUTTONS GLOW"},
     {MI_SCROFF, 255, "SCREEN DARK AFTER THIS LONG IDLE"},
-    {MI_LOWCUT, 255, "EQ FOR THE BUILT-IN SPEAKER"},
-    {MI_TRACKS, 0, "T5 AND T6 ASLEEP, LESS CPU"},
+    {MI_LOWCUT, 255, "MASTER EQ TUNED FOR THE SPEAKER"},
+    {MI_TRACKS, 0, "TRACKS 5-6 OFF; LOWER CPU LOAD"},
     {MI_TRACKS, 1, "ALL SIX TRACKS PLAY"},
     {MI_LOAD, 0, "LIGHTEST: NO SLICER, NO CHORUS"},
     {MI_LOAD, 1, "LIGHTER REVERBS AND DELAY"},
     {MI_LOAD, 2, "EVERYTHING AS SET"},
     {MI_CPU, 255, "2 CORES: MORE VOICES (RESTART)"},
-    {MI_CLICK, 0, "NO METRONOME"},
-    {MI_CLICK, 1, "METRONOME WHILE RECORDING"},
-    {MI_CLICK, 2, "METRONOME WHILE PLAYING"},
+    {MI_CLICK, 0, "NO CLICK EXCEPT DURING COUNT-IN"},
+    {MI_CLICK, 1, "CLICK WHEN RECORD IS ARMED"},
+    {MI_CLICK, 2, "CLICK ANY TIME PLAYING"},
     {MI_CLKLVL, 255, "THE METRONOME'S VOLUME"},
     {MI_COUNTIN, 255, "BARS BEFORE RECORDING STARTS"},
-    {MI_BPMLOCK, 255, "DICE ALL KEEPS THE TEMPO"},
+    {MI_BPMLOCK, 255, "ON: GEN KEEPS YOUR CURRENT TEMPO"},
     {MI_MIDIOUT, 0, "USB MIDI OUT: THE KEYS' NOTES"},
     {MI_MIDIOUT, 1, "THE KEYS + CLOCK, START, STOP"},
     {MI_MIDIOUT, 2, "EVERY NOTE PLAYED + CLOCK"},
     {MI_MIDIOUT, 3, "NOTHING GOES OUT"},
-    {MI_LEARN, 255, "ON: TURN A KNOB, THEN SEND A CC"},
+    {MI_LEARN, 255, "ARM, EXIT, TURN A KNOB, SEND CC"},
     {MI_LCLEAR, 255, "OCT+ FORGETS EVERY LEARNED CC"},
     {MI_SERIAL, 0, "STEREO + THE SERIAL CONSOLE"},
     {MI_SERIAL, 1, "STEREO AND MIDI ONLY (MACOS)"},
@@ -343,16 +344,21 @@ static const struct { uint8_t row, v; const char *s; } MI_HELP[] = {
     {MI_USB, 0, "USB FOLLOWS THE MASTER KNOB"},
     {MI_USB, 255, "USB AT A FIXED LEVEL"},
     {MI_HOLD, 255, "HOLD THIS LONG FOR ITS LAYER"},
-    {MI_ACCEL, 255, "FAST TURNS TAKE BIGGER STEPS"},
-    {MI_LATCH, 255, "PUNCH-IN FX STAY ON WHEN LET GO"},
+    {MI_ACCEL, 255, "FAST TURNS SPEED UP WIDE RANGES"},
+    {MI_LATCH, 255, "ON: PRESS AN FX KEY TO TOGGLE"},
     {MI_SCLLED, 255, "THE KEYS OF THE SCALE GLOW"},
     {MI_RESTORE, 255, "ON: THE LAST SESSION AT POWER-ON"},
-    {MI_CLOCK, 255, "320 MHZ IF IT CRASHES (RESTART)"},
+    {MI_CLOCK, 255, "320 MHZ FOR STABILITY (RESTART)"},
     {MI_PANEL, 255, "OCT+: TEACH EACH BUTTON AND KNOB"},
     {MI_ABOUT, 255, "OCT+: VERSION, LOAD, CREDITS"},
 };
 static const char *menu_help(uint32_t row)
 {
+#ifdef FELUCCA_WEB
+    if (row == MI_SERIAL || row == MI_USB || row == MI_MIDIOUT ||
+        row == MI_CPU || row == MI_CLOCK || row == MI_PANEL)
+        return "FM-1 HARDWARE ONLY";
+#endif
     uint32_t k, v = menu_valued(row) ? menu_get(row) : 255u;
     for (k = 0; k < NELEM(MI_HELP); k++)
         if (MI_HELP[k].row == row && (MI_HELP[k].v == v || MI_HELP[k].v == 255u))
@@ -383,9 +389,10 @@ static void menu_cards(void)
                         -1, ICON_NONE);
             continue;
         }
-        /* The list keeps the full enclosure theme name; the knob has one short column. */
-        draw_column(c, menu_short(r), r == MI_COLOR && v[0] == 'F' && v[1] == 'M' && v[2] == ' ' ? v + 3 : v,
-                    "", VAL(c), menu_ratio(r), ICON_NONE);
+        const char *value = v;
+        if (r == MI_COLOR && v[0] == 'F' && v[1] == 'M' && v[2] == ' ') value += 3;
+        if (r == MI_SCOPE && menu_get(r)) value = "SCOPE";
+        draw_column(c, menu_short(r), value, "", VAL(c), menu_ratio(r), ICON_NONE);
     }
 }
 #define MROW_H 34                                      /* a row of the panel: 32 px and a gap; four in 136 */
@@ -434,7 +441,7 @@ static void draw_menu(void)
           settings_leds * 6151u + ui_prefs * 4099u + ui_style * 257u + ui_skin * 1543u + song.rec * 65537u + song.sel * 13u +
           ui_rec_prefs * 92821u + ui_scr * 131071u + (ui.hot_t ? ui.hot_col + 1u : 0u) * 0x9E3779B1u +
           (ui.menu == 1 && ui.msg_t ? str_hash(0x70A57u, ui.msg) : 0u) + ml_count() * 977u + ml.on * 3u + usb_out * 61u +
-          midi_out_mode * 89u + cpu_cfg * 197u + ui_load * 433u + ui_scope * 71u +
+          midi_out_mode * 89u + cpu_cfg * 197u + ui_load * 433u + ui_scope * 71u + usb_lvl * 223u +
           (ui.menu >= 2 ? ui.menu_scroll * 48611u : 0u) + (ui.menu == 3 ? prf_seq * 2971u + 1u : 0u) +
           (ui.menu == 2 ? (song.cpu_q8 >> 3) * 7741u + load_diag.peak * 3329u + load_diag.late * 1931u +
                           load_diag.shed * 2671u : 0u);   /* (0.6.19) ABOUT's AUDIO LOAD: live (NOW in ~3 % steps) */
