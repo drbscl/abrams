@@ -2503,6 +2503,8 @@ static void ui_input_frame(void)
     if (!lay && (s = panel_enc(EN_PRESET)) != 0) {
         if (gen_on())
             gen_knob(0, s);                             /* (GEN: its GENRE, the generator's preset) */
+        else if (grid_on() && !drumx_track(TSEL))
+            ui.lane = (uint8_t)clamp((int32_t)ui.lane + s, 0, NLANE - 1);
         else
             presets_turn(s);
     }

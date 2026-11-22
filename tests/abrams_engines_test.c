@@ -49,14 +49,18 @@ static int drum_grid(uint32_t engine)
     track_t *t = use_engine(0, engine);
     open_family(FAM_SEQ);
     frame();
-    tap_key(key_at(1, DV_SNARE));
+    turn(EN_PRESET, 20);
+    turn(EN_PRESET, -20);
+    turn(EN_PRESET, DV_SNARE);
+    int bad = check("PRESETS selects the drum lane without loading another sound",
+                    ui.lane == DV_SNARE && t->eng_req == engine);
     fm1_in.notes |= 1u << key_at(1, GK_ACC);
     frame();
     tap_key(key_at(0, 4));
     fm1_in.notes = 0;
     frame();
     step_t *s = &t->step[4];
-    int bad = check("SEQ lane keys enter an accented snare on step five",
+    bad += check("the selected lane gets an accented snare on step five",
                     s->time == ST_NOTE && s->hit == (1u << DV_SNARE) && s->acc == s->hit && s->n == 0);
     energy(t, 800);
     seq_step(t, s, div_samples((uint32_t)t->p[P_SDIV]), 0);
@@ -66,6 +70,11 @@ static int drum_grid(uint32_t engine)
     bad += check("sequenced snare is audible", i < NVOICE && energy(t, 8) > 10000);
     tap_key(key_at(0, 4));
     bad += check("toggling the step removes its snare and accent", !s->hit && !s->acc);
+    turn(EN_SELECT, 1);
+    turn(EN_PRESET, DV_HATO - DV_SNARE);
+    tap_key(key_at(0, 4));
+    bad += check("SELECT still opens NOTE, where PRESETS can pick an open hat",
+                 cur_page()->id[0] == 4u && s->hit == (1u << DV_HATO) && t->eng_req == engine);
     return bad;
 }
 

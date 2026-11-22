@@ -24,6 +24,7 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   Prophet-5 with Poly-Mod. All five new engines have dedicated edit panels and
   original presets. FM6 and its existing programs are retained.
 - DR-808 and DR-909 use the drum sequencer's lane grid for step editing and live recording.
+  On the grid, **PRESETS** selects the drum lane; **SELECT** still changes pages.
 - Presets browse DRUM-X, DR-808, then DR-909 before the synths. The two imitation
   DRUM-X kits no longer appear in the browser, but saved IDs still load the original sounds.
 - The five new instruments show all eight engine settings on both sound pages.
