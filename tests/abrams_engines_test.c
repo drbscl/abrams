@@ -256,6 +256,41 @@ static int engine_switch_during_dip(void)
                  t->engine == ENGI_TR808 && energy(t, 12) > 10000);
 }
 
+static int dance_bank(uint32_t engine, uint32_t first)
+{
+    uint32_t sig[16], n = 0;
+    int ok = 1;
+    for (uint32_t p = first; p < ENGINES[engine]->npresets; p++) {
+        int32_t out[CTL], peak = 0;
+        uint32_t hash = 2166136261u;
+        ui_power_on();
+        track_t *t = use_engine(0, engine);
+        apply_preset_to(t, p);
+        t->xf_on = 0;
+        const preset_t *preset = &ENGINES[engine]->presets[p];
+        uint32_t note = PR_TAG(preset) == PT_BASS ? 36 : 60;
+        trk_note_on(t, note, 104);
+        if (!PR_MONO(preset) && (PR_TAG(preset) == PT_KEYS || PR_TAG(preset) == PT_PAD)) {
+            trk_note_on(t, note + 3, 96);
+            trk_note_on(t, note + 7, 96);
+        }
+        for (uint32_t b = 0; b < 460u; b++) {
+            track_render(t, out, CTL);
+            for (uint32_t i = 0; i < CTL; i++) {
+                int32_t a = abs(out[i]);
+                if (a > peak) peak = a;
+                hash = (hash ^ (uint32_t)out[i]) * 16777619u;
+            }
+        }
+        printf("  %s %-12s dry peak %d\n", ENGINES[engine]->name, preset->name, peak);
+        ok &= peak > 250;
+        for (uint32_t i = 0; i < n; i++) ok &= hash != sig[i];
+        sig[n++] = hash;
+        ok &= favorite_set(engine, p, 1) && favorite_has(engine, p) && !favorite_has(engine, 0);
+    }
+    return check("new dance presets sound distinct and can all be favorited", ok);
+}
+
 int main(void)
 {
     uint32_t voices;
@@ -270,6 +305,8 @@ int main(void)
     bad += check("Prophet allocates up to five voices", voices == 5u && dry > 10000);
     wet = poly_sound(ENGI_PROPHET5, 110, 0, &voices);
     bad += check("Prophet Poly-Mod changes audio with A pitch as destination", wet > 10000 && wet != dry);
+    bad += dance_bank(ENGI_JUNO106, J106_GARAGE);
+    bad += dance_bank(ENGI_PROPHET5, PR5_GARAGE);
     bad += mixed_project();
     bad += kit_decay_punch();
     bad += engine_switch_audio();

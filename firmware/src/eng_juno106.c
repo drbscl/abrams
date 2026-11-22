@@ -3,10 +3,19 @@
 static const char *const JUNO_DCO[] = {"SAW", "PULSE", "BOTH"};
 static const char *const JUNO_HPF[] = {"BASS", "FLAT", "LOW", "HIGH"};
 static const char *const JUNO_CHOR[] = {"OFF", "I", "II", "I+II"};
+enum { J106_GARAGE = 3, J106_SUB, J106_RAVE, J106_DETROIT, J106_EURO, J106_DUB, J106_HOOVER, J106_SHIMMER };
 static const preset_t JUNO_PRESETS[] = {
     {"DCO STRINGS", {2, 47, 33, 1, 70, 23, 37, 1}, {48, 91, 110, 84}, 17, TAG(PAD), PAT(5)},
     {"PWM KEYS",    {1, 63,  8, 2, 89, 19, 29, 2}, {3, 83, 60, 59}, 22, TAG(KEYS), PAT(6)},
     {"SUB BRASS",   {0,  0, 64, 0, 54, 37, 12, 0}, {15, 75, 82, 36}, 36, TAG(BASS), PAT(2)},
+    [J106_GARAGE]  = {"GARAGE STAB", {2,  74,  8, 2,  81, 26, 12, 2}, { 0, 62, 12, 48}, 28, TAG(KEYS),  FX(0, 0,  9, 24), PAT(6)},
+    [J106_SUB]     = {"UKG SUB",     {1,  14, 95, 0,  48,  6,  0, 0}, { 1, 65, 91, 38}, 12, 1|TAG(BASS),FX(0, 0,  0,  0), PAT(2)},
+    [J106_RAVE]    = {"RAVE ORGAN",  {1,  12, 42, 1, 112,  8,  0, 1}, { 0, 52,120, 25},  0, TAG(KEYS),  FX(0, 0,  0, 13), PAT(6)},
+    [J106_DETROIT] = {"MOTOR STR",   {2,  70, 24, 2,  64, 31, 25, 2}, {45, 88,100, 84}, 21, TAG(PAD),   FX(0, 0, 13, 46), PAT(5)},
+    [J106_EURO]    = {"EURO SAW",    {0,   0, 36, 1, 103, 16,  6, 2}, { 1, 69,106, 57}, 18, TAG(LEAD),  FX(2, 0, 21, 29), PAT(4)},
+    [J106_DUB]     = {"DUB CHORD",   {2,  36, 16, 2,  49, 52, 13, 1}, { 1, 62, 10, 52}, 42, TAG(KEYS),  FX(0, 0, 64, 46), PAT(6)},
+    [J106_HOOVER]  = {"RAVE HOOVER", {2, 112, 74, 1,  96, 33, 44, 3}, { 4, 70,117, 56}, 23, 1|TAG(LEAD),FX(18,0, 13, 24), PAT(4)},
+    [J106_SHIMMER] = {"CHORUS PAD",  {1,  95,  0, 3, 101, 14, 18, 2}, {61, 98,108, 94}, 11, TAG(PAD),   FX(0, 0, 21, 52), PAT(5)},
 };
 
 static void juno_note_on(track_t *t, voice_t *v)

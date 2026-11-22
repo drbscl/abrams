@@ -1549,20 +1549,39 @@ static uint32_t preset_all_pos(uint32_t *total)          /* list index of the se
     return cur;
 }
 
-/* Index into the factory banks, then the used user slots. MIDI retains the full
- * LOFI bank so existing program numbers still select the same sounds. */
+/* Browse all factory sounds before user slots. MIDI keeps the original factory
+ * numbering (including hidden LOFI sounds) and user slots ahead of the new banks. */
 static uint32_t preset_bank_at(uint32_t n, uint32_t *k, int midi)
 {
     for (uint32_t r = 0; r < NENG_SHOWN; r++) {
         uint32_t e = ENGINE_ORDER[r], full_lofi = midi && e == ENGI_LOFI;
         uint32_t count = full_lofi ? sizeof LOFI_ORDER : preset_shown(e);
+        if (midi && e == ENGI_JUNO106) count = J106_GARAGE;
+        if (midi && e == ENGI_PROPHET5) count = PR5_GARAGE;
         if (n < count) {
             *k = full_lofi ? LOFI_ORDER[n] : preset_nth(ENGINES[e], n);
             return e;
         }
         n -= count;
     }
-    *k = n < up_count() ? up_nth(n) : UP_SLOTS;
+    uint32_t users = up_count();
+    if (n < users) {
+        *k = up_nth(n);
+        return NENGINES;
+    }
+    n -= users;
+    if (midi) {
+        if (n < NELEM(JUNO_PRESETS) - J106_GARAGE) {
+            *k = n + J106_GARAGE;
+            return ENGI_JUNO106;
+        }
+        n -= NELEM(JUNO_PRESETS) - J106_GARAGE;
+        if (n < NELEM(P5_PRESETS) - PR5_GARAGE) {
+            *k = n + PR5_GARAGE;
+            return ENGI_PROPHET5;
+        }
+    }
+    *k = UP_SLOTS;
     return NENGINES;
 }
 

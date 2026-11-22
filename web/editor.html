@@ -1617,7 +1617,7 @@ function makeMockDevice(opt = {}) {
     D("LEN", F.INT, 1, 64, 64), E("RES", ["1/8", "1/16", "1/32"], 1),   /* (0.6.99) G_PFXLEN 69, G_PFXRES 70: the punch-in lane */
   ];
   const NONE = D("-", F.INT, 0, 0, 0);
-  const P = (name, e, env, mono, pat) => ({ name, e, env, mono, pat });
+  const P = (name, e, env, mono, pat, fenv = 0, fx = [0, 24, 28, 36]) => ({ name, e, env, mono, pat, fenv, fx });
   const gone = { name: "-", titles: ["-", "-"], edit: Array(8).fill(D("-", F.INT, 0, 127, 0)), presets: [] };
   const kit = (name, a, b) => ({
     name, titles: ["KIT", "MIX"], edit: [
@@ -1720,16 +1720,32 @@ function makeMockDevice(opt = {}) {
         E("DCO", ["SAW", "PULSE", "BOTH"], 0), D("PWM", F.PCT, 0, 127, 47), D("SUB", F.PCT, 0, 127, 33),
         E("HPF", ["BASS", "FLAT", "LOW", "HIGH"], 1), D("CUT", F.CUTOFF, 0, 127, 70), D("RES", F.PCT, 0, 127, 23),
         D("LFO VCF", F.PCT, 0, 127, 37), E("CHORUS", ["OFF", "I", "II", "I+II"], 1)],
-      presets: [P("DCO STRINGS", [2, 47, 33, 1, 70, 23, 37, 1], [48, 91, 110, 84], 0, 5),
-        P("PWM KEYS", [1, 63, 8, 2, 89, 19, 29, 2], [3, 83, 60, 59], 0, 6),
-        P("SUB BRASS", [0, 0, 64, 0, 54, 37, 12, 0], [15, 75, 82, 36], 0, 2)] },
+      presets: [P("DCO STRINGS", [2, 47, 33, 1, 70, 23, 37, 1], [48, 91, 110, 84], 0, 5, 17),
+        P("PWM KEYS", [1, 63, 8, 2, 89, 19, 29, 2], [3, 83, 60, 59], 0, 6, 22),
+        P("SUB BRASS", [0, 0, 64, 0, 54, 37, 12, 0], [15, 75, 82, 36], 0, 2, 36),
+        P("GARAGE STAB", [2,74,8,2,81,26,12,2], [0,62,12,48], 0, 6, 28, [0,0,9,24]),
+        P("UKG SUB", [1,14,95,0,48,6,0,0], [1,65,91,38], 1, 2, 12, [0,0,0,0]),
+        P("RAVE ORGAN", [1,12,42,1,112,8,0,1], [0,52,120,25], 0, 6, 0, [0,0,0,13]),
+        P("MOTOR STR", [2,70,24,2,64,31,25,2], [45,88,100,84], 0, 5, 21, [0,0,13,46]),
+        P("EURO SAW", [0,0,36,1,103,16,6,2], [1,69,106,57], 0, 4, 18, [2,0,21,29]),
+        P("DUB CHORD", [2,36,16,2,49,52,13,1], [1,62,10,52], 0, 6, 42, [0,0,64,46]),
+        P("RAVE HOOVER", [2,112,74,1,96,33,44,3], [4,70,117,56], 1, 4, 23, [18,0,13,24]),
+        P("CHORUS PAD", [1,95,0,3,101,14,18,2], [61,98,108,94], 0, 5, 11, [0,0,21,52])] },
     { name: "PR5", titles: ["OSC", "POLY MOD"], edit: [
         E("OSC A", ["SAW", "PULSE", "TRI", "SAW+PLS"], 0), E("OSC B", ["SAW", "PULSE", "TRI", "SAW+PLS"], 1),
         D("B TUNE", F.SEMI, -24, 24, 0), D("MIX", F.PCT, 0, 127, 56), D("CUT", F.CUTOFF, 0, 127, 63),
         D("RES", F.PCT, 0, 127, 27), D("PM AMT", F.PCT, 0, 127, 24), E("PM DEST", ["A PITCH", "A PW", "FILTER"], 2)],
-      presets: [P("DUAL BRASS", [0, 1, 0, 56, 63, 27, 24, 2], [19, 77, 91, 62], 0, 5),
-        P("POLY BRASS", [3, 2, -5, 45, 79, 33, 46, 1], [4, 67, 78, 46], 0, 6),
-        P("HARD LEAD", [0, 0, 7, 45, 84, 42, 68, 0], [0, 72, 96, 35], 1, 4)] },
+      presets: [P("DUAL BRASS", [0, 1, 0, 56, 63, 27, 24, 2], [19, 77, 91, 62], 0, 5, 31),
+        P("POLY BRASS", [3, 2, -5, 45, 79, 33, 46, 1], [4, 67, 78, 46], 0, 6, 19),
+        P("HARD LEAD", [0, 0, 7, 45, 84, 42, 68, 0], [0, 72, 96, 35], 1, 4, 10),
+        P("PIANO STAB", [2,0,12,23,83,20,24,2], [0,63,10,46], 0, 6, 36, [0,10,10,25]),
+        P("WAREHS STAB", [0,3,7,63,66,57,38,2], [0,58,6,40], 0, 6, 45, [9,0,18,24]),
+        P("REESE BASS", [0,0,0,62,65,31,12,1], [1,68,104,45], 1, 2, 16, [17,0,0,0]),
+        P("DUB POLY", [1,2,-12,25,42,53,34,2], [3,65,14,57], 0, 6, 34, [0,14,67,49]),
+        P("EURO LEAD", [3,0,12,36,104,19,16,1], [0,71,110,58], 0, 4, 22, [6,20,26,30]),
+        P("CIRCUIT ARP", [1,2,12,19,86,49,35,1], [0,54,14,43], 0, 4, 27, [0,0,31,18]),
+        P("ORBIT PAD", [2,0,7,29,58,39,24,2], [53,90,97,91], 0, 5, 20, [0,29,19,50]),
+        P("GLASS PLUCK", [2,2,19,18,97,12,71,0], [0,65,4,57], 0, 4, 8, [0,12,24,39])] },
   ];
   const FM6_E = ENG.findIndex((e) => e.name === "FM6"), FM6_OWN = FM6.FACTORY_PK.length, DRUM_E = ENG.findIndex((e) => e.name === "DRUM");
   /* factory PATTERNS[] (engines.c; the device loads them from SEQ > PATTERNS, presets only suggest one): absolute
@@ -1809,9 +1825,10 @@ function makeMockDevice(opt = {}) {
     st.preset = pi;
     for (let i = 0; i < 8; i++) st.p[P_E0 + i] = pr.e[i];
     [1, 2, 3, 4].forEach((id, k) => { st.p[id] = pr.env[k]; });
+    st.p[5] = pr.fenv;
     for (const i of [9, 10, 13, 14]) st.p[i] = TP[i].def;
     st.p[37] = pr.mono ? 2 : 0;
-    st.p[33] = 0; st.p[34] = 24; st.p[35] = 28; st.p[36] = 36;
+    st.p.splice(33, 4, ...pr.fx);
     for (let i = P_SLCR + 4; i < P_E0; i++) if (!trackOwn(i, P_E0)) st.p[i] = TP[i].def;   /* a factory preset turns the
                                                      matrix off; the SLICER, the chord keys, the steps and the other track
                                                      settings stay (ui.c apply_preset_to) */
