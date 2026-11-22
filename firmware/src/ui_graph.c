@@ -1181,7 +1181,7 @@ static uint32_t graph_signature(void)
             if (t->v[i].active)
                 h = (h ^ t->v[i].note) * 16777619u;
     if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM)
-        h ^= ui.frame * 2654435761u;                 /* DRUM-X: the specimen moves every frame */
+        h ^= ui.frame * 2654435761u;                 /* DRUM-X: lane envelopes and morph */
     if (pg->graph == GR_DXSND) h ^= ui.frame * 2654435761u ^ dx_sig();
     if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_FM6)   /* the patch (PAT's algorithm, levels, FB) */
         h ^= (fm6_pgen[(t - trk) % NTRK] + 1u) * 2246822519u;
@@ -1814,7 +1814,8 @@ static void draw_graph(void)
     } else if (lz_on() && lz_fam() == LZ_FX) {       /* (0.8.5) FX's lens */
         cv_oy = 0;
         graph_fx_lz(t, pg);
-    } else if (lz_on() && lz_fam() == LZ_EDIT && (cv_oy = 0, graph_edit_lz(t, pg))) {   /* (0.8.5) EDIT's (ui_lzedit.c) */
+    } else if (pg->fam == FAM_EDIT && (cv_oy = 0, graph_engine_console(t, pg))) {
+    } else if (lz_on() && lz_fam() == LZ_EDIT && (cv_oy = 0, graph_edit_lz(t, pg))) {
     } else if (lz_on() && lz_fam() == LZ_ENV && (cv_oy = 0, graph_env_lz(t, pg))) {     /* .. ENV's (ui_lzpage.c) */
     } else if (lz_on() && lz_fam() == LZ_MOD && (cv_oy = 0, graph_mod_lz(t, pg))) {     /* .. LFO . MOD's */
     } else if (lz_on() && lz_fam() == LZ_KEY && (cv_oy = 0, graph_key_lz(t, pg))) {     /* .. SCL . ARP's */
@@ -1830,12 +1831,8 @@ static void draw_graph(void)
         case GR_MORPH:
             graph_morph(t);
             break;
-        case GR_DXIMG:                               /* (0.6.58) KIT 3: the colony; STEREO: IMAGE */
-            if (DX_KIT3(pg)) {
-                cv_oy = 0;
-                graph_colony(t, -1);
-            } else
-                graph_dximg(t);
+        case GR_DXIMG:                               /* STEREO: IMAGE */
+            graph_dximg(t);
             break;
         case GR_ROLL:
         case GR_CHANCE:
@@ -1857,27 +1854,13 @@ static void draw_graph(void)
         case GR_FMENV:                               /* .. its envelope, its bicho riding it */
             if (fop_ok()) vx_fm6env(t);
             break;
-        case GR_DXSND:                               /* EDIT > SOUND: the kit's lanes, the sound edited singled out */
-            cv_oy = 0;
-            if (pg->title[0] == 'S')                 /* (0.9.4) SOUND 1..4: the drum kit, the sound edited lit (ui_engvis.c) */
-                vx_kit_page(t, (int32_t)(dx_ui_lane & 7u));
-            else
-                graph_colony(t, dx_ui_lane);
-            break;
         default:
-            if (pg->scope == SC_ENGINE && trk_eng(t) == ENGI_DRUM) {   /* (0.8.5: WHEEL's and FM6's EDIT 1
-                                                      * and 2 their beings, as every synth's: EDIT's lens, SOUND) */
-                cv_oy = 0;
-                if (pg->id[0] == P_E0)               /* (0.9.4) KIT: the kit's beings (ui_engvis.c); KIT 2 the colony */
-                    vx_kit_page(t, -1);
-                else
-                    graph_colony(t, -1);
-            }
 #if FELUCCA_FM4
-            else if ((pg->scope == SC_ENGINE || pg->id[0] == P_FM1_LEVEL) && trk_eng(t) == ENGI_DIGITAL)
-                graph_fm(t, c);                      /* (OP LEVEL too: the levels on the chart) */
+            if ((pg->scope == SC_ENGINE || pg->id[0] == P_FM1_LEVEL) && trk_eng(t) == ENGI_DIGITAL)
+                graph_fm(t, c);
+            else
 #endif
-            else if (pg->scope == SC_ENGINE && trk_eng(t) >= ENGI_TB303)
+            if (pg->scope == SC_ENGINE && trk_eng(t) >= ENGI_TB303)
                 graph_abrams_panel(t, pg);
             else if (pg->scope == SC_ENGINE) { cv_oy = 0; graph_being(t); }   /* (JIANT 0.5: the being, was the scope) */
             else {                                   /* the FX, DEST, VOICE, GLOBAL pages: their graphs (else the scope) */

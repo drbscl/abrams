@@ -21,6 +21,11 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   controls and are saved with projects and on-device user presets.
 - FM6 keeps its live algorithm and operator envelope views in a DX7-inspired
   panel, with a brown frame and green display.
+- ANALOG, PHASE, WHEEL, and DRUM-X get Minimoog-, CZ-101-, B-3-, and
+  Machinedrum-inspired editors, respectively. They show the voice preview,
+  alternating phase-distortion cycles, drawbars and rotary motion, or
+  percussion envelopes and A/B morph. NOISE gets a concrete rack panel
+  with a mode-specific source monitor, filter controls, and output meter.
 - Retired ANIMAL (14) and VOICE (5). Older projects and presets keep their sequences and
   load the ANALOG fallback; former VOICE control locks are cleared, and legacy lyric text
   remains in project storage. New projects use PHASE and WHEEL on tracks 2 and 3.

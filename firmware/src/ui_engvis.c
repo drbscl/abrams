@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) */
-/* (JIANT 0.9.4) DRUM-X draws its own creature on EDIT's SOUND and HOME's BEING. Its kit
- * fills EDIT > KIT and SOUND 1..4, the colony staying on KIT 2, KIT 3 and X-MOD.
+/* JIANT 0.9.4's DRUM-X HOME instrument art.
  * The line art is antialiased (ui_organic.c og_line), in the beings' thermal colours (bg_col: heat_col; GREY and
  * MONO their greys). It uses small point tables (int8) and synthesis state the UI already reads; nothing in the
  * audio path. Each creature's time runs with its level, so it rests in silence.
@@ -12,9 +11,7 @@
  *           the clap two little ones clapping together, the rim (RS) a spark on the snare's edge. A hit squashes its
  *           being (springing back), shuts its eyes and opens its mouth in a shout, as hard as the hit (the lane's own
  *           envelope: its velocity, its accent; it recovers with the sound's DECAY): a GHOST a small squash, a FLAM two
- *           (its hit to come a shadow), a ratchet repeated squashes. On EDIT > KIT (EDIT 1) the sound last struck named
- *           over it; on SOUND 1..4 the sound edited lit and named; HOME's BEING for a DRUM track. KIT 2, KIT 3 and
- *           X-MOD keep the colony of 0.5 (ui_being.c graph_colony: a being per sound, in two rows).
+ *           (its hit to come a shadow), a ratchet repeated squashes.
  * (JIANT 0.9.6) Six more, ported from the approved mock-up (the family's): line art in the same thermal colours (the JIANT
  * palette: DRUM-X's ramp, the mock-up's; the others as the beings), each moving only with its sound, the bichos' face
  * (vx_face) and outline (vx_blob) shared with DRUM-X's beings:
@@ -464,7 +461,7 @@ static VX_CODE void vx_an_wave(const track_t *t, int32_t en, uint32_t mt, int32_
     uint32_t dr = mt * (uint32_t)det * 2642u >> 16, inc2, wd;
     for (k = p[P_E7]; k > 0; k--) r = (r * 4340u) >> 12;   /* INT: osc 2 semitones away, DETUNE cents */
     for (k = p[P_E7]; k < 0; k++) r = (r * 3866u) >> 12;
-    r += r * (uint32_t)det / 1200u;
+    r = (uint32_t)((int32_t)r + (int32_t)r * det / 1200);
     inc2 = 1024u * r >> 12;
     wd = (uint32_t)(32768 - (mo * 27525 >> 8) - ((og_sin(vx_ang(mt, 50)) * 3932) >> 15));   /* PWM's width */
     g = vx_x2(-992 - 1536 + ((p[P_E4] * 4851) >> 8) - (note - 69) * 256 / 12 + (en * 82 >> 8));   /* CUT / the note / 64 */
@@ -501,10 +498,16 @@ static VX_CODE void vx_an_wave(const track_t *t, int32_t en, uint32_t mt, int32_
             ic1 = clamp(2 * v1 - ic1, -150000, 150000);
             ic2 = clamp(2 * v2 - ic2, -150000, 150000);
             if (!rep) continue;
+            switch (p[P_FTYPE]) {
+            case FT_HP: v2 = v3 - ((k * v1) >> 12); break;
+            case FT_BP: v2 = (k * v1) >> 12; break;
+            case FT_COMB: v2 = s; break;              /* track comb is not part of the voice preview */
+            }
             u = clamp(((v2 * dg) >> 8) >> 4, -768, 768);   /* DRIVE: tanh, Q8 */
             u = u * (1769472 + u * u) / (1769472 + 9 * u * u);
-            vxs.wv[i] = (int16_t)(u << 4);
-            mx = u << 4 > mx ? u << 4 : -(u << 4) > mx ? -(u << 4) : mx;
+            vxs.wv[i] = (int16_t)(u * 16);
+            if (u * 16 > mx) mx = u * 16;
+            if (-u * 16 > mx) mx = -u * 16;
         }
     if (mx > 205)
         for (i = 0; i < 128u; i++) vxs.wv[i] = (int16_t)(vxs.wv[i] * 4096 / mx);
@@ -1552,18 +1555,4 @@ static int vx_draw(const track_t *t, int32_t x, int32_t y, int32_t w, int32_t h,
     else
         return 0;
     return 1;
-}
-/* EDIT > KIT (lane -1) and SOUND 1..4 (a DRUM track): the kit large on the panel, KIT over it on the left; on the right
- * the sound last struck (KIT) or the sound edited, lit (SOUND: lane) */
-static void vx_kit_page(const track_t *t, int32_t lane)
-{
-    char b[16];
-    uint32_t l;
-    vx_kit(t, 120 * 16, 73 * 16, 368, -1, lane);
-    l = lane < 0 ? vxs.last & 7u : (uint32_t)lane & 7u;
-    str_cpy(b, drum_lane_abbr(t, l), sizeof b);
-    str_cpy(b + str_len(b), " \xB7 ", sizeof b - str_len(b));
-    str_cpy(b + str_len(b), drum_lane_name(t, l), sizeof b - str_len(b));
-    cv_text(8, 6 - AF_X_CAP_Y, &AF_X, "KIT", T_THEME);
-    cv_text_r(232, 6 - AF_X_CAP_Y, &AF_X, b, lane < 0 ? T_TEXT : T_THEME, T_SURF);
 }

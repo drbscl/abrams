@@ -5,7 +5,7 @@
  * lens's panel (240 x 140, x 4..236).
  *   SOUND   (EDIT 1 / EDIT 2 of a synth) the engine's being on the left (graph_being's, alive with the sound), the
  *           engine's page name over it and the sound's name under it; on the right the scope in a well and the eight
- *           E parameters as chips, the page's four lit. DRUM's KIT keeps its colony (graph_colony)
+ *           E parameters as chips, the page's four lit. Abrams instruments have their own panels.
  *   FILTER  the response of TYPE at CUT with RES (LP HP BP COMB), CUT a line, DRIVE a row of cells
  *   VOICE   the track's voices one a row, each as full as its envelope now; VOICE and PRIO (VOICE 2: ALLOC); GLIDE's
  *           curve
@@ -133,6 +133,278 @@ static void graph_abrams_panel(const track_t *t, const page_t *pg)
         }
     }
 }
+
+/* Live editor panels: the skins refer to hardware; the readouts refer to our DSP. */
+static void ed_plate(int32_t x, int32_t y, const char *s, uint16_t fg, uint16_t bg)
+{
+    cv_text_on(x, y - AF_X_CAP_Y, &AF_X, s, fg, bg);
+}
+
+static void ed_meter(int32_t x, int32_t y, int32_t w, int32_t v, int32_t max, uint16_t fg, uint16_t bg)
+{
+    int32_t fill = clamp(v, 0, max) * w / max;
+    cv_rect(x, y, w, 4, bg);
+    if (fill) cv_rect(x, y, fill, 4, fg);
+}
+
+static void ed_analog(const track_t *t)
+{
+    static const char *const FILTER[] = {"LP", "HP", "BP", "COMB"};
+    static const char *const DIAL[] = {"CUT", "RES", "DRIVE"};
+    uint16_t wood = panel_ink(ED_RGB(118, 71, 45)), face = panel_ink(ED_RGB(28, 27, 26));
+    uint16_t rule = panel_ink(ED_RGB(77, 77, 73)), ink = panel_ink(ED_RGB(249, 234, 202));
+    uint16_t lamp = panel_ink(ED_RGB(233, 151, 65));
+    const int16_t *p = t->p;
+    int32_t en = vx_level(t, VX_ANALOG, -1), last = 66, note;
+    cv_rect(8, 8, 224, 112, wood);
+    cv_rect(15, 8, 210, 112, face);
+    ed_plate(21, 14, "ANALOG", ink, face);
+    ed_plate(159, 14, "SIGNAL PATH", ink, face);
+    cv_rect(20, 26, 200, 1, rule);
+    cv_rect(135, 33, 1, 79, rule);
+    ed_plate(22, 33, "VOICE PREVIEW", ink, face);
+    ed_plate(104, 33, N_ANALOG_WAVE[p[P_E0] & 7], lamp, face);
+    vx_age(t, VX_ANALOG, &note);
+    vx_an_wave(t, en, vxs.mt[VX_ANALOG], note);
+    cv_rect(22, 66, 105, 1, rule);
+    for (int32_t i = 0; i < 105; i++) {
+        int32_t y = 66 - clamp(vxs.wv[i] / 225, -17, 17);
+        if (i) cv_line_t(21 + i, last, 22 + i, y, ink, 1);
+        last = y;
+    }
+    ed_plate(22, 89, "OSC 2 MIX", ink, face);
+    ed_plate(83, 89, "NOISE", ink, face);
+    ed_meter(22, 100, 50, p[P_E2], 127, ink, rule);
+    ed_meter(83, 100, 44, p[P_E3], 127, ink, rule);
+    ed_plate(143, 33, "FILTER", ink, face);
+    ed_plate(196, 33, FILTER[p[P_FTYPE] & 3], lamp, face);
+    for (int32_t i = 0; i < 3; i++) {
+        int32_t x = 153 + 27 * i;
+        panel_dial(x, 62, p[P_E4 + i] * 1000 / 127, ink, rule, face);
+        cv_text_in(x - 13, 77 - AF_X_CAP_Y, 26, &AF_X, DIAL[i], ink, face);
+    }
+    ed_plate(143, 89, "OUTPUT", ink, face);
+    ed_meter(143, 100, 73, en, 256, lamp, rule);
+}
+
+static void ed_phase(const track_t *t)
+{
+    uint16_t face = panel_ink(ED_RGB(44, 50, 58)), trim = panel_ink(ED_RGB(81, 145, 173));
+    uint16_t paper = panel_ink(ED_RGB(221, 233, 234)), lcd = panel_ink(ED_RGB(185, 196, 154));
+    uint16_t ink = panel_ink(ED_RGB(40, 54, 35)), grid = panel_ink(ED_RGB(132, 146, 108));
+    const int16_t *p = t->p;
+    int32_t env = 0;
+    for (uint32_t i = 0; i < NVOICE; i++)
+        if (t->v[i].active && t->v[i].env > env) env = t->v[i].env;
+    if (ui_prefs & PREF_ANIM_OFF) env = 0;
+    uint32_t wave = (uint32_t)p[P_E0] & 7u, alt = (uint32_t)clamp(p[P_E1], 0, 8);
+    uint32_t pos = wave * 256u + (uint32_t)clamp(t->mo_cur, 0, 127 << 8) * 3u / 127u;
+    uint32_t dcw = (uint32_t)clamp(p[P_E2] * 256 + (env >> 16) * p[P_E3], 0, 127 << 8) * 56000u / (127u << 8);
+    pd_t a, b, c;
+    pd_setup(&a, (pos >> 8) & 7u, dcw);
+    pd_setup(&b, ((pos >> 8) + 1u) & 7u, dcw);
+    if (alt) pd_setup(&c, alt - 1u, dcw);
+    cv_rect(8, 8, 224, 112, face);
+    cv_rect(8, 25, 224, 2, trim);
+    ed_plate(15, 14, "PHASE", paper, face);
+    ed_plate(130, 14, "PHASE DISTORTION", paper, face);
+    cv_rect(15, 34, 154, 80, lcd);
+    ed_plate(21, 40, N_PD_WAVE[wave], ink, lcd);
+    ed_plate(98, 40, alt ? N_PD_WAVE2[alt] : N_PD_WAVE[wave], ink, lcd);
+    cv_rect(21, 81, 141, 1, grid);
+    cv_rect(91, 52, 1, 51, grid);
+    int32_t prev = 81;
+    for (uint32_t i = 0; i <= 140u; i++) {
+        uint32_t ph = (i % 70u) * 65536u / 70u;
+        int32_t s = i >= 70u && alt ? pd_wave(&c, ph) :
+            (pd_wave(&a, ph) * (int32_t)(256u - (pos & 255u)) +
+             pd_wave(&b, ph) * (int32_t)(pos & 255u)) >> 8;
+        int32_t y = 81 - s / 1560;
+        if (i) cv_line_t(20 + (int32_t)i, prev, 21 + (int32_t)i, y, ink, 1);
+        prev = y;
+    }
+    ed_plate(177, 37, "DCW", paper, face);
+    ed_meter(177, 47, 47, (int32_t)dcw, 56000, trim, ink);
+    ed_plate(177, 59, p[P_E5] ? "LINE RING" : p[P_E4] ? "2 LINES" : "1 LINE", paper, face);
+    ed_plate(177, 75, "SUB", paper, face);
+    ed_meter(177, 85, 47, p[P_E6], 127, trim, ink);
+    ed_plate(177, 97, "FEEDBACK", paper, face);
+    ed_meter(177, 107, 47, p[P_E7], 127, trim, ink);
+}
+
+static void ed_wheel(const track_t *t)
+{
+    static const char *const FOOT[] = {"16", "5", "8", "4", "2", "2", "1", "1", "1"};
+    static const char *const FRAC[] = {0, "1/3", 0, 0, "2/3", 0, "3/5", "1/3", 0};
+    static const uint16_t CAPS[] = {ED_RGB(170, 108, 70), ED_RGB(244, 222, 173), ED_RGB(111, 112, 110)};
+    static const uint8_t TYPE[] = {0, 0, 1, 1, 2, 1, 2, 2, 1};
+    const int16_t *p = t->p;
+    const drw_trk_t *r = &drw_t[drw_part(t)];
+    uint16_t wood = panel_ink(ED_RGB(111, 62, 37)), face = panel_ink(ED_RGB(55, 36, 25));
+    uint16_t ink = panel_ink(ED_RGB(249, 231, 194)), slot = panel_ink(ED_RGB(26, 22, 19));
+    int on = 0;
+    for (uint32_t i = 0; i < NVOICE; i++) on |= t->v[i].active;
+    cv_rect(8, 8, 224, 112, wood);
+    cv_rect(13, 13, 214, 102, face);
+    ed_plate(17, 18, "WHEEL / DRAWBARS", ink, face);
+    ed_plate(167, 18, "ROTARY", ink, face);
+    for (uint32_t i = 0; i < DRW_NP; i++) {
+        int32_t x = 16 + (int32_t)i * 16, level = drw_level(p, i);
+        uint16_t cap = panel_ink(CAPS[TYPE[i]]);
+        if (p[P_E4] && i == DRW_NP - 1u) { level = 0; cap = slot; }
+        cv_rect(x + 4, 36, 7, 55, slot);
+        for (int32_t j = 0; j <= 8; j++) cv_rect(x + 9, 38 + 6 * j, 4, 1, wood);
+        cv_rect(x + 1, 36 + level * 6, 13, 7, cap);
+        cv_text_in(x - 1, 94 - AF_X_CAP_Y, 17, &AF_X, FOOT[i], ink, face);
+        if (FRAC[i])
+            cv_text_in(x - 1, 104 - AF_X_CAP_Y, 17, &AF_X, FRAC[i], ink, face);
+    }
+    for (uint32_t k = 0; k < 2u; k++) {
+        int32_t x = 178 + 32 * (int32_t)k;
+        uint32_t ph = !on || (ui_prefs & PREF_ANIM_OFF) ? 0 : r->rph[k];
+        cv_rrect(x - 12, 47, 25, 25, 12, wood, face);
+        cv_line_t(x, 59, x + (sine_i(ph + 0x40000000u) * 8 >> 15), 59 + (sine_i(ph) * 8 >> 15), ink, 2);
+        cv_text_in(x - 13, 76 - AF_X_CAP_Y, 26, &AF_X, k ? "DRUM" : "HORN", ink, face);
+    }
+    cv_text_in(164, 92 - AF_X_CAP_Y, 60, &AF_X, N_DRW_ROTR[(uint32_t)p[P_E7] % 3u], ink, face);
+    ed_plate(162, 106, "PERC", ink, face);
+    ed_plate(190, 106, N_DRW_PERC[(uint32_t)p[P_E4] % 7u], ink, face);
+}
+
+static void ed_drumx(const track_t *t, const page_t *pg)
+{
+    static const char *const OSC[] = {"SINE", "FM", "METAL", "BELL"};
+    static const char *const FILT[] = {"LP", "BP", "HP", "-"};
+    const drum_lane_t *kit = drum_kit_of(t);
+    uint32_t lane = dx_ui_lane & 7u;
+    int sound = pg->graph == GR_DXSND && pg->title[0] == 'S';
+    const dx_lane_t *l = &dx_kit[lane];
+    const uint8_t *q = dx_ui_side ? l->b : l->a;
+    int32_t morph = clamp(t->p[P_E0] + dx_mot_v, 0, 127);
+    uint16_t metal = panel_ink(ED_RGB(182, 176, 169)), key = panel_ink(ED_RGB(57, 55, 54));
+    uint16_t lcd = panel_ink(ED_RGB(83, 25, 29)), led = panel_ink(ED_RGB(255, 123, 100));
+    uint16_t ink = panel_ink(ED_RGB(249, 239, 223)), grid = panel_ink(ED_RGB(119, 65, 64));
+    cv_rect(8, 8, 224, 112, metal);
+    ed_plate(14, 14, "DRUM-X", key, metal);
+    ed_plate(135, 14, sound ? "VOICE SYNTHESIS" : "PERCUSSION SYNTH", key, metal);
+    cv_rect(14, 26, 212, 58, key);
+    cv_rect(18, 30, 204, 50, lcd);
+    if (sound) {
+        ed_plate(23, 35, drum_lane_abbr(t, lane), ink, lcd);
+        ed_plate(42, 35, dx_ui_side ? "SIDE B" : "SIDE A", led, lcd);
+        ed_plate(107, 35, OSC[l->mode & 3u], ink, lcd);
+        ed_plate(160, 35, "NOISE", ink, lcd);
+        ed_plate(194, 35, FILT[(l->mode >> 2) & 3u], ink, lcd);
+        ed_meter(107, 46, 43, 127 - q[DXP_NOISE], 127, led, grid);
+        ed_meter(160, 46, 55, q[DXP_NOISE], 127, led, grid);
+        ed_plate(23, 46, "DECAY", ink, lcd);
+        ed_meter(56, 46, 42, q[DXP_DECAY], 127, led, grid);
+    } else {
+        ed_plate(23, 35, "OSC + FILTERED NOISE", ink, lcd);
+        ed_plate(169, 35, "8 VOICES", led, lcd);
+    }
+    ed_plate(23, 61, "A", ink, lcd);
+    ed_plate(39, 61, "MORPH", ink, lcd);
+    ed_plate(207, 61, "B", ink, lcd);
+    cv_rect(80, 64, 119, 1, grid);
+    cv_rect(80 + morph * 116 / 127, 60, 3, 9, led);
+    for (uint32_t i = 0; i < DV_NLANE; i++) {
+        int32_t x = 15 + (int32_t)i * 27;
+        int muted = dx_lane_muted(i), picked = sound && i == lane;
+        int32_t hit = kit && !muted && kit[i].x.live && !(ui_prefs & PREF_ANIM_OFF) ? kit[i].x.ea >> 22 : 0;
+        uint16_t bg = picked ? lcd : key;
+        cv_rect(x, 91, 22, 22, bg);
+        if (picked) cv_frame(x, 91, 22, 22, led);
+        cv_text_in(x, 96 - AF_X_CAP_Y, 22, &AF_X, drum_lane_abbr(t, i), muted ? metal : ink, bg);
+        ed_meter(x + 2, 106, 18, hit, 256, led, grid);
+        if (muted) cv_rect(x + 8, 117, 6, 1, key);
+    }
+}
+
+/* Concrete rack: a source monitor before the colour and resonant filter stages. */
+static void ed_noise(const track_t *t)
+{
+    static const char *const SOURCE[] = {"WHITE NOISE", "IMPULSE NOISE", "SHIFT REGISTER", "METAL SEQUENCE"};
+    static const uint8_t BITS[] = {23, 20, 17, 15, 13, 11, 9, 7};
+    const int16_t *p = t->p;
+    uint32_t mode = (uint32_t)p[P_E0] & 3u, sel = (uint32_t)p[P_E5] >> 4 & 7u;
+    uint16_t slab = panel_ink(ED_RGB(161, 157, 148)), wall = panel_ink(ED_RGB(83, 82, 78));
+    uint16_t well = panel_ink(ED_RGB(36, 36, 34)), lit = panel_ink(ED_RGB(235, 183, 78));
+    uint16_t ink = panel_ink(ED_RGB(244, 239, 225));
+    const voice_t *v = 0;
+    int32_t en = vx_level(t, VX_NOISE, -1);
+    if (!(ui_prefs & PREF_ANIM_OFF))
+        for (uint32_t i = 0; i < NVOICE; i++)
+            if (t->v[i].active && (!v || t->v[i].age > v->age)) v = &t->v[i];
+    cv_rect(8, 8, 224, 112, slab);
+    for (int32_t x = 8; x <= 226; x += 218) {
+        cv_rect(x, 8, 6, 112, wall);
+        cv_rect(x + 2, 14, 2, 2, ink);
+        cv_rect(x + 2, 111, 2, 2, ink);
+    }
+    cv_rect(14, 26, 212, 2, wall);
+    ed_plate(19, 14, "NOISE", well, slab);
+    ed_plate(122, 14, "SIGNAL GENERATOR", well, slab);
+    cv_rect(18, 34, 115, 76, well);
+    ed_plate(24, 40, SOURCE[mode], ink, well);
+    if (mode >= NZ_LFSR) {
+        uint32_t n = mode == NZ_LFSR ? BITS[sel] : 23u;
+        uint32_t j = v ? ((v->ph[0] >> 16) * NOISE_SEQ[sel].len) >> 16 : 0;
+        uint32_t reg = v ? v->ph[1] : 0;
+        for (uint32_t i = 0; i < n; i++) {
+            int bit = mode == NZ_LFSR ? (int)(reg >> (n - 1u - i) & 1u) :
+                      (int)(NOISE_SEQ[sel].w[j >> 5] >> (j & 31u) & 1u);
+            cv_rect(24 + (int32_t)i * 4, bit ? 57 : 72, 3, 8, bit ? lit : wall);
+            if (++j == NOISE_SEQ[sel].len) j = 0;
+        }
+        ed_plate(24, 94, mode == NZ_LFSR ? "LEN" : "CYCLE", ink, well);
+        ed_plate(62, 94, mode == NZ_LFSR ? N_NOISE_LONG[sel] : N_NOISE_META[sel], lit, well);
+    } else {
+        int32_t rng = v ? v->s[2] : 0, prev = 69;
+        int32_t density = p[P_E5] || mode == NZ_ANLG ? p[P_E5] : 48;
+        cv_rect(24, 69, 101, 1, wall);
+        for (int32_t x = 24; x <= 124 && v; x += 2) {
+            uint32_t r = noise32(&rng);
+            int32_t y = 69;
+            if (mode == NZ_ANLG) y += (int32_t)(r >> 28) - 8;
+            if (density && (r & 255u) < (uint32_t)density / 4u) y += r & 256u ? 14 : -14;
+            if (x != 24) cv_line_t(x - 2, prev, x, y, lit, 1);
+            prev = y;
+        }
+        ed_plate(24, 94, "DENSITY", ink, well);
+        ed_meter(70, 95, 55, density, 127, lit, wall);
+    }
+    cv_rect(139, 34, 83, 76, wall);
+    ed_plate(145, 40, "COLOR", ink, wall);
+    ed_meter(184, 41, 32, p[P_E1], 127, lit, well);
+    ed_plate(145, 54, "FREQ", ink, wall);
+    ed_meter(184, 55, 32, p[P_E2], 127, lit, well);
+    ed_plate(145, 68, "RES", ink, wall);
+    ed_meter(184, 69, 32, p[P_E3], 127, lit, well);
+    cv_rect(145, 82, 71, 1, well);
+    ed_plate(145, 93, "OUT", ink, wall);
+    ed_meter(174, 94, 42, en, 256, lit, well);
+}
+
+static int graph_engine_console(const track_t *t, const page_t *pg)
+{
+    uint32_t e = trk_eng(t);
+    if (e == ENGI_DRUM && (pg->scope == SC_ENGINE || pg->graph == GR_DXSND || DX_KIT3(pg)))
+        ed_drumx(t, pg);
+    else if (e == ENGI_WHEEL && pg->id[0] == P_WRDEP)
+        ed_wheel(t);
+    else if (!ui_scope && pg->scope == SC_ENGINE && e == ENGI_ANALOG)
+        ed_analog(t);
+    else if (!ui_scope && pg->scope == SC_ENGINE && e == ENGI_PHASE)
+        ed_phase(t);
+    else if (!ui_scope && pg->scope == SC_ENGINE && e == ENGI_WHEEL)
+        ed_wheel(t);
+    else if (!ui_scope && pg->scope == SC_ENGINE && e == ENGI_NOISE)
+        ed_noise(t);
+    else
+        return 0;
+    return 1;
+}
 #undef ED_RGB
 static void graph_sound_lz(const track_t *t)
 {
@@ -155,7 +427,7 @@ static void graph_sound_lz(const track_t *t)
         cv_halo = 0;
         return;
     }
-    if (trk_eng(t) >= ENGI_TB303) {
+    if (trk_eng(t) >= ENGI_TB303 || e == &ENG_ANALOG || e == &ENG_PHASE || e == &ENG_WHEEL || e == &ENG_NOISE) {
         cv_rect(12, 27, 94, 72, T_SURF);
         cv_rect(12, 27, 94, 2, T_THEME);
         cv_text_in(14, 58 - AF_X_CAP_Y, 90, &AF_X, e->name, T_TEXT, T_SURF);

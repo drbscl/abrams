@@ -11477,7 +11477,13 @@ static void vxt_case(uint32_t e, const char *pre, const char *page, uint32_t k, 
     vxt_run(1500, 1);
     j = vxs.fr[k];
     vxt_snap();
-    if (e == ENGI_FM6 && str_eq(page, "OP ENV")) {      /* an operator can be silent at either end of a short sample */
+    if (e == ENGI_DRUM || e == ENGI_ANALOG || e == ENGI_PHASE || e == ENGI_WHEEL || e == ENGI_NOISE) {
+        *mv = 0;
+        for (i = 0; i < 48u && !*mv; i++) {
+            vxt_run(16, 1);
+            *mv = !vxt_same();
+        }
+    } else if (e == ENGI_FM6 && str_eq(page, "OP ENV")) { /* an operator can be silent at either end of a short sample */
         *mv = 0;
         for (i = 0; i < 32u; i++) {
             vxt_run(16, 1);
@@ -11502,12 +11508,12 @@ static int test_engvis(void)
 {
     static const struct { uint32_t e; const char *pre, *page; uint8_t k; const char *what; } C[] = {
         {ENGI_DRUM, "DRUM-X", "SOUND", VX_DRUM, "DRUM-X kit, EDIT SOUND"}, {ENGI_DRUM, "DRUM-X", "EDIT 1", VX_DRUM, "DRUM-X kit, EDIT KIT"},
-        {ENGI_ANALOG, "ACID", "EDIT 1", VX_ANALOG, "ANALOG cell, EDIT"},
+        {ENGI_ANALOG, "ACID", "EDIT 1", VX_ANALOG, "ANALOG signal panel, EDIT"},
         {ENGI_FM6, "E.PIANO", "EDIT 1", VX_FM6, "FM6 colony, EDIT"}, {ENGI_FM6, "E.PIANO", "OPERATOR", VX_FM6, "FM6 colony, OPERATOR"},
         {ENGI_FM6, "E.PIANO", "OP ENV", VX_FM6, "FM6 envelope, OP ENV"}, {ENGI_FM6, "BRASS", "OPERATOR 2", VX_FM6, "FM6 colony, OPERATOR 2"},
-        {ENGI_WHEEL, "ROCK DRIVE", "EDIT 1", VX_WHEEL, "WHEEL worms, EDIT"},
-        {ENGI_NOISE, "RAIN", "EDIT 1", VX_NOISE, "NOISE swarm, EDIT"},
-        {ENGI_PHASE, "BRASS", "EDIT 1", VX_PHASE, "PHASE snail, EDIT"},
+        {ENGI_WHEEL, "ROCK DRIVE", "EDIT 1", VX_WHEEL, "WHEEL drawbars and rotary, EDIT"},
+        {ENGI_NOISE, "RAIN", "EDIT 1", VX_NOISE, "NOISE source monitor, EDIT"},
+        {ENGI_PHASE, "BRASS", "EDIT 1", VX_PHASE, "PHASE distortion display, EDIT"},
         {ENGI_LOFI, "BYTEBEAT", "EDIT 1", VX_LOFI, "LOFI caterpillar BYTE, EDIT"}, {ENGI_LOFI, "FLOAT PAD", "EDIT 2", VX_LOFI, "LOFI caterpillar FLOAT, EDIT"},
         {ENGI_LOFI, "PULSE LD", "EDIT 1", VX_LOFI, "LOFI caterpillar PLS, EDIT"}};
     int bad = 0, ok = 1, mv, st;
@@ -11567,33 +11573,26 @@ static int test_engvis(void)
         }
         bad += check("0.9.10 LOFI: TYPE RES DIST BEND CUT VAR LOOP ALGO COMB DUTY VIB MASK MORPH each change the drawing, still in silence", knobs);
     }
-    {   /* DRUM-X: KIT's beings (EDIT 1) and SOUND 1..4; KIT 2, KIT 3, X-MOD keep the colony; a hit squashes its being, a
-         * ratchet's hits each */
+    {   /* Each retrigger should refill the CH meter without lighting OH. */
         static const char *const PG[] = {"EDIT 1", "SOUND", "SOUND 4", "EDIT 2", "KIT 3", "X-MOD"};
-        uint32_t k, h0, n = 0;
-        int ran[6];
-        vxt_case(ENGI_DRUM, "DRUM-X", "EDIT 1", 2, &mv, &st);
+        uint32_t k;
+        vxt_case(ENGI_DRUM, "DRUM-X", "EDIT 1", VX_DRUM, &mv, &st);
+        ok = 1;
         for (k = 0; k < NELEM(PG); k++) {
-            uint32_t f0;
             go_title(PG[k]);
-            vxt_run(48, 0);
-            f0 = vxs.fr[VX_DRUM];
-            vxt_run(48, 0);
-            ran[k] = vxs.fr[VX_DRUM] != f0;
+            trk_all_off(TSEL);
+            vxt_run(400, 1);
+            const uint16_t *meters = host_screen + (graph_y() + 107u) * 240u;
+            uint16_t ch = meters[98], oh = meters[125];
+            for (uint32_t hit = 0; hit < 3u; hit++) {
+                trk_note_on(TSEL, 42, 110);
+                vxt_run(16, 1);
+                ok &= meters[98] != ch && meters[125] == oh;
+                vxt_run(192, 1);
+                ok &= meters[98] == ch;
+            }
         }
-        ok = ran[0] && ran[1] && ran[2] && !ran[3] && !ran[4] && !ran[5];
-        bad += check("0.9.4 DRUM-X: KIT and SOUND 1..4 draw the kit's beings, KIT 2 / KIT 3 / X-MOD the colony", ok);
-        go_title("EDIT 1");
-        vxt_run(48, 0);
-        h0 = vxs.hitm[3];
-        for (k = 0; k < 3u; k++) {                      /* (a ratchet: three hits, a frame or two apart) */
-            uint32_t h = vxs.hitm[3];
-            trk_note_on(TSEL, 42, 110);
-            vxt_run(48, 1);
-            n += vxs.hitm[3] != h && vxs.last == 3u;
-        }
-        bad += check("0.9.4 DRUM-X: each of a ratchet's hits squashes the hi-hat's being again (the sound last struck: CH)",
-                     n == 3u && vxs.hitm[3] != h0);
+        bad += check("DRUM-X: each CH retrigger refills only its lane meter on KIT, SOUND and X-MOD pages", ok);
     }
     ui_power_on();
     return bad;
