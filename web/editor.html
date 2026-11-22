@@ -1021,7 +1021,13 @@ function readLibraryFile(obj, ctx) {
     const nm = name || (fileEngines || [])[idx];
     if (ctx.engines && ctx.engines.length) {
       if (nm === "SAMPLE" && ctx.engines.indexOf(nm) < 0) return 4;   /* (JIANT: retired; its PERC sounds still become DRUM) */
-      if (nm) return ctx.engines.indexOf(nm);
+      if (nm) {
+        const exact = ctx.engines.indexOf(nm);
+        if (exact >= 0) return exact;
+        if (/^(TR|DR)-(808|909)$/.test(nm))
+          return ctx.engines.indexOf((nm.startsWith("TR") ? "DR" : "TR") + nm.slice(2));
+        return -1;
+      }
       return idx < ctx.engines.length ? idx : -1;
     }
     return idx;
@@ -1702,8 +1708,8 @@ function makeMockDevice(opt = {}) {
       presets: [P("ACID SAW", [0, 53, 96, 100, 58, 96, 38, 0], [0, 70, 114, 22], 1, 1),
         P("HOLLOW ACID", [1, 43, 80, 84, 66, 79, 29, 0], [0, 78, 111, 26], 1, 1),
         P("LOW RUBBER", [0, 30, 56, 88, 90, 52, 18, 8], [0, 92, 120, 27], 1, 8)] },
-    kit("TR-808", ["WARM KIT", [64, 78, 58, 37, 105, 70, 57, 0]], ["DEEP KIT", [58, 98, 57, 29, 107, 80, 48, 8]]),
-    kit("TR-909", ["CLUB KIT", [64, 64, 86, 59, 113, 86, 83, 7]], ["HARD KIT", [66, 55, 93, 88, 114, 92, 95, 30]]),
+    kit("DR-808", ["808 WARM", [64, 78, 58, 37, 105, 70, 57, 0]], ["808 DEEP", [58, 98, 57, 29, 107, 80, 48, 8]]),
+    kit("DR-909", ["909 CLUB", [64, 64, 86, 59, 113, 86, 83, 7]], ["909 HARD", [66, 55, 93, 88, 114, 92, 95, 30]]),
     { name: "JUNO-106", titles: ["DCO", "VCF"], edit: [
         E("DCO", ["SAW", "PULSE", "BOTH"], 0), D("PWM", F.PCT, 0, 127, 47), D("SUB", F.PCT, 0, 127, 33),
         E("HPF", ["BASS", "FLAT", "LOW", "HIGH"], 1), D("CUT", F.CUTOFF, 0, 127, 70), D("RES", F.PCT, 0, 127, 23),
@@ -2234,7 +2240,8 @@ function makeMockDevice(opt = {}) {
       }
       case CMD.NAMES:
         if (a.length < 1 || a[0] >= ENG.length) return null;
-        b(a[0]); b(ENG[a[0]].presets.length); ENG[a[0]].presets.forEach((p) => s(p.name));
+        b(a[0]); b(ENG[a[0]].presets.length);
+        ENG[a[0]].presets.forEach((p, i) => s(a[0] === DRUM_E && (i === 1 || i === 2) ? "" : p.name));
         ENG[a[0]].titles.forEach(s);
         break;
       default:
@@ -2393,8 +2400,8 @@ function enumShown(d) {
 
 /* Engine names and numeric IDs come from INFO. Keep the upstream display order for older devices that still report
    VOICE, ANIMAL, and the other upstream engines; Abrams reports retired IDs as "-", omitted from its lists. */
-const ENGINE_ORDER = ["DRUM", "VOICE", "ANIMAL", "LOFI", "ANALOG", "FM6", "PHASE", "WHEEL", "NOISE",
-  "TB-303", "TR-808", "TR-909", "JUNO-106", "PROPHET-5", "STRING", "ADD", "INPUT", "SAMPLE", "DIGITAL"];
+const ENGINE_ORDER = ["DRUM", "DR-808", "TR-808", "DR-909", "TR-909", "VOICE", "ANIMAL", "LOFI", "ANALOG",
+  "FM6", "PHASE", "WHEEL", "NOISE", "TB-303", "JUNO-106", "PROPHET-5", "STRING", "ADD", "INPUT", "SAMPLE", "DIGITAL"];
 function engineOrder(names) {
   const rank = (n) => { const k = ENGINE_ORDER.indexOf(n); return k < 0 ? ENGINE_ORDER.length : k; };
   return (names || []).map((n, i) => i).filter((i) => names[i] !== "-")
@@ -2404,7 +2411,8 @@ function engineOrder(names) {
 function devicePresetRows(info, names, preferences) {
   if (!preferences || !(preferences.state.caps & 8)) return [];
   const rows = engineOrder(info.engines).filter((engine) => names[engine]).flatMap((engine) => names[engine]
-    .map((name, preset) => ({ engine, preset, name, user: false })).filter((row) => aliasOf(names[engine], row.preset) === row.preset));
+    .map((name, preset) => ({ engine, preset, name, user: false }))
+    .filter((row) => row.name && aliasOf(names[engine], row.preset) === row.preset));
   for (const slot of preferences.slots.slots) if (slot.used)
     rows.push({ engine: info.nengines, preset: slot.slot, name: slot.name, user: true });
   return rows.map((row) => ({ ...row, favorite: !!(preferences.favorites[row.engine] || [])[row.preset] }))
@@ -3115,7 +3123,7 @@ function updateBrowser() {
   const ps = $("preset");
   const names = dev.names[e] || [];
   if (ps.dataset.engine !== String(e)) {
-    ps.replaceChildren(...names.map((n, i) => el("option", { value: i, text: n, hidden: aliasOf(names, i) !== i })));
+    ps.replaceChildren(...names.map((n, i) => el("option", { value: i, text: n, hidden: !n || aliasOf(names, i) !== i })));
     ps.dataset.engine = String(e);
   }
   if (document.activeElement !== ps) ps.value = String(dev.dump.preset);

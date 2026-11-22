@@ -127,12 +127,12 @@ static void ab_drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 }
 
 static const preset_t AB808_PRESETS[] = {
-    {"WARM KIT", {64, 78, 58, 37, 105, 70, 57, 0}, {0, 100, 127, 100}, 0, TAG(DRUM), PAT(12)},
-    {"DEEP KIT", {58, 98, 57, 29, 107, 80, 48, 8}, {0, 100, 127, 100}, 0, TAG(DRUM), PAT(12)},
+    {"808 WARM", {64, 78, 58, 37, 105, 70, 57, 0}, {0, 100, 127, 100}, 0, TAG(DRUM), PAT(12)},
+    {"808 DEEP", {58, 98, 57, 29, 107, 80, 48, 8}, {0, 100, 127, 100}, 0, TAG(DRUM), PAT(12)},
 };
 static const preset_t AB909_PRESETS[] = {
-    {"CLUB KIT", {64, 64, 86, 59, 113, 86, 83, 7}, {0, 100, 127, 100}, 0, TAG(DRUM), PAT(12)},
-    {"HARD KIT", {66, 55, 93, 88, 114, 92, 95, 30}, {0, 100, 127, 100}, 0, TAG(DRUM), PAT(12)},
+    {"909 CLUB", {64, 64, 86, 59, 113, 86, 83, 7}, {0, 100, 127, 100}, 0, TAG(DRUM), PAT(12)},
+    {"909 HARD", {66, 55, 93, 88, 114, 92, 95, 30}, {0, 100, 127, 100}, 0, TAG(DRUM), PAT(12)},
 };
 #define AB_KIT_ENGINE(label, stock) { .name = label, .page_title = {"KIT", "MIX"}, \
     .edit = {{"TUNE", F_PCT, 0, 127, 64, 0, 0}, {"DECAY", F_PCT, 0, 127, 70, 0, 0}, \
@@ -142,6 +142,6 @@ static const preset_t AB909_PRESETS[] = {
     .knob = {P_E0, P_E1, P_E2, P_E3}, .presets = stock, .npresets = NELEM(stock), \
     .oneshot = 1, .ownenv = 1, .note_on = ab_drum_on, .render = ab_drum_render, \
     .done = ab_drum_done, .keys = drum_keys }
-static const engine_t ENG_TR808 = AB_KIT_ENGINE("TR-808", AB808_PRESETS);
-static const engine_t ENG_TR909 = AB_KIT_ENGINE("TR-909", AB909_PRESETS);
+static const engine_t ENG_TR808 = AB_KIT_ENGINE("DR-808", AB808_PRESETS);
+static const engine_t ENG_TR909 = AB_KIT_ENGINE("DR-909", AB909_PRESETS);
 #undef AB_KIT_ENGINE

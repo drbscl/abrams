@@ -76,19 +76,26 @@ static const engine_t *const ENGINES[NENGINES] = {
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
 static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
 
+/* DRUM-X slots 1 and 2 remain loadable by ID for saved sounds, not discoverable. */
+static int preset_listed(const engine_t *e, uint32_t k)
+{
+    return e != &ENG_DRUM || (k != 1u && k != 2u);
+}
+
 /* the order the engines are shown in (PRESETS browsing and its ENG knob, the EDIT layer's keys, the editor's list):
  * engine indices, never DIGITAL's reserved 1 (with FELUCCA_FM4 it comes last). The indices stay as they are (the
  * stores and the protocol hold them); only this table orders them. PROGRAM CHANGE numbers the sounds in this
  * order too (ui.c midi_pc_poll). */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_DRUM,                   /* DRUM (DRUM-X) */
+    ENGI_TR808, ENGI_TR909,
     ENGI_LOFI,                   /* LOFI */
     ENGI_ANALOG,                 /* ANALOG */
     ENGI_FM6,                    /* FM6 */
     ENGI_PHASE, ENGI_WHEEL,      /* PHASE WHEEL */
     ENGI_NOISE,                  /* NOISE */
     ENGI_TB303,
-    ENGI_TR808, ENGI_TR909, ENGI_JUNO106, ENGI_PROPHET5,
+    ENGI_JUNO106, ENGI_PROPHET5,
 #if FELUCCA_FM4
     ENGI_DIGITAL,                /* DIGITAL (retired, FELUCCA_FM4 builds only): after the rest */
 #endif

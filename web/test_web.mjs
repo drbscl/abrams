@@ -178,7 +178,7 @@ async function editorMock() {
   inp.onmidimessage = (e) => link.receive(e.data);
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
-  ok(info.nengines === 21 && info.engines.join() === "ANALOG,-,PHASE,LOFI,-,-,-,WHEEL,-,-,DRUM,NOISE,FM6,-,-,-,TB-303,TR-808,TR-909,JUNO-106,PROPHET-5"
+  ok(info.nengines === 21 && info.engines.join() === "ANALOG,-,PHASE,LOFI,-,-,-,WHEEL,-,-,DRUM,NOISE,FM6,-,-,-,TB-303,DR-808,DR-909,JUNO-106,PROPHET-5"
     && info.pcount === 123 && info.pe0 === 115, "editor: Abrams appends five engine IDs and keeps the earlier IDs stable");
   let descs = 0;
   for (let i = 0; i < info.pcount; i++) if (E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))).label) descs++;
@@ -283,8 +283,8 @@ async function editorMock() {
   ok(!prefs.favorites[info.nengines][31] && !E.devicePresetRows(info, names, prefs).some((r) => r.user), "editor: erased slot disappears and loses star");
   {
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "DRUM,LOFI,ANALOG,FM6,PHASE,WHEEL,NOISE,TB-303,TR-808,TR-909,JUNO-106,PROPHET-5" &&
-       E.engineOrder(info.engines).join() === "10,3,0,12,2,7,11,16,17,18,19,20", "editor: Abrams engine order (reserved IDs omitted)");
+    ok(shown.join() === "DRUM,DR-808,DR-909,LOFI,ANALOG,FM6,PHASE,WHEEL,NOISE,TB-303,JUNO-106,PROPHET-5" &&
+       E.engineOrder(info.engines).join() === "10,17,18,3,0,12,2,7,11,16,19,20", "editor: Abrams drum engines are grouped");
     const upstream = ["ANALOG", "-", "PHASE", "LOFI", "-", "VOICE", "-", "WHEEL", "STRING", "-", "DRUM", "NOISE", "FM6", "ADD", "ANIMAL", "INPUT"];
     ok(E.engineOrder(upstream).join() === "10,5,14,3,0,12,2,7,11,8,13,15",
        "editor: upstream engine names from connected devices still appear in their engine order");
@@ -294,7 +294,10 @@ async function editorMock() {
     await rq(E.req.uiSet(3, 0));
     prefs = await E.readDevicePreferences(rq, info, names, prefs);
     const rows = E.devicePresetRows(info, names, prefs).filter((r) => !r.user), eng = [...new Set(rows.map((r) => r.engine))];
-    ok(eng.join() === "10,3,0,12,2,7,11,16,17,18,19,20", "editor: Abrams factory presets stay in device order");
+    ok(eng.join() === "10,17,18,3,0,12,2,7,11,16,19,20", "editor: Abrams factory presets stay in device order");
+    ok(rows.filter((r) => r.engine === 10).map((r) => r.preset).join() === "0,3,4,5,6,7,8" &&
+       rows.filter((r) => r.engine === 17 || r.engine === 18).map((r) => r.name).join() === "808 WARM,808 DEEP,909 CLUB,909 HARD",
+       "editor: legacy DRUM-X sounds are hidden without shifting preset IDs");
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);
   ok(none === null, "editor: old firmware receives no unsupported preference requests");

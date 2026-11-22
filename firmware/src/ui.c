@@ -1286,6 +1286,8 @@ _Static_assert(sizeof LOFI_ORDER == NELEM(LOFI_PRESETS), "LOFI's browsing order:
 static uint32_t preset_rank(const engine_t *e, uint32_t k)
 {
     uint32_t i;
+    if (e == &ENG_DRUM)
+        return k < 3u ? 0u : k - 2u;
     if (e == &ENG_LOFI)
         for (i = 0; i < sizeof LOFI_ORDER; i++)
             if (LOFI_ORDER[i] == k)
@@ -1294,9 +1296,11 @@ static uint32_t preset_rank(const engine_t *e, uint32_t k)
 }
 static uint32_t preset_nth(const engine_t *e, uint32_t n)
 {
+    if (e == &ENG_DRUM)
+        return n ? n + 2u : 0u;
     return e == &ENG_LOFI && n < sizeof LOFI_ORDER ? LOFI_ORDER[n] : n;
 }
-#define preset_shown(e) (ENGINES[e]->npresets)
+#define preset_shown(e) (ENGINES[e]->npresets - ((e) == ENGI_DRUM ? 2u : 0u))
 
 #if !FELUCCA_FM4
 /* DIGITAL (engine 1, retired): t's sound = p, values as DIGITAL has them, converted to FM6 with a patch of its own

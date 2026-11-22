@@ -2229,7 +2229,7 @@ static int test_preset_types(void)
             uint32_t g = PR_TAG(&en->presets[k]);
             ok &= g > PT_NONE && g < PT_N && (en->presets[k].mono >> 5) == 0u;
             ok &= e != ENGI_DRUM || g == PT_DRUM;
-            if (g < PT_N) n[g]++;
+            if (g < PT_N && preset_listed(en, k)) n[g]++;
         }
     }
     for (t = PT_BASS; t < PT_N; t++) ok &= t == PT_VOX ? n[t] == 0u : n[t] > 0u;
@@ -5547,11 +5547,11 @@ static int test_fm4_retired(void)
     }
     bad += check("PRESETS KNOB 2: all engines in order and back to the first, DIGITAL skipped",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == ENGI_PHASE &&
-                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_LOFI && eng_step(ENGI_DRUM, 1) == ENGI_LOFI &&
+                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == ENGI_LOFI && eng_step(ENGI_DRUM, 1) == ENGI_TR808 &&
                  eng_step(ENGI_DRUM, -1) == ENGI_PROPHET5 && eng_step(ENGI_NOISE, 1) == ENGI_TB303);
     {
-        static const char *const ORDER[] = {"DRUM", "LOFI", "ANALOG", "FM6", "PHASE", "WHEEL", "NOISE",
-                                          "TB-303", "TR-808", "TR-909", "JUNO-106", "PROPHET-5"};
+        static const char *const ORDER[] = {"DRUM", "DR-808", "DR-909", "LOFI", "ANALOG", "FM6",
+                                          "PHASE", "WHEEL", "NOISE", "TB-303", "JUNO-106", "PROPHET-5"};
         uint32_t last = 0xFFu, r = 0, n = 0;
         ok = NENG_SHOWN == NELEM(ORDER);
         for (i = 0; ok && i < NENG_SHOWN; i++)
@@ -8641,9 +8641,7 @@ static int test_browse_no_pattern(void)
 }
 
 /* MENU > USB LEVEL: MASTER (the default, every older setting) / FIXED; the audio follows at once (audio_test: the levels) */
-/* (0.7.2) DRUM's presets are factory kits: browsing to 909 CLUB on a DRUM track loads its sounds, LAYERs and SENDs into
- * the section's kit; an engine switch and INIT SOUND keep the section's kit (apply_preset_to alone); the DRUM-X preset
- * browsed brings the factory kit back; the generator and a project load leave it to their own */
+/* DRUM-X keeps old kits loadable by ID; the encoder skips its 808/909 imitations. */
 static int test_drum_kits(void)
 {
     int bad = 0, ok;
@@ -8659,11 +8657,13 @@ static int test_drum_kits(void)
     ok = k909 == 1u && ENG_DRUM.npresets == 9u && DX_NKIT == 9u && TSEL->preset == 0 &&
          dx_kit[DV_KICK].a[DXP_PMOD] == DX_KIT_DEF[DV_KICK].a[DXP_PMOD];
     TSEL->preset = (uint8_t)(k909 - 1u);
-    turn(EN_PRESET, 1);                                 /* browsing (HOME): 909 CLUB */
+    turn(EN_PRESET, 1);
+    bad += check("DRUM-X preset browsing skips legacy slots 1 and 2", TSEL->preset == 3u);
+    apply_preset(k909);
     ok &= TSEL->preset == k909 && !memcmp(dx_kit, DX_KITS[k909].lane, sizeof dx_kit) && !memcmp(dx_lay, DX_KITS[k909].lay, sizeof dx_lay) &&
           !memcmp(dx_snd, DX_KITS[k909].snd, sizeof dx_snd) && dx_snd[DV_SNARE] == DX_KITS[k909].snd[DV_SNARE] &&
           dx_kit[DV_KICK].a[DXP_PMOD] == DX_KIT_DEF[DV_KICK].a[DXP_PMOD] + 20 && (dx_kit[DV_KICK].mode & DX_DRIVE);
-    bad += check("DRUM presets: 909 CLUB browsed on a DRUM track loads its kit (sounds, LAYERs, SENDs: the kick driven, +20 PMOD)", ok);
+    bad += check("DRUM-X: direct load of legacy slot 1 restores its original kit", ok);
     set_engine(ENGI_ANALOG);
     set_engine(ENGI_DRUM);                              /* an engine switch (preset 0 applied): the section's kit stays */
     ok = TSEL->preset == 0 && !memcmp(dx_kit, DX_KITS[k909].lane, sizeof dx_kit);
@@ -12065,7 +12065,7 @@ static int test_power_on_099(void)
 static int test_engine_order_099(void)
 {
     static const char *const IDX[NENGINES] = {"ANALOG", 0, "PHASE", "LOFI", "-", "-", "-", "WHEEL", "-", "-", "DRUM",
-                                              "NOISE", "FM6", "-", "-", "-", "TB-303", "TR-808", "TR-909",
+                                              "NOISE", "FM6", "-", "-", "-", "TB-303", "DR-808", "DR-909",
                                               "JUNO-106", "PROPHET-5"};
     int bad = 0, ok = 1;
     uint32_t i, e, k, n, all, seen = 0;
@@ -12098,9 +12098,10 @@ static int test_engine_order_099(void)
     k = 0;
     ok = preset_all_at(0, &k) == ENGI_DRUM && k == 0u;            /* the PRESETS list: DRUM-X first */
     e = preset_all_at(preset_shown(ENGI_DRUM), &k);
-    ok &= e == ENGI_LOFI && k == preset_nth(ENGINES[ENGI_LOFI], 0);
-    ok &= all > preset_shown(ENGI_DRUM);
-    bad += check("  PRESETS (and PROGRAM CHANGE) list DRUM-X first, then LOFI", ok);
+    ok &= e == ENGI_TR808 && k == 0u;
+    e = preset_all_at(preset_shown(ENGI_DRUM) + preset_shown(ENGI_TR808), &k);
+    ok &= e == ENGI_TR909 && k == 0u;
+    bad += check("PRESETS and PROGRAM CHANGE order the drum engines DRUM-X, DR-808, DR-909", ok);
     {   /* a project of 0.9.8's parts (T1 ANALOG ACID .. T4 DRUM-X): saved, then the 0.9.9 power-on, then loaded */
         int16_t p0[NTRK][P_COUNT];
         uint8_t e0[NTRK], pr0[NTRK];
