@@ -1579,7 +1579,7 @@ static void graph_scope(uint16_t c)
     scope_at(PANEL_X0, PANEL_W, (int32_t)cv_h / 2, cv_h == H_GRAPH ? 46 : (int32_t)cv_h / 2 - 6, c);   /* (LARGE: the strip) */
 }
 /* .. pw px wide from x0, about the line cy, +-a px (0.8.5: EDIT's SOUND, in its well) */
-static void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c)
+static void scope_trace(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c, uint16_t axis, int thermal)
 {
     static int16_t snap[SCOPE_N];
     uint32_t w = scope_w, i, trig = 0;
@@ -1596,14 +1596,18 @@ static void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c)
             trig = i;
             break;
         }
-    cv_rect(x0, cy, pw, 1, T_RAISE);
+    cv_rect(x0, cy, pw, 1, axis);
     for (x = 0; x < pw; x++) {
         int32_t y = cy - snap[trig + (uint32_t)x] * a / peak;    /* auto-scaled */
         if (x)                                                   /* JIANT: each stroke as hot as it is loud */
-            cv_line_t(x0 - 1 + x, py, x0 + x, y, settings.palette == UI_JIANT_INDEX ?
+            cv_line_t(x0 - 1 + x, py, x0 + x, y, thermal ?
                       heat_col(40 + (y > cy ? y - cy : cy - y) * 216 / a) : c, 2);
         py = y;
     }
+}
+static void scope_at(int32_t x0, int32_t pw, int32_t cy, int32_t a, uint16_t c)
+{
+    scope_trace(x0, pw, cy, a, c, T_RAISE, settings.palette == UI_JIANT_INDEX);
 }
 
 /* SONG: the rows, each a section (the saved project A..D, sounds and steps) and its bars (song_chain.c) */

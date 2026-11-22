@@ -10355,10 +10355,10 @@ static int test_scope(void)
         ok &= ui_scope == 1u;                                     /* (settings_fresh leaves it: a new FM-1's byte is 0, OFF) */
         bad += check("SCOPE saved with the settings and read back; older settings, unknown values: OFF (idempotent)", ok);
     }
-    for (sk = 0; sk < SKIN_N; sk++)                               /* the EDIT pages of every engine with a creature */
+    for (sk = 0; sk < SKIN_N; sk++)                               /* EDIT pages with an optional scope */
         for (e = 0; e < NENGINES; e++) {
             uint32_t on_tile, on_mid, off_tile, off_mid, gy, chips;
-            if (!eng_ok(e) || e == ENGI_DRUM || e == ENGI_FM6 || eng_gone(e) || str_eq(ENGINES[e]->name, "DIGITAL"))
+            if (!eng_ok(e) || e == ENGI_DRUM || e == ENGI_FM6 || e == ENGI_LOFI || eng_gone(e) || str_eq(ENGINES[e]->name, "DIGITAL"))
                 continue;                                         /* (DIGITAL, FELUCCA_FM4=1: its OP pages, no creature) */
             ui_power_on(); ui_skin = (uint8_t)sk; set_engine_of(TSEL, e); TSEL->engine = TSEL->eng_req;
             go_title("EDIT 1"); ui.force = 1; frame(); frame();
@@ -10377,7 +10377,7 @@ static int test_scope(void)
             bad += ok ? 0 : 1;
         }
     bad += check("SCOPE: ON shows the scope and parameter values; OFF uses the entire edit panel",
-                 nseen == SKIN_N * 10u);
+                 nseen == SKIN_N * 9u);
     ui_power_on(); frame();
     return bad;
 }
@@ -11477,7 +11477,7 @@ static void vxt_case(uint32_t e, const char *pre, const char *page, uint32_t k, 
     vxt_run(1500, 1);
     j = vxs.fr[k];
     vxt_snap();
-    if (e == ENGI_DRUM || e == ENGI_ANALOG || e == ENGI_PHASE || e == ENGI_WHEEL || e == ENGI_NOISE) {
+    if (e == ENGI_DRUM || e == ENGI_ANALOG || e == ENGI_PHASE || e == ENGI_WHEEL || e == ENGI_NOISE || e == ENGI_LOFI) {
         *mv = 0;
         for (i = 0; i < 48u && !*mv; i++) {
             vxt_run(16, 1);
@@ -11514,8 +11514,9 @@ static int test_engvis(void)
         {ENGI_WHEEL, "ROCK DRIVE", "EDIT 1", VX_WHEEL, "WHEEL drawbars and rotary, EDIT"},
         {ENGI_NOISE, "RAIN", "EDIT 1", VX_NOISE, "NOISE source monitor, EDIT"},
         {ENGI_PHASE, "BRASS", "EDIT 1", VX_PHASE, "PHASE distortion display, EDIT"},
-        {ENGI_LOFI, "BYTEBEAT", "EDIT 1", VX_LOFI, "LOFI caterpillar BYTE, EDIT"}, {ENGI_LOFI, "FLOAT PAD", "EDIT 2", VX_LOFI, "LOFI caterpillar FLOAT, EDIT"},
-        {ENGI_LOFI, "PULSE LD", "EDIT 1", VX_LOFI, "LOFI caterpillar PLS, EDIT"}};
+        {ENGI_LOFI, "BYTEBEAT", "EDIT 1", VX_LOFI, "LOFI LCD bytebeat, EDIT"},
+        {ENGI_LOFI, "FLOAT PAD", "EDIT 2", VX_LOFI, "LOFI LCD floatbeat, EDIT"},
+        {ENGI_LOFI, "PULSE LD", "EDIT 1", VX_LOFI, "LOFI LCD pulse, EDIT"}};
     int bad = 0, ok = 1, mv, st;
     uint32_t c;
     for (c = 0; c < NELEM(C); c++) {
@@ -11524,54 +11525,22 @@ static int test_engvis(void)
         ok &= mv && st;
     }
     bad += check("EDIT instrument graphics move with sound and hold in silence", ok);
-    {   /* (0.9.10) LOFI's V1 "DIP": CHIP turned in silence glides the caterpillar (8BIT) into the chip (1BIT), then it
-         * holds; 4BIT / STEP half way, 4B/2 nearly; the other knobs change the drawing (in silence too), which stays still */
-        static const struct { uint8_t chip; int16_t m; } CH[] = {{3, 256}, {0, 102}, {1, 179}, {4, 115}, {2, 0}};
-        static const struct { const char *pre; uint8_t p; int16_t v; } KN[] = {
-            {"BYTEBEAT", P_FTYPE, 1}, {"BYTEBEAT", P_FRES, 127}, {"BYTEBEAT", P_DIST, 127}, {"BYTEBEAT", P_E6, 127},
-            {"BYTEBEAT", P_FCUT, 20}, {"BYTEBEAT", P_E3, 120}, {"BYTEBEAT", P_E7, 127}, {"BYTEBEAT", P_E2, 90},
-            {"BYTEBEAT", P_FTYPE, 3}, {"PULSE LD", P_E2, 127}, {"PULSE LD", P_E5, 127}, {"PULSE LD", P_E7, 127},
-            {"PULSE LD", P_MORPH, 127}};
-        int32_t m0, mid;
-        int changed, held, glide = 1, knobs = 1;
-        uint32_t k;
-        vxt_case(3, "BYTEBEAT", "EDIT 1", 8, &mv, &st);
-        m0 = vxs.lm;
+    {   /* Both banks remain readable while navigating the four active controls. */
+        vxt_case(ENGI_LOFI, "BYTEBEAT", "EDIT 1", VX_LOFI, &mv, &st);
         vxt_snap();
-        TSEL->p[P_E0] = 3;                               /* (1BIT) */
+        TSEL->p[P_E7] = 127;                           /* LOOP belongs to the other bank */
         vxt_run(64, 0);
-        changed = !vxt_same();
-        mid = vxs.lm;
-        vxt_run(1500, 0);
-        glide = vxs.lm == 256;
+        ok = !vxt_same();
         vxt_snap();
-        vxt_run(400, 0);
-        held = vxt_same();
-        bad += check("0.9.10 LOFI: at 8BIT the organism (morph 0); CHIP 1BIT glides it into the DIP (morph 0 .. 1 over frames), "
-                     "then it holds still in silence", m0 == 0 && changed && mid > 0 && mid < 200 && glide && held);
-        for (k = 0; k < NELEM(CH); k++) {
-            TSEL->p[P_E0] = CH[k].chip;
-            vxt_run(1500, 0);
-            if (vxs.lm != CH[k].m) { printf("  CHIP %u: morph %d (want %d)\n", CH[k].chip, vxs.lm, CH[k].m); glide = 0; }
-        }
-        bad += check("0.9.10 LOFI: the morph glides to CHIP's target (4BIT .40, 4B/2 .70, 1BIT 1, STEP .45, 8BIT 0)", glide);
-        for (k = 0; k < NELEM(KN); k++) {
-            int16_t v0;
-            if (k == 0u || strcmp(KN[k].pre, KN[k - 1u].pre))
-                vxt_case(3, KN[k].pre, "EDIT 1", 8, &mv, &st);
-            vxt_snap();
-            v0 = TSEL->p[KN[k].p];
-            TSEL->p[KN[k].p] = KN[k].v;
-            vxt_run(64, 0);
-            changed = !vxt_same();
-            vxt_snap();
-            vxt_run(200, 0);
-            held = vxt_same();
-            TSEL->p[KN[k].p] = v0;
-            vxt_run(64, 0);
-            if (!changed || !held) { printf("  %s p%u = %d: %s\n", KN[k].pre, KN[k].p, KN[k].v, !changed ? "the drawing unchanged" : "moving in silence"); knobs = 0; }
-        }
-        bad += check("0.9.10 LOFI: TYPE RES DIST BEND CUT VAR LOOP ALGO COMB DUTY VIB MASK MORPH each change the drawing, still in silence", knobs);
+        vxt_run(200, 0);
+        ok &= vxt_same();
+        go_title("EDIT 2");
+        vxt_run(64, 0);
+        vxt_snap();
+        TSEL->p[P_E0] = CHIP_1BIT;                     /* CHIP is still visible from TONE */
+        vxt_run(64, 0);
+        ok &= !vxt_same();
+        bad += check("LOFI LCD: both knob banks update even when their page is not selected", ok);
     }
     {   /* Each retrigger should refill the CH meter without lighting OH. */
         static const char *const PG[] = {"EDIT 1", "SOUND", "SOUND 4", "EDIT 2", "KIT 3", "X-MOD"};

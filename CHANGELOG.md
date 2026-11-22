@@ -27,6 +27,7 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   alternating phase-distortion cycles, drawbars and rotary motion, or
   percussion envelopes and A/B morph. NOISE gets a concrete rack panel
   with a mode-specific source monitor, filter controls, and output meter.
+- LOFI gets a handheld-inspired LCD with both knob banks and a live main-mix waveform.
 - Retired ANIMAL (14) and VOICE (5). Older projects and presets keep their sequences and
   load the ANALOG fallback; former VOICE control locks are cleared, and legacy lyric text
   remains in project storage. New projects use PHASE and WHEEL on tracks 2 and 3.

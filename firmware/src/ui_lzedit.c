@@ -391,6 +391,48 @@ static void ed_noise(const track_t *t)
     ed_meter(174, 94, 42, en, 256, lit, well);
 }
 
+/* Handheld-style LCD: both knob banks flank the live output waveform. */
+static void ed_lofi(const track_t *t, const page_t *pg)
+{
+    uint16_t shell = panel_ink(ED_RGB(181, 176, 164)), bezel = panel_ink(ED_RGB(62, 59, 65));
+    uint16_t wine = panel_ink(ED_RGB(131, 36, 78)), blue = panel_ink(ED_RGB(62, 70, 123));
+    uint16_t lcd = panel_ink(ED_RGB(190, 207, 124)), dark = panel_ink(ED_RGB(36, 56, 36));
+    uint16_t line = panel_ink(ED_RGB(125, 152, 85)), dim = panel_ink(ED_RGB(66, 90, 55));
+    uint32_t bank = pg->id[0] != P_E0;
+    cv_rrect(8, 4, 224, 116, 10, shell, T_SURF);
+    cv_rrect(13, 8, 214, 101, 8, bezel, shell);
+    cv_rect(18, 13, 204, 2, wine);
+    cv_rect(18, 17, 204, 1, blue);
+    cv_rect(20, 22, 200, 81, lcd);
+    for (uint32_t row = 0; row < 2u; row++) {
+        int32_t y = row ? 86 : 23;
+        for (uint32_t i = 0; i < 4u; i++) {
+            uint32_t id = P_E0 + 4u * row + i;
+            const param_desc_t *d = track_desc(t, id);
+            int32_t x = 21 + 50 * (int32_t)i;
+            uint16_t bg = row == bank ? line : lcd, fg = row == bank ? dark : dim;
+            char value[16];
+            const char *unit;
+            cv_rect(x, y, 48, 16, bg);
+            if (!d->label || d->label[0] == '-') {
+                ed_plate(x + 3, y + 5, "-", dim, bg);
+                continue;
+            }
+            param_format(d, t->p[id], value, &unit);
+            str_cpy(value + str_len(value), unit, sizeof value - str_len(value));
+            cv_clip_text(x + 3, y - AF_X_CAP_Y, &AF_X, d->label, fg, bg, 44);
+            cv_clip_text(x + 3, y + 8 - AF_X_CAP_Y, &AF_X, value, dark, bg, 44);
+        }
+    }
+    ed_plate(24, 42, "MIX WAVE", dim, lcd);
+    cv_rect(21, 39, 198, 1, line);
+    cv_rect(21, 85, 198, 1, line);
+    for (int32_t x = 23; x < 218; x += 24) cv_rect(x, 53, 1, 30, line);
+    scope_trace(23, 194, 67, 14, dark, line, 0);
+    ed_plate(22, 111, "LOFI / CHIP SYNTH", blue, shell);
+    for (int32_t x = 184; x <= 214; x += 6) cv_rect(x, 111, 2, 6, bezel);
+}
+
 static int graph_engine_console(const track_t *t, const page_t *pg)
 {
     uint32_t e = trk_eng(t);
@@ -406,6 +448,8 @@ static int graph_engine_console(const track_t *t, const page_t *pg)
         ed_wheel(t);
     else if (!ui_scope && pg->scope == SC_ENGINE && e == ENGI_NOISE)
         ed_noise(t);
+    else if (pg->scope == SC_ENGINE && e == ENGI_LOFI)
+        ed_lofi(t, pg);
     else
         return 0;
     return 1;
