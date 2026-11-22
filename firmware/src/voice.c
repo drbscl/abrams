@@ -839,22 +839,27 @@ static void engine_block(track_t *t)
         } else if (t->xf) {
             return;                                     /* still fading (track_render counts down) */
         }
-        if (t->xf_dip) {                                /* the dip's end: the same voices, in again on the new value */
+        if (t->xf_dip && t->eng_req == t->engine) {     /* same engine: keep the voices for a parameter dip */
             t->xf_on = t->xf_dip = 0;
             t->xin = t->xin_len = XF_DIP;
             for (i = 0; i < 8u; i++)
                 t->pe_old[i] = t->p[P_E0 + i];
             return;
         }
+        any = t->engine != eng_idx(t->eng_req);
         for (i = 0; i < NVOICE; i++) {                  /* faded to 0: gone */
             voice_t *v = &t->v[i];
             v->active = v->gate = 0;
             v->stage = 0;
             v->env = v->env_out = 0;
+            if (any) {                                  /* these phases and accumulators belong to the old engine */
+                memset(v->ph, 0, sizeof v->ph);
+                memset(v->s, 0, sizeof v->s);
+                v->pitch_cur = 0;
+            }
         }
-        any = t->engine != eng_idx(t->eng_req);
         t->engine = eng_idx(t->eng_req);
-        t->xf_on = 0;
+        t->xf_on = t->xf_dip = 0;
         t->nmono = 0;
         t->mono_note = 0;
         {

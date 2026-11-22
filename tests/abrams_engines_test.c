@@ -129,6 +129,84 @@ static int kit_decay_punch(void)
                  ok && kit->p[P_E1] == decay && kit->p[P_E3] == attack);
 }
 
+static void render_303_after_808(int32_t *out, int kick)
+{
+    ui_power_on();
+    track_t *t = &trk[0];
+    set_engine_of(t, ENGI_TR808);
+    events_block(CTL);
+    if (kick)
+        trk_note_on(t, 36, 105);
+    energy(t, 8);
+    set_engine_of(t, ENGI_TB303);
+    for (uint32_t i = 0; i < XF_ENG + 1u; i++) {
+        events_block(CTL);
+        energy(t, 1);
+    }
+    trk_note_on(t, 48, 100);
+    for (uint32_t i = 0; i < 32u; i++) {
+        events_block(CTL);
+        track_render(t, out + i * CTL, CTL);
+    }
+}
+
+static int engine_switch_audio(void)
+{
+    int32_t idle[32 * CTL], playing[32 * CTL];
+    render_303_after_808(idle, 0);
+    render_303_after_808(playing, 1);
+    unsigned long long sum = 0;
+    for (uint32_t i = 0; i < NELEM(idle); i++)
+        sum += (uint32_t)abs(idle[i]);
+    return check("TB-303 sounds the same switching from a ringing DR-808 kick or a silent kit",
+                 sum > 10000 && !memcmp(idle, playing, sizeof idle));
+}
+
+static void render_juno_exit(int32_t *out, int intermediate)
+{
+    ui_power_on();
+    track_t *t = &trk[0];
+    set_engine_of(t, ENGI_JUNO106);
+    t->p[P_E7] = 0;
+    events_block(CTL);
+    trk_note_on(t, 60, 100);
+    energy(t, 12);
+    if (intermediate)
+        set_engine_of(t, ENGI_TR808);
+    set_engine_of(t, ENGI_TR909);
+    events_block(CTL);
+    track_render(t, out, CTL);
+}
+
+static int rapid_engine_switch(void)
+{
+    int32_t direct[CTL], skipped[CTL];
+    render_juno_exit(direct, 0);
+    render_juno_exit(skipped, 1);
+    return check("skipping over DR-808 still fades Juno with its own sound", !memcmp(direct, skipped, sizeof direct));
+}
+
+static int engine_switch_during_dip(void)
+{
+    ui_power_on();
+    track_t *t = &trk[0];
+    set_engine_of(t, ENGI_JUNO106);
+    events_block(CTL);
+    trk_note_on(t, 60, 100);
+    energy(t, 12);
+    t->p[P_E3] = 3;
+    events_block(CTL);
+    set_engine_of(t, ENGI_TR808);
+    for (uint32_t i = 0; i < XF_DIP; i++) {
+        events_block(CTL);
+        energy(t, 1);
+    }
+    events_block(CTL);
+    trk_note_on(t, 36, 100);
+    return check("a switch during a control dip plays the new kit as soon as the fade ends",
+                 t->engine == ENGI_TR808 && energy(t, 12) > 10000);
+}
+
 int main(void)
 {
     uint32_t voices;
@@ -144,5 +222,8 @@ int main(void)
     bad += check("Prophet Poly-Mod changes audio with A pitch as destination", wet > 10000 && wet != dry);
     bad += mixed_project();
     bad += kit_decay_punch();
+    bad += engine_switch_audio();
+    bad += rapid_engine_switch();
+    bad += engine_switch_during_dip();
     return bad ? 1 : 0;
 }
