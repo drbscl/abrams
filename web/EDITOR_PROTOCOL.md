@@ -358,7 +358,7 @@ at 1..3 and hides 6 5 8: what it sets still plays the right kit, and the device 
 | 7 STEP_SET | index, n, note0..3, time, flags, vel [, hits (3 bytes, v5) [, chance 0..100 (v7) [, ratchet 1..4 [, 8 lane modes 0..6 (`4F 01`)]]]] | same as STEP_GET (after the write). Without the hits the step keeps its own; without the chance, the ratchet or the lane modes it keeps its own. The chance can only follow the hits, the ratchet the chance, the lane modes the ratchet |
 | 8 PRESET | engine, preset | engine, preset (applies the preset's sound to the selected track and sends; the steps and the track's own parameters stay, see "Sound loads and undo"). For another track, select it with `TRACK` first |
 | 9 PROJECT | op (0 load, 1 save, 2 query), slot 0..3 | op, slot, used (1/0). Save writes flash: allow ~2 s; it stops the transport first (see "Saves while playing") |
-| 10 NAMES | engine | engine, count, count preset-name strings, then the two edit-page titles |
+| 10 NAMES | engine | engine, count, count preset-name strings, then the two edit-page titles. Empty names mark hidden factory presets; keep their indices for `PRESET` |
 | 11..15 | — | retired (Felucca's user sample upload SMP_BEGIN / SMP_WRITE / SMP_END / SMP_ERASE / SMP_INFO; JIANT has no user sample slots): reserved, no reply |
 | 16 UP_LIST | start, count (1..16) | start, count, total slots, then per slot: used (0/1), engine, name string ("" if unused) |
 | 17 UP_GET | slot | slot, used, engine, name, P_COUNT × v14, 16 × (note, flags), then (v5) kind (0 a note pattern, 1 a drum grid) and for kind 1 16 × hi |

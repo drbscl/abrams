@@ -298,6 +298,9 @@ async function editorMock() {
     ok(rows.filter((r) => r.engine === 10).map((r) => r.preset).join() === "0,3,4,5,6,7,8" &&
        rows.filter((r) => r.engine === 17 || r.engine === 18).map((r) => r.name).join() === "WARM,DEEP,CLUB,HARD",
        "editor: legacy DRUM-X sounds are hidden without shifting preset IDs");
+    ok(rows.filter((r) => r.engine === 3).map((r) => r.preset).join() === "0,3,4,5,7,10,11" &&
+       rows.some((r) => r.engine === 12 && r.preset === 0 && r.name === "E.PIANO"),
+       "editor: LOFI is curated and the FM6 electric piano keeps its preset ID");
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);
   ok(none === null, "editor: old firmware receives no unsupported preference requests");

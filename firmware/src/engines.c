@@ -76,16 +76,20 @@ static const engine_t *const ENGINES[NENGINES] = {
 /* a track's engine number as an index (the audio paths: a compare, cheaper than % NENGINES; a bad number: 0) */
 static inline uint32_t eng_idx(uint32_t e) { return e < NENGINES ? e : 0u; }
 
-/* DRUM-X slots 1 and 2 remain loadable by ID for saved sounds, not discoverable. */
+/* Hidden browser entries retain their original preset IDs. */
+#define LOFI_VISIBLE ((1u << 0) | (1u << 3) | (1u << 4) | (1u << 5) | (1u << 7) | (1u << 10) | (1u << 11))
+static int preset_replaced(const engine_t *e, uint32_t k) { return e == &ENG_DRUM && (k == 1u || k == 2u); }
+
 static int preset_listed(const engine_t *e, uint32_t k)
 {
-    return e != &ENG_DRUM || (k != 1u && k != 2u);
+    if (e == &ENG_LOFI)
+        return k < NELEM(LOFI_PRESETS) && ((LOFI_VISIBLE >> k) & 1u);
+    return !preset_replaced(e, k);
 }
 
 /* the order the engines are shown in (PRESETS browsing and its ENG knob, the EDIT layer's keys, the editor's list):
  * engine indices, never DIGITAL's reserved 1 (with FELUCCA_FM4 it comes last). The indices stay as they are (the
- * stores and the protocol hold them); only this table orders them. PROGRAM CHANGE numbers the sounds in this
- * order too (ui.c midi_pc_poll). */
+ * stores and the protocol hold them); only this table orders them. PROGRAM CHANGE keeps the full LOFI bank. */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
     ENGI_DRUM,                   /* DRUM (DRUM-X) */
     ENGI_TR808, ENGI_TR909,

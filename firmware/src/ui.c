@@ -1289,19 +1289,30 @@ static uint32_t preset_rank(const engine_t *e, uint32_t k)
     uint32_t i;
     if (e == &ENG_DRUM)
         return k < 3u ? 0u : k - 2u;
-    if (e == &ENG_LOFI)
+    if (e == &ENG_LOFI) {
+        uint32_t rank = 0;
         for (i = 0; i < sizeof LOFI_ORDER; i++)
-            if (LOFI_ORDER[i] == k)
-                return i;
+            if (preset_listed(e, LOFI_ORDER[i])) {
+                if (LOFI_ORDER[i] == k)
+                    return rank;
+                rank++;
+            }
+        return 0;                                       /* a hidden saved sound: anchor to the start of the bank */
+    }
     return k;
 }
 static uint32_t preset_nth(const engine_t *e, uint32_t n)
 {
     if (e == &ENG_DRUM)
         return n ? n + 2u : 0u;
-    return e == &ENG_LOFI && n < sizeof LOFI_ORDER ? LOFI_ORDER[n] : n;
+    if (e == &ENG_LOFI)
+        for (uint32_t i = 0; i < sizeof LOFI_ORDER; i++)
+            if (preset_listed(e, LOFI_ORDER[i]) && !n--)
+                return LOFI_ORDER[i];
+    return n;
 }
-#define preset_shown(e) (ENGINES[e]->npresets - ((e) == ENGI_DRUM ? 2u : 0u))
+#define preset_shown(e) ((e) == ENGI_LOFI ? (uint32_t)__builtin_popcount(LOFI_VISIBLE) : \
+                         ENGINES[e]->npresets - ((e) == ENGI_DRUM ? 2u : 0u))
 
 #if !FELUCCA_FM4
 /* DIGITAL (engine 1, retired): t's sound = p, values as DIGITAL has them, converted to FM6 with a patch of its own
@@ -1531,21 +1542,24 @@ static uint32_t preset_all_pos(uint32_t *total)          /* list index of the se
     return cur;
 }
 
-/* list index n (< total) -> engine, *k its preset; NENGINES = user preset, *k its slot. The engines in ENGINE_ORDER
- * (the list shown, and PROGRAM CHANGE's numbers) */
-static uint32_t preset_all_at(uint32_t n, uint32_t *k)
+/* Index into the factory banks, then the used user slots. MIDI retains the full
+ * LOFI bank so existing program numbers still select the same sounds. */
+static uint32_t preset_bank_at(uint32_t n, uint32_t *k, int midi)
 {
-    uint32_t e, r;
-    for (r = 0; r < NENG_SHOWN && n >= preset_shown(ENGINE_ORDER[r]); r++)
-        n -= preset_shown(ENGINE_ORDER[r]);
-    if (r == NENG_SHOWN) {
-        *k = up_nth(n);
-        return NENGINES;
+    for (uint32_t r = 0; r < NENG_SHOWN; r++) {
+        uint32_t e = ENGINE_ORDER[r], full_lofi = midi && e == ENGI_LOFI;
+        uint32_t count = full_lofi ? sizeof LOFI_ORDER : preset_shown(e);
+        if (n < count) {
+            *k = full_lofi ? LOFI_ORDER[n] : preset_nth(ENGINES[e], n);
+            return e;
+        }
+        n -= count;
     }
-    e = ENGINE_ORDER[r];
-    *k = preset_nth(ENGINES[e], n);                     /* the n-th shown preset */
-    return e;
+    *k = n < up_count() ? up_nth(n) : UP_SLOTS;
+    return NENGINES;
 }
+
+static uint32_t preset_all_at(uint32_t n, uint32_t *k) { return preset_bank_at(n, k, 0); }
 
 /* list index i's sound (engine e, its preset or user slot k) is in the LIST */
 static int preset_in(uint32_t e, uint32_t k)
@@ -1628,9 +1642,7 @@ static void preset_go(uint32_t n)                    /* load list index n into t
     preset_hinted();
 }
 
-/* (JIANT 0.6.72) PROGRAM CHANGE (midi_control.c midi_pc_req): the list's n-th sound into the track whose channel it
- * came on, the selection kept; out of the list's range, nothing. (0.9.9) The list as the PRESETS page shows it
- * (engines.c ENGINE_ORDER: DRUM-X first). Every frame (ui_input) */
+/* PROGRAM CHANGE: load the program on its receiving track, keeping the UI selection. */
 static void midi_pc_poll(void)
 {
     uint32_t i, sel = song.sel;
@@ -1644,12 +1656,10 @@ static void midi_pc_poll(void)
     }
     for (i = 0; i < NTRK; i++)
         if (midi_pc_req[i]) {
-            uint32_t n = midi_pc_req[i] - 1u, all, k, e;
+            uint32_t n = midi_pc_req[i] - 1u, k, e = preset_bank_at(n, &k, 1);
             midi_pc_req[i] = 0;
             song.sel = (uint8_t)i;
-            preset_all_pos(&all);
-            if (n < all) {
-                e = preset_all_at(n, &k);
+            if (e != NENGINES || k < UP_SLOTS) {
                 if (e == NENGINES) {
                     up_load(k);
                 } else {

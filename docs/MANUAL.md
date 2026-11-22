@@ -2727,6 +2727,7 @@ faded): a photo of that screen helps when you report a problem.
   PRESETS page shows (it starts with DRUM-X now): a MIDI setup's program numbers keep loading the sounds they did.
   Programs reach the list's first 128 sounds: since 0.8.3 that ends inside ANIMAL's presets (it comes last), so the
   user presets after it are picked on the device or from the editor.
+  Abrams retains the full LOFI bank for MIDI Program Change even though only seven presets appear in the browser.
 - **Sections and projects** (0.6.80): **channel 16** is the song's: its PROGRAM CHANGE never loads a sound (whatever
   ROUTE). Programs **0–3** jump to section **A–D** of the project (playing: on the next bar, as the song layer's keys;
   stopped: at once; an empty one is said so); programs **16–21** load project **1–6** with its section A (stopped only,

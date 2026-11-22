@@ -1382,7 +1382,7 @@ static void gen_sound(track_t *t, uint32_t role, uint32_t ri)
     if (!n) return;
     for (i = 0; i < n; i++) {
         const char *pn = en->presets[i].name;
-        if (!preset_listed(en, i) || gnever(pn)) continue;
+        if (preset_replaced(en, i) || gnever(pn)) continue;   /* browse-only LOFI curation does not narrow GEN */
         if (role != RL_BASS && PR_TAG(&en->presets[i]) == PT_BASS) continue;   /* (0.9.12: by its type, was its name:
                                                          * BASS GROWL ACID; a REESE now too) */
         if (na < sizeof any) any[na++] = (uint8_t)i;

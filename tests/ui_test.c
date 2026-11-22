@@ -9394,23 +9394,15 @@ static int test_click_menu(void)
         menu_put(MI_MIDIOUT, 0); frame();
         bad += check("MIDI OUT: ALL the sequencer's notes (each ended), clock + START / STOP; CLOCK the clock; KEYS / OFF none", ok);
         {
-            uint32_t all, sel0 = song.sel;
-            song.sel = 1;
-            preset_all_pos(&all);
-            e = preset_all_at(9u, &k);                   /* (0.9.9: the list as PRESETS shows it) */
-            song.sel = (uint8_t)sel0;
+            uint32_t sel0 = song.sel, expected = preset_bank_at(9u, &k, 1);
             midi_enqueue(0x0Cu | 0xC1u << 8 | 9u << 16, 1u);   /* PROGRAM CHANGE 9 on channel 2 */
             mix_block(o, CTL); frame();
-            ok = all > 9u && e < NENGINES && trk[1].eng_req == e && song.sel == sel0;
+            ok = trk[1].eng_req == expected && trk[1].preset == k && song.sel == sel0;
+            e = preset_bank_at(127u, &k, 1);
             midi_enqueue(0x0Cu | 0xC1u << 8 | 127u << 16, 1u);   /* the 128th (0.8.3: ANIMAL's), or past the list: nothing */
             mix_block(o, CTL); frame();
-            if (all > 127u) {
-                song.sel = 1;
-                e = preset_all_at(127u, &k);
-                song.sel = (uint8_t)sel0;
-            }
-            ok &= trk[1].eng_req == e;
-            bad += check("PROGRAM CHANGE n: the n + 1-th sound of the PRESETS list (ENGINE_ORDER) into the channel's track, the selection kept", ok);
+            ok &= trk[1].eng_req == (e < NENGINES ? e : expected) && song.sel == sel0;
+            bad += check("PROGRAM CHANGE loads a program into the channel's track, the selection kept", ok);
         }
     }
     {
@@ -11503,8 +11495,8 @@ static int test_engvis(void)
     static const struct { uint32_t e; const char *pre, *page; uint8_t k; const char *what; } C[] = {
         {ENGI_DRUM, "DRUM-X", "SOUND", VX_DRUM, "DRUM-X kit, EDIT SOUND"}, {ENGI_DRUM, "DRUM-X", "EDIT 1", VX_DRUM, "DRUM-X kit, EDIT KIT"},
         {ENGI_ANALOG, "ACID", "EDIT 1", VX_ANALOG, "ANALOG cell, EDIT"},
-        {ENGI_FM6, "TINE EP", "EDIT 1", VX_FM6, "FM6 colony, EDIT"}, {ENGI_FM6, "TINE EP", "OPERATOR", VX_FM6, "FM6 colony, OPERATOR"},
-        {ENGI_FM6, "TINE EP", "OP ENV", VX_FM6, "FM6 envelope, OP ENV"}, {ENGI_FM6, "BRASS", "OPERATOR 2", VX_FM6, "FM6 colony, OPERATOR 2"},
+        {ENGI_FM6, "E.PIANO", "EDIT 1", VX_FM6, "FM6 colony, EDIT"}, {ENGI_FM6, "E.PIANO", "OPERATOR", VX_FM6, "FM6 colony, OPERATOR"},
+        {ENGI_FM6, "E.PIANO", "OP ENV", VX_FM6, "FM6 envelope, OP ENV"}, {ENGI_FM6, "BRASS", "OPERATOR 2", VX_FM6, "FM6 colony, OPERATOR 2"},
         {ENGI_WHEEL, "ROCK DRIVE", "EDIT 1", VX_WHEEL, "WHEEL worms, EDIT"},
         {ENGI_NOISE, "RAIN", "EDIT 1", VX_NOISE, "NOISE swarm, EDIT"},
         {ENGI_PHASE, "BRASS", "EDIT 1", VX_PHASE, "PHASE snail, EDIT"},
@@ -11976,7 +11968,7 @@ static void ui_power_on_099(void)
 static int test_power_on_099(void)
 {
     static const char *const ENG[NPART] = {"DRUM", "PHASE", "WHEEL", "LOFI", "ANALOG", "FM6"};
-    static const char *const PRE[NPART] = {"DRUM-X", "BRASS", "FULL ORGAN", "BYTEBEAT", "FAT BASS", "TINE EP"};
+    static const char *const PRE[NPART] = {"DRUM-X", "BRASS", "FULL ORGAN", "BYTEBEAT", "FAT BASS", "E.PIANO"};
     int bad = 0, ok = 1;
     uint32_t i, k, b, drums = 0, live;
     int16_t p0[NTRK][P_COUNT];
@@ -11992,7 +11984,7 @@ static int test_power_on_099(void)
         drums += drum_track(&trk[i]);
     }
     ok &= load_depth == 0 && song.sel == 0u && !memcmp(dx_kit, DX_KIT_DEF, sizeof dx_kit);
-    bad += check("power-on: DRUM-X, PHASE BRASS, WHEEL FULL ORGAN, BYTEBEAT, FAT BASS, TINE EP", ok);
+    bad += check("power-on: DRUM-X, PHASE BRASS, WHEEL FULL ORGAN, BYTEBEAT, FAT BASS, E.PIANO", ok);
     ok = drums == 1u && drum_track(&trk[0]) && drum_elsewhere(&trk[1]) == 1u && !drum_elsewhere(&trk[0]) && perc_kit(&trk[0]);
     bad += check("  .. DRUM on T1 alone (its factory kit)", ok);
     for (i = 0; i < NTRK; i++) memcpy(p0[i], trk[i].p, sizeof p0[i]);
@@ -12102,6 +12094,23 @@ static int test_engine_order_099(void)
     e = preset_all_at(preset_shown(ENGI_DRUM) + preset_shown(ENGI_TR808), &k);
     ok &= e == ENGI_TR909 && k == 0u;
     bad += check("PRESETS and PROGRAM CHANGE order the drum engines DRUM-X, DR-808, DR-909", ok);
+    {
+        static const uint8_t visible[] = {0, 10, 11, 3, 4, 5, 7};
+        uint32_t start = preset_shown(ENGI_DRUM) + preset_shown(ENGI_TR808) + preset_shown(ENGI_TR909);
+        ok = 1;
+        for (i = 0; i < NELEM(visible); i++)
+            ok &= preset_all_at(start + i, &k) == ENGI_LOFI && k == visible[i];
+        ok &= preset_all_at(start + NELEM(visible), &k) == ENGI_ANALOG && k == 0u;
+        bad += check("LOFI browser skips redundant presets and reaches ANALOG after seven sounds", ok);
+        midi_pc_req[0] = (uint8_t)(start + 2u);         /* program start+1 is the old BYTE VAR */
+        midi_pc_poll();
+        ok = trk[0].eng_req == ENGI_LOFI && trk[0].preset == 1u;
+        midi_pc_req[0] = (uint8_t)(start + 18u);
+        midi_pc_poll();
+        ok &= trk[0].eng_req == ENGI_ANALOG && trk[0].preset == 0u;
+        bad += check("MIDI keeps the hidden LOFI sound and the old ANALOG program number", ok);
+    }
+    ui_power_on();
     {   /* a project of 0.9.8's parts (T1 ANALOG ACID .. T4 DRUM-X): saved, then the 0.9.9 power-on, then loaded */
         int16_t p0[NTRK][P_COUNT];
         uint8_t e0[NTRK], pr0[NTRK];

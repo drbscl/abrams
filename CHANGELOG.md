@@ -29,6 +29,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   On the grid, **PRESETS** selects the drum lane; **SELECT** still changes pages.
 - Presets browse DRUM-X, DR-808, then DR-909 before the synths. The two imitation
   DRUM-X kits no longer appear in the browser, but saved IDs still load the original sounds.
+- FM6's tine electric piano is now labelled **E.PIANO**. LOFI shows seven factory
+  presets; saved sounds and MIDI program numbers are unchanged.
 - The five new instruments show all eight engine settings on both sound pages.
   The highlighted row follows SELECT; the four knobs still edit only the active page.
 - `./build.sh --generate-only` prepares the native tests and browser emulator without
