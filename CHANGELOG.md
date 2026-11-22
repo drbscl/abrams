@@ -16,6 +16,7 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 - The DR-808, DR-909, TB-303, J106, and PR5 editors use original
   hardware-inspired panels. Both banks remain visible, with the active four
   knobs marked. J106 and PR5 use those labels throughout the firmware and web editor.
+- PR5 shows the full Poly-Mod destination name on the panel and knob card.
 - **EDIT → DRUM** on DR-808 and DR-909 lets SELECT pick a lane; the four knobs
   set its tune, decay, tone and level. The three trims are relative to the kit
   controls and are saved with projects and on-device user presets.

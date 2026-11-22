@@ -82,7 +82,12 @@ static void graph_abrams_panel(const track_t *t, const page_t *pg)
             int32_t ratio = RATIO(d, t->p[id]);
             char value[24];
             const char *unit;
-            param_format(d, t->p[id], value, &unit);
+            if (d->fmt == F_ENUM) {
+                str_cpy(value, enum_value_name(d, t->p[id]), sizeof value);
+                unit = d->unit ? d->unit : "";
+            } else {
+                param_format(d, t->p[id], value, &unit);
+            }
             str_cpy(value + str_len(value), unit, sizeof value - str_len(value));
             cv_rect(x, y + 12, 51, 34, well);
             cv_clip_text(x + 3, y + 13 - AF_X_CAP_Y, &AF_X, d->label, ink, well, 46);
