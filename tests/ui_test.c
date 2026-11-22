@@ -9115,6 +9115,17 @@ static int test_midi_song_pc(void)
     ui_power_on();
     return bad;
 }
+static int home_badge_red(uint32_t track)
+{
+    uint32_t x = HM_X + (track % 2u) * HM_DX + HM_W - 26;
+    uint32_t bottom = graph_y() + graph_h();
+    for (uint32_t y = bottom - graph_h() / 3u; y < bottom; y++)
+        for (uint32_t i = x; i < x + 25u; i++)
+            if (host_screen[y * 240u + i] == swap16(HM_OFF_RED))
+                return 1;
+    return 0;
+}
+
 static int test_click_menu(void)
 {
     int bad = 0, ok;
@@ -9165,13 +9176,35 @@ static int test_click_menu(void)
         events_block(CTL);
         song.sel = (uint8_t)sel; ui.msg_t = 0; ui.msg[0] = ui.msg2[0] = 0; frame();
         bad += check("TRACKS 4 FULL: T5 asleep (no note, no voice); 6 wakes it", ok);
-        ui_rec_prefs &= (uint8_t)~0x80u; frame();       /* (0.6.28) a note sent to it: the screen says why it is silent */
-        ui.msg_t = 0; ui.msg[0] = 0; fm1_ms += 5000u;
-        trk_note_on(&trk[4], 60, 100); frame();
-        ok = msg_is("T5-T6 ASLEEP: ") && str_eq(ui.msg2, "GLO>SYSTEM>TRACKS 6");
-        ui.msg_t = 0; ui.msg[0] = ui.msg2[0] = 0;
+        ui_rec_prefs &= (uint8_t)~0x80u;
+        nav_go(SEC_HOME, 0, 0);
+        fm1_ms += 220;                                 /* let the previous TRACKS 4 check's note expire */
+        frame();
+        ok = !home_badge_red(4) && !home_badge_red(5);
+        midi_event(0x90, 4, 60, 100);
+        frame();
+        ok &= !ui.msg_t && !ui.msg2[0] && !mn_get(4, 60) && !gated_notes(&trk[4]) &&
+              home_badge_red(4) && !home_badge_red(5);
+        fm1_ms += 220;
+        midi_event(0x90, 5, 60, 0);                    /* note-off must not light a badge */
+        frame();
+        ok &= !home_badge_red(4) && !home_badge_red(5);
+        bad += check("disabled MIDI note flashes only its HOME OFF badge, with no notice or active note", ok);
+        go_title("EDIT 1");
+        ui.msg_t = 0; ui.msg2[0] = 0;
+        step_t *s = &trk[5].step[0];
+        memset(s, 0, sizeof *s);
+        s->time = ST_NOTE; s->note[0] = 60; s->n = 1; s->vel = s->probability = 100;
+        seq_start();
+        events_block(CTL);
+        frame();
+        ok = !ui.msg_t && !ui.msg2[0] && !gated_notes(&trk[5]);
+        seq_stop();
+        nav_go(SEC_HOME, 0, 0);
+        frame();
+        bad += check("disabled sequence note flashes its HOME badge without interrupting another page",
+                     ok && home_badge_red(5) && !home_badge_red(4));
         ui_rec_prefs |= 0x80u; frame();
-        bad += check("TRACKS 4: a note for T5 says T5-T6 ASLEEP, GLO>SYSTEM>TRACKS 6", ok);
     }
     {   /* (0.6.19) GLO > SYSTEM's TRKS (KNOB 2): the same setting, both ways */
         go_title("SYSTEM");

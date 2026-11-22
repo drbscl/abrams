@@ -10,6 +10,14 @@ static struct {
 
 static int home_track_off(uint32_t c) { return c >= trk_live || trk[c].p[P_MUTE]; }
 
+#define HM_OFF_RED 0xF160u
+static int home_off_flash(uint32_t c)
+{
+    if (c < trk_live) return 0;
+    uint32_t at = off_note_ms[c];
+    return at && (fm1_ms | 1u) - at < 180u;
+}
+
 /* Track peaks accumulate in the mixer. Consume them at a fixed cadence and let
  * the meter fall in whole segments, independent of the UI redraw rate. */
 static void home_read_meters(void)
@@ -67,6 +75,7 @@ static uint32_t home_graph_sig(uint32_t h)
                 state |= (uint32_t)home_meter.level[c] << 2 | (uint32_t)(home_meter.clip[c] != 0) << 6;
             state |= (uint32_t)(c == song.sel) << 7 | (uint32_t)(mut_flash[c] != 0) << 8;
             state |= trk_eng(&trk[c]) << 9;
+            if (!set && home_off_flash(c)) state |= 1u << 16;
             h = (h ^ state) * 16777619u;
         }
         return set ? (h ^ routes_count() ^ (uint32_t)mac_latch << 8) * 16777619u : h;
@@ -135,9 +144,14 @@ static void graph_eco(void)
         if (sel)
             cv_rect(x, y, 2, h - HM_GAP, T_THEME);
         cv_clip_text(x + 6, label_y, &AF_X, name, color, T_RAISE, label_w);
-        if (status[0])
+        if (!macros && home_off_flash(c)) {
+            int32_t right = x + HM_W - 6, width = text_w(&AF_X, "OFF");
+            cv_rect(right - width - 2, label_y + AF_X_CAP_Y - 1, width + 4, 9, HM_OFF_RED);
+            cv_text_r(right, label_y, &AF_X, "OFF", 0xFFFFu, HM_OFF_RED);
+        } else if (status[0]) {
             cv_text_r(x + HM_W - 6, label_y, &AF_X, status,
                       clip ? T_REC : mut_flash[c] && !off ? T_ACCENT : T_DIM, T_RAISE);
+        }
         for (k = 0; k < HM_SEGMENTS; k++)
             cv_rect(x + 6 + (int32_t)k * 12, label_y + AF_X_CAP_Y + 9, 11, 2,
                     !off && k < home_meter.level[c] ? (k == HM_SEGMENTS - 1 && clip ? T_REC : T_THEME) : T_LINE);

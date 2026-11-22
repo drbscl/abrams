@@ -1278,7 +1278,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     *vp = (int16_t)v;
     if (vp == &trks_ui) {                               /* (0.6.18) GLO > SYSTEM's TRKS: the MENU's setting, saved */
         trks_put(v);
-        ui_message(v ? "6 TRACKS: MORE CPU" : "4 TRACKS: T5-T6 ASLEEP");
+        ui_message(v ? "6 TRACKS: MORE CPU" : "4 TRACKS");
         settings_save();
         return;
     }
@@ -2075,13 +2075,8 @@ static void ui_input_frame(void)
             track_select(trk_live - 1u);
         live0 = trk_live;
     }
-    {   /* (0.6.18) TRACKS 4 LOW: T5 / T6 picked, the screen says how to wake them (once a pick). (0.6.28) Also when a
-         * note is sent to them (a key, MIDI, their steps) and when PLAY starts with steps on them: they were silent and
-         * people did not know why (at most every 4 s) */
-        static uint8_t sel0 = 0xFFu, play0;
-        static uint32_t said_ms;
-        uint32_t k, said = song.sel != sel0 && song.sel >= trk_live;
-        int quiet = !said_ms || fm1_ms - said_ms > 4000u;
+    {
+        static uint8_t play0;
         if (song.playing && !play0 && song.g[G_STRN]) {   /* (0.6.45) PLAY with every sequence moved: say so (it
                                                          * looked like a bug: notes lower than the roll shows) */
             char b[24];
@@ -2091,16 +2086,6 @@ static void ui_input_frame(void)
             ui_say(b, " DEG");
             str_cpy(ui.msg2, "SCL > ALL TR: 0 = OFF", sizeof ui.msg2);   /* (0.7.6: SCL KNOB 4, was SCL 2) */
         }
-        if (song.playing && !play0 && quiet)
-            for (k = trk_live; k < NTRK; k++)
-                if (!seq_is_empty(&trk[k]) && !trk[k].p[P_MUTE]) said = 1;
-        if (asleep_hit) { asleep_hit = 0; said |= quiet; }
-        if (said) {
-            ui_say("T5-T6 ASLEEP: ", "");
-            str_cpy(ui.msg2, "GLO>SYSTEM>TRACKS 6", sizeof ui.msg2);
-            said_ms = fm1_ms | 1u;
-        }
-        sel0 = song.sel;
         play0 = song.playing;
     }
     if (!ui.menu)

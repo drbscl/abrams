@@ -120,14 +120,19 @@ static void midi_note_event(uint32_t ch, uint32_t note, uint32_t vel)
         /* Repeated notes replace the previous press, including a pedal-held one. */
         if (id)
             midi_release(ch, note);
+        uint32_t track = trk_index(t);
+        if (track >= trk_live) {
+            trk_off_note(track);
+            return;
+        }
         midi_expression(t, c);
         if (t != TSEL)
-            midi_hint = (uint8_t)(trk_index(t) + 1u);
-        c->targets |= (uint8_t)(1u << trk_index(t));
+            midi_hint = (uint8_t)(track + 1u);
+        c->targets |= (uint8_t)(1u << track);
         midi_play(t, ch, note, vel);
-        mn_set(ch, note, (uint8_t)(trk_index(t) + 1u));
-        midi_owners[trk_index(t)]++;
-        c->owned[trk_index(t)]++;
+        mn_set(ch, note, (uint8_t)(track + 1u));
+        midi_owners[track]++;
+        c->owned[track]++;
     } else if (id) {
         if (c->pedal && !drum_track(&trk[id - 1u]))
             mn_set(ch, note, mn_get(ch, note) | MIDI_PEDAL_NOTE);
