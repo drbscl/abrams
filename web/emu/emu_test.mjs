@@ -166,7 +166,7 @@ async function song(skip = 0) {
 const s1 = await song(), s2 = await song();
 check(`the six-engine song plays (peak ${s1.peak.toFixed(3)}), with headroom and repeatable audio`,
       s1.peak > 0.05 && s1.peak < 0.99 && s1.sig === s2.sig);
-for (const [i, name] of ["DR-808", "DR-909", "TB-303", "JUNO-106", "PROPHET-5", "FM6"].entries()) {
+for (const [i, name] of ["DR-808", "DR-909", "TB-303", "J106", "PR5", "FM6"].entries()) {
   const stem = await song(63 ^ (1 << i));
   check(`${name} plays in its own stem while the other tracks continue running`, stem.peak > 0.002 && stem.sig !== s1.sig);
 }

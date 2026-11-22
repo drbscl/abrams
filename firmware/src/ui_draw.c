@@ -247,8 +247,6 @@ static const char *head_engine_abbr(uint32_t engine)
     case ENGI_TB303: return "303";
     case ENGI_TR808: return "808";
     case ENGI_TR909: return "909";
-    case ENGI_JUNO106: return "J106";
-    case ENGI_PROPHET5: return "PR5";
     default: return ENGINES[engine]->name;
     }
 }
@@ -1237,10 +1235,6 @@ static void draw_foot(void)
     lz_blit(0, foot_y());
 }
 /* the EDIT layer's cards (ui_layer.c): ENG (the engine), No. (its sounds: KNOB 2's list), FAV, an empty card */
-static const char *engine_card_name(uint32_t e)
-{
-    return e == ENGI_JUNO106 ? "JUNO" : e == ENGI_PROPHET5 ? "P-5" : ENGINES[e]->name;
-}
 static void engine_columns(void)
 {
     uint32_t total, cur = eng_list_pos(&total), e = trk_eng(TSEL);
@@ -1248,7 +1242,7 @@ static void engine_columns(void)
     fmt_int(val, (int32_t)cur + 1);
     str_cpy(u, "/", 8);
     fmt_int(u + 1, (int32_t)total);
-    draw_column(0, "ENG", engine_card_name(e), "", VAL(0u), (int32_t)eng_rank(e) * 1000 / (NENG_SHOWN > 1 ? NENG_SHOWN - 1 : 1),
+    draw_column(0, "ENG", ENGINES[e]->name, "", VAL(0u), (int32_t)eng_rank(e) * 1000 / (NENG_SHOWN > 1 ? NENG_SHOWN - 1 : 1),
                 engine_icon(ENGINES[e]->name));
     draw_column(1, "No.", val, u, VAL(1u), total > 1u ? (int32_t)(cur * 1000u / (total - 1u)) : 0, ICON_NONE);
     draw_column(2, "FAV", preset_favorite() ? "ON" : "OFF", "", VAL(2u), -1, ICON_X_STAR);
@@ -1583,7 +1577,8 @@ static void draw_columns(void)
         if (!total || (cur + 1u >= 100u && total >= 100u)) u[0] = 0;   /* (0.7.0) "147/155" is too wide for the card: the
                                                          * number alone past 99 (every engine's presets counted) */
         draw_column(0, "No.", val, u, VAL(0u), -1, ICON_NONE);
-        draw_column(1, "ENG", engine_card_name(TSEL->eng_req), "", VAL(1u), -1, engine_icon(ENGINES[TSEL->eng_req]->name));
+        const char *engine = ENGINES[TSEL->eng_req]->name;
+        draw_column(1, "ENG", engine, "", VAL(1u), -1, engine_icon(engine));
         draw_column(2, "FAV", preset_favorite() ? "ON" : "OFF", "", VAL(2u), -1, ICON_X_STAR);
         draw_column(3, "LIST", N_LIST[list_get()], "", VAL(3u), -1, ICON_X_FOLDER);
         return;

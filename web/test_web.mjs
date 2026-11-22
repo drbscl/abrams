@@ -178,8 +178,10 @@ async function editorMock() {
   inp.onmidimessage = (e) => link.receive(e.data);
   const rq = async (r, o) => link.request(r, o);
   const info = E.parse[E.CMD.INFO](await rq(E.req.info()));
-  ok(info.nengines === 21 && info.engines.join() === "ANALOG,-,PHASE,LOFI,-,-,-,WHEEL,-,-,DRUM,NOISE,FM6,-,-,-,TB-303,DR-808,DR-909,JUNO-106,PROPHET-5"
+  ok(info.nengines === 21 && info.engines.join() === "ANALOG,-,PHASE,LOFI,-,-,-,WHEEL,-,-,DRUM,NOISE,FM6,-,-,-,TB-303,DR-808,DR-909,J106,PR5"
     && info.pcount === 123 && info.pe0 === 115, "editor: Abrams appends five engine IDs and keeps the earlier IDs stable");
+  const oldNames = new TextEncoder().encode("0.9.18\0\x02\x7b\x10\x40\x73JUNO-106\0PROPHET-5\0");
+  ok(E.parse[E.CMD.INFO](oldNames).engines.join() === "J106,PR5", "editor: older Abrams reports the same two instruments under their new labels");
   let descs = 0;
   for (let i = 0; i < info.pcount; i++) if (E.parse[E.CMD.DESC](await rq(E.req.desc(0, i))).label) descs++;
   ok(descs === info.pcount, "editor: DESC for every parameter");
@@ -283,7 +285,7 @@ async function editorMock() {
   ok(!prefs.favorites[info.nengines][31] && !E.devicePresetRows(info, names, prefs).some((r) => r.user), "editor: erased slot disappears and loses star");
   {
     const shown = E.engineOrder(info.engines).map((i) => info.engines[i]);
-    ok(shown.join() === "DRUM,DR-808,DR-909,LOFI,ANALOG,FM6,PHASE,WHEEL,NOISE,TB-303,JUNO-106,PROPHET-5" &&
+    ok(shown.join() === "DRUM,DR-808,DR-909,LOFI,ANALOG,FM6,PHASE,WHEEL,NOISE,TB-303,J106,PR5" &&
        E.engineOrder(info.engines).join() === "10,17,18,3,0,12,2,7,11,16,19,20", "editor: Abrams drum engines are grouped");
     const upstream = ["ANALOG", "-", "PHASE", "LOFI", "-", "VOICE", "-", "WHEEL", "STRING", "-", "DRUM", "NOISE", "FM6", "ADD", "ANIMAL", "INPUT"];
     ok(E.engineOrder(upstream).join() === "10,5,14,3,0,12,2,7,11,8,13,15",

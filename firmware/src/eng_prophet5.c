@@ -57,7 +57,7 @@ static void p5_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
 }
 
 static const engine_t ENG_PROPHET5 = {
-    .name = "PROPHET-5", .page_title = {"OSC", "POLY MOD"},
+    .name = "PR5", .page_title = {"OSC", "POLY MOD"},
     .edit = {{"OSC A", F_ENUM, 0, 3, 0, P5_WAVE, 0}, {"OSC B", F_ENUM, 0, 3, 1, P5_WAVE, 0},
              {"B TUNE", F_SEMI, -24, 24, 0, 0, 0}, {"MIX", F_PCT, 0, 127, 56, 0, 0},
              {"CUT", F_CUTOFF, 0, 127, 63, 0, 0}, {"RES", F_PCT, 0, 127, 27, 0, 0},

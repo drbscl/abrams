@@ -80,7 +80,7 @@ static void juno_chorus(track_t *t, int32_t *out, uint32_t n, uint32_t active)
 }
 
 static const engine_t ENG_JUNO106 = {
-    .name = "JUNO-106", .page_title = {"DCO", "VCF"},
+    .name = "J106", .page_title = {"DCO", "VCF"},
     .edit = {{"DCO", F_ENUM, 0, 2, 0, JUNO_DCO, 0}, {"PWM", F_PCT, 0, 127, 47, 0, 0},
              {"SUB", F_PCT, 0, 127, 33, 0, 0}, {"HPF", F_ENUM, 0, 3, 1, JUNO_HPF, 0},
              {"CUT", F_CUTOFF, 0, 127, 70, 0, 0}, {"RES", F_PCT, 0, 127, 23, 0, 0},

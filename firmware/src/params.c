@@ -74,7 +74,7 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
                                                          * DEPTH): mod.c macro_master, fx.c GFX() */
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE", "LOFI", "-", "-", "-", "WHEEL", "-", "-",
                                        "DRUM", "NOISE", "FM6", "-", "-", "-", "TB-303", "DR-808", "DR-909",
-                                       "JUNO-106", "PROPHET-5"};
+                                       "J106", "PR5"};
 _Static_assert(NELEM(N_ENGNAME) == NENGINES, "editor engine names match stored engine count");
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}

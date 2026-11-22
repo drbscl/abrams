@@ -13,9 +13,9 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   LED sweep. The emulator and About use Abrams branding; source credits remain available.
   FM6 shows an algorithm diagram with operator meters and a live envelope cursor.
 - Preset headers use the track number and a short engine label, e.g. `1. 303 SQUELCH`.
-- The DR-808, DR-909, TB-303, Juno-106, and Prophet-5 editors use original
+- The DR-808, DR-909, TB-303, J106, and PR5 editors use original
   hardware-inspired panels. Both banks remain visible, with the active four
-  knobs marked. The Prophet-5 header reads `PR5`.
+  knobs marked. J106 and PR5 use those labels throughout the firmware and web editor.
 - **EDIT → DRUM** on DR-808 and DR-909 lets SELECT pick a lane; the four knobs
   set its tune, decay, tone and level. The three trims are relative to the kit
   controls and are saved with projects and on-device user presets.
@@ -38,8 +38,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 - Switching instruments clears the old engine's voice state before the new sound plays,
   including when switching rapidly or during a parameter fade.
 - Added TR-808 and TR-909 drum kits with hat choke, lane levels, and original
-  generated cymbal PCM for the TR-909. Added Juno-106 with per-track chorus and
-  Prophet-5 with Poly-Mod. All five new engines have dedicated edit panels and
+  generated cymbal PCM for the TR-909. Added J106 with per-track chorus and
+  PR5 with Poly-Mod. All five new engines have dedicated edit panels and
   original presets. FM6 and its existing programs are retained.
 - DR-808 and DR-909 use the drum sequencer's lane grid for step editing and live recording.
   On the grid, **PRESETS** selects the drum lane; **SELECT** still changes pages.

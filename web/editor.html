@@ -431,7 +431,10 @@ const parse = {
   [CMD.INFO](a) {
     const r = new Reader(a);
     const o = { version: r.s(), nengines: r.b(), pcount: r.b(), gcount: r.b(), nstep: r.b(), pe0: r.b(), engines: [] };
-    for (let i = 0; i < o.nengines; i++) o.engines.push(r.s());
+    for (let i = 0; i < o.nengines; i++) {
+      const name = r.s();
+      o.engines.push(name === "JUNO-106" ? "J106" : name === "PROPHET-5" ? "PR5" : name);
+    }
     o.chainRows = 0;
     o.ntrk = r.i < a.length ? r.b() : 0;             /* v3: tracks (0 = older firmware, one instrument) */
     o.uiCaps = 0;
@@ -1713,14 +1716,14 @@ function makeMockDevice(opt = {}) {
         P("SQUELCH", [0, 44, 123, 86, 48, 127, 20, 0], [0, 70, 114, 18], 1, 1)] },
     kit("DR-808", ["WARM", [64, 78, 58, 37, 105, 70, 57, 0]], ["DEEP", [58, 98, 57, 29, 107, 80, 48, 8]]),
     kit("DR-909", ["CLUB", [64, 64, 86, 59, 113, 86, 83, 7]], ["HARD", [66, 55, 93, 88, 114, 92, 95, 30]]),
-    { name: "JUNO-106", titles: ["DCO", "VCF"], edit: [
+    { name: "J106", titles: ["DCO", "VCF"], edit: [
         E("DCO", ["SAW", "PULSE", "BOTH"], 0), D("PWM", F.PCT, 0, 127, 47), D("SUB", F.PCT, 0, 127, 33),
         E("HPF", ["BASS", "FLAT", "LOW", "HIGH"], 1), D("CUT", F.CUTOFF, 0, 127, 70), D("RES", F.PCT, 0, 127, 23),
         D("LFO VCF", F.PCT, 0, 127, 37), E("CHORUS", ["OFF", "I", "II", "I+II"], 1)],
       presets: [P("DCO STRINGS", [2, 47, 33, 1, 70, 23, 37, 1], [48, 91, 110, 84], 0, 5),
         P("PWM KEYS", [1, 63, 8, 2, 89, 19, 29, 2], [3, 83, 60, 59], 0, 6),
         P("SUB BRASS", [0, 0, 64, 0, 54, 37, 12, 0], [15, 75, 82, 36], 0, 2)] },
-    { name: "PROPHET-5", titles: ["OSC", "POLY MOD"], edit: [
+    { name: "PR5", titles: ["OSC", "POLY MOD"], edit: [
         E("OSC A", ["SAW", "PULSE", "TRI", "SAW+PLS"], 0), E("OSC B", ["SAW", "PULSE", "TRI", "SAW+PLS"], 1),
         D("B TUNE", F.SEMI, -24, 24, 0), D("MIX", F.PCT, 0, 127, 56), D("CUT", F.CUTOFF, 0, 127, 63),
         D("RES", F.PCT, 0, 127, 27), D("PM AMT", F.PCT, 0, 127, 24), E("PM DEST", ["A PITCH", "A PW", "FILTER"], 2)],
@@ -2408,7 +2411,7 @@ function enumShown(d) {
 /* Engine names and numeric IDs come from INFO. Keep the upstream display order for older devices that still report
    VOICE, ANIMAL, and the other upstream engines; Abrams reports retired IDs as "-", omitted from its lists. */
 const ENGINE_ORDER = ["DRUM", "DR-808", "TR-808", "DR-909", "TR-909", "VOICE", "ANIMAL", "LOFI", "ANALOG",
-  "FM6", "PHASE", "WHEEL", "NOISE", "TB-303", "JUNO-106", "PROPHET-5", "STRING", "ADD", "INPUT", "SAMPLE", "DIGITAL"];
+  "FM6", "PHASE", "WHEEL", "NOISE", "TB-303", "J106", "PR5", "STRING", "ADD", "INPUT", "SAMPLE", "DIGITAL"];
 function engineOrder(names) {
   const rank = (n) => { const k = ENGINE_ORDER.indexOf(n); return k < 0 ? ENGINE_ORDER.length : k; };
   return (names || []).map((n, i) => i).filter((i) => names[i] !== "-")
