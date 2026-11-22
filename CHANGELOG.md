@@ -7,8 +7,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 - Fresh settings use the neutral `GREY` palette. Select `FM GREEN`, `FM BLUE` or `FM ORANGE`
   under **MENU > SCREEN > COLOR**; they are inspired by the [retail FM-1 variants](https://tankpedal.com/en-shop/products/m-vave-fm-1-synthesizer-digital-keyboards-voice-out-keyboard-synthesizer-speaking-out-independently-128-factory-presets-27-key-built-in-sound-module-6).
   The legacy thermal palette is now labelled `THERMAL`; saved palette IDs are unchanged.
-- HOME's **TRACKS** tab shows track meters and mute/clip indicators; **CONTROL**
-  shows the selected sound and macro routes. **GEN** is unchanged.
+- HOME's **TRACKS** tab shows each track's instrument, level meter and mute/clip
+  status; **CONTROL** shows the selected sound and macro routes. **GEN** is unchanged.
   Boot shows a static, slanted `ABRAMS` bitmap wordmark, without an
   LED sweep. The emulator and About use Abrams branding; source credits remain available.
   FM6 shows an algorithm diagram with operator meters and a live envelope cursor.
@@ -23,9 +23,9 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   generated cymbal PCM for the TR-909. Added Juno-106 with per-track chorus and
   Prophet-5 with Poly-Mod. All five new engines have dedicated edit panels and
   original presets. FM6 and its existing programs are retained.
-- Presets browse DRUM-X, DR-808, then DR-909 before the synths. The dedicated
-  kits start with `808` or `909`; the two imitation DRUM-X kits no longer appear
-  in the browser, but their saved IDs still load the original sounds.
+- DR-808 and DR-909 use the drum sequencer's lane grid for step editing and live recording.
+- Presets browse DRUM-X, DR-808, then DR-909 before the synths. The two imitation
+  DRUM-X kits no longer appear in the browser, but saved IDs still load the original sounds.
 - The five new instruments show all eight engine settings on both sound pages.
   The highlighted row follows SELECT; the four knobs still edit only the active page.
 - `./build.sh --generate-only` prepares the native tests and browser emulator without

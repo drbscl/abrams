@@ -66,6 +66,7 @@ static uint32_t home_graph_sig(uint32_t h)
             if (!state)
                 state |= (uint32_t)home_meter.level[c] << 2 | (uint32_t)(home_meter.clip[c] != 0) << 6;
             state |= (uint32_t)(c == song.sel) << 7 | (uint32_t)(mut_flash[c] != 0) << 8;
+            state |= trk_eng(&trk[c]) << 9;
             h = (h ^ state) * 16777619u;
         }
         return set ? (h ^ routes_count() ^ (uint32_t)mac_latch << 8) * 16777619u : h;
@@ -114,18 +115,21 @@ static void graph_eco(void)
         int32_t x = HM_X + (int32_t)(c % 2u) * HM_DX, y = y0 + (int32_t)(c / 2u) * h;
         int32_t label_y = y + (h - 15) / 2 + 1 - AF_X_CAP_Y;
         int off = home_track_off(c), sel = c == song.sel, clip = !off && home_meter.clip[c];
-        char name[] = "TRACK 1";
-        const char *status = c >= trk_live ? "OFF" : off ? "MUTE" : clip ? "CLIP" : "";
+        uint32_t engine = trk_eng(&trk[c]);
+        char name[20] = {(char)('1' + c), '.', ' ', '\0'};
+        const char *status = c >= trk_live ? "OFF" : off ? "MUTE" : clip ? "CLIP" : mut_flash[c] ? "MUT" : "";
+        int32_t label_w = HM_W - 12;
         uint16_t color = sel ? T_THEME : off ? T_DIM : T_TEXT;
-        name[6] += (char)c;
+        str_cpy(name + 3, engine == ENGI_DRUM ? "DRUM-X" : ENGINES[engine]->name, sizeof name - 3);
+        if (status[0])
+            label_w -= text_w(&AF_X, status) + 4;
         cv_rect(x, y, HM_W, h - 2, T_RAISE);
         if (sel)
             cv_rect(x, y, 2, h - 2, T_THEME);
-        cv_text_on(x + 6, label_y, &AF_X, name, color, T_RAISE);
-        if (mut_flash[c])
-            cv_text_on(x + 57, label_y, &AF_X, "MUT", T_ACCENT, T_RAISE);
+        cv_clip_text(x + 6, label_y, &AF_X, name, color, T_RAISE, label_w);
         if (status[0])
-            cv_text_r(x + HM_W - 6, label_y, &AF_X, status, clip ? T_REC : T_DIM, T_RAISE);
+            cv_text_r(x + HM_W - 6, label_y, &AF_X, status,
+                      clip ? T_REC : mut_flash[c] && !off ? T_ACCENT : T_DIM, T_RAISE);
         for (k = 0; k < HM_SEGMENTS; k++)
             cv_rect(x + 6 + (int32_t)k * 12, label_y + AF_X_CAP_Y + 9, 11, 2,
                     !off && k < home_meter.level[c] ? (k == HM_SEGMENTS - 1 && clip ? T_REC : T_THEME) : T_LINE);

@@ -296,7 +296,7 @@ async function editorMock() {
     const rows = E.devicePresetRows(info, names, prefs).filter((r) => !r.user), eng = [...new Set(rows.map((r) => r.engine))];
     ok(eng.join() === "10,17,18,3,0,12,2,7,11,16,19,20", "editor: Abrams factory presets stay in device order");
     ok(rows.filter((r) => r.engine === 10).map((r) => r.preset).join() === "0,3,4,5,6,7,8" &&
-       rows.filter((r) => r.engine === 17 || r.engine === 18).map((r) => r.name).join() === "808 WARM,808 DEEP,909 CLUB,909 HARD",
+       rows.filter((r) => r.engine === 17 || r.engine === 18).map((r) => r.name).join() === "WARM,DEEP,CLUB,HARD",
        "editor: legacy DRUM-X sounds are hidden without shifting preset IDs");
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);

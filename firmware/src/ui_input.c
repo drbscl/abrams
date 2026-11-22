@@ -1857,7 +1857,7 @@ static void part_dice(uint32_t kind)
         confirm_open(kind, song.sel);
     }
     dk.msg = kind == CF_DICE_SEQ ? dice_seq(TSEL) : kind == CF_DICE_LFO ? "LFO DICED" : kind == CF_DICE_FX ? "FX DICED" :
-             drum_track(TSEL) ? "KIT DICED" : "SOUND DICED";
+             drumx_track(TSEL) ? "KIT DICED" : "SOUND DICED";
     if (kind == CF_DICE_SOUND) sound_dice_of(TSEL, 1);
     else if (kind == CF_DICE_LFO) lfo_dice(TSEL);
     else if (kind == CF_DICE_FX) fx_dice(TSEL);
@@ -2332,13 +2332,13 @@ static void ui_input_frame(void)
             } else if (kind == CF_INIT_SOUND) {         /* (DRUM: the factory DRUM-X kit too) */
                 if (!chain_busy()) {
                     init_sound_of(TSEL, TSEL->eng_req);
-                    if (drum_track(TSEL) && !drum_elsewhere(TSEL)) {   /* (0.8.3: not another track's kit) */
+                    if (drumx_track(TSEL) && !drum_elsewhere(TSEL)) {   /* (0.8.3: not another track's kit) */
                         memcpy(dx_kit, DX_KIT_DEF, sizeof dx_kit);
                         memset(dx_mot, 0, sizeof dx_mot);   /* (0.5.1: X-MOD off) */
                         memset(dx_snd, 0, sizeof dx_snd);   /* (0.6.48: no SEND) */
                         memcpy(dx_lay, DX_LAY_DEF, sizeof dx_lay);   /* (0.6.49: the factory LAYERs) */
                     }
-                    ui_message(drum_track(TSEL) && drum_elsewhere(TSEL) ? "INIT, KIT KEPT" : "SOUND INIT");
+                    ui_message(drumx_track(TSEL) && drum_elsewhere(TSEL) ? "INIT, KIT KEPT" : "SOUND INIT");
                 }
             } else if (kind == CF_RECALL_SOUND) {       /* the section's stored sound (ui_layer.c EDIT) */
                 if (!chain_busy()) {
@@ -2442,7 +2442,7 @@ static void ui_input_frame(void)
                 song.octave = 0;
             else
                 song.octave += b == B_OCTDN ? (song.octave > -3 ? -1 : 0) : (song.octave < 3 ? 1 : 0);
-            if (drum_track(TSEL) && !song.grid)         /* (0.8.5) the kit's octaves: what this one does */
+            if (drumx_track(TSEL) && !song.grid)        /* (0.8.5) the kit's octaves: what this one does */
                 ui_message(drum_oct_name(song.octave));
             break;
         }

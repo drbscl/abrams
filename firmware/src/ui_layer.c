@@ -594,7 +594,7 @@ static void layer_key(uint32_t l, uint32_t k)
             macro_dice(p ? 2u : 1u);
             ui_message(p ? "MACROS CLEARED" : "MACROS DICED");
         }
-    } else if (l == LAYER_EDIT && key_black(k) && p < NLANE && drum_track(TSEL)) {
+    } else if (l == LAYER_EDIT && key_black(k) && p < NLANE && drumx_track(TSEL)) {
         dx_mute_set(dx_mute ^ DXM_LANE(p));             /* DRUM: black keys 1..8 mute each sound (lit = sounding) */
     } else if (l == LAYER_EDIT && !key_black(k) && p <= LY_RECALL) {
         if (chain_busy())
@@ -812,7 +812,7 @@ static uint32_t layer_leds(uint32_t *br)
             can = (mask >> e) & 1u;
         } else if (l == LAYER_EDIT && !b) {             /* INIT and RECALL breathe (RECALL: a stored section) */
             can = !chain_busy() && (p == LY_INIT || (p == LY_RECALL && edit_recallable()));
-        } else if (l == LAYER_EDIT && p < NLANE && drum_track(TSEL)) {   /* DRUM: a sound sounding lit, muted dark */
+        } else if (l == LAYER_EDIT && p < NLANE && drumx_track(TSEL)) {  /* DRUM-X: a sound sounding lit, muted dark */
             on = !dx_lane_muted(p);
         } else if (l == LAYER_SEQ) {                    /* the tools breathe (not while a song plays); DRUM: the lane */
             on = b && p < NLANE && drum_track(TSEL) && p == ui.lane;   /* lit, the other lanes breathe */
@@ -947,7 +947,7 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
     }
     if (l == LAYER_EDIT) {
         if (blk) {
-            if (p < NLANE && drum_track(TSEL)) {
+            if (p < NLANE && drumx_track(TSEL)) {
                 str_cpy(nm, drum_lane_abbr(TSEL, p), 12);
                 return dx_lane_muted(p) ? LS_MUTE : LS_OFF;
             }
@@ -955,7 +955,7 @@ static uint32_t ly_keyname(uint32_t l, int blk, uint32_t p, char *nm)
         }
         if (p > LY_RECALL)
             return LS_OFF;
-        str_cpy(nm, p == LY_INIT ? (drum_track(TSEL) ? "INIT+KIT" : "INIT") : drum_track(TSEL) ? "RCL+KIT" : "RECALL", 12);
+        str_cpy(nm, p == LY_INIT ? (drumx_track(TSEL) ? "INIT+KIT" : "INIT") : drumx_track(TSEL) ? "RCL+KIT" : "RECALL", 12);
         return p == LY_RECALL && !edit_recallable() ? LS_DIM : busy;
     }
     if (l == LAYER_SEQ) {
@@ -1260,7 +1260,7 @@ static void layer_state(uint32_t l)
         sound_name(TSEL, b);
         if (b[0])
             lst_chip(b, 0, 1);
-        for (k = 0; (l == LAYER_EDIT || l == LAYER_SEQ) && drum_track(TSEL) && k < NLANE; k++)
+        for (k = 0; k < NLANE && (l == LAYER_SEQ ? drum_track(TSEL) : l == LAYER_EDIT && drumx_track(TSEL)); k++)
             lst_chip(drum_lane_abbr(TSEL, k), l == LAYER_SEQ ? (k == ui.lane % NLANE ? "LANE" : 0) : dx_lane_muted(k) ? "MUTE" : "ON",
                      l == LAYER_SEQ ? k == ui.lane % NLANE : !dx_lane_muted(k));
     }

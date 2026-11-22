@@ -1921,7 +1921,7 @@ static void confirm_text(char *a, char *b)
         str_cpy(a, "CLEAR SONG ORDER?", 24);
         break;
     case CF_INIT_SOUND:
-        str_cpy(a, drum_track(TSEL) ? "INIT SOUND + KIT?" : "INITIALIZE SOUND?", 24);
+        str_cpy(a, drumx_track(TSEL) ? "INIT SOUND + KIT?" : "INITIALIZE SOUND?", 24);
         break;
     case CF_CLEAR_ALL:
         str_cpy(a, "CLEAR ALL SEQUENCES?", 24);
@@ -1948,7 +1948,7 @@ static void confirm_text(char *a, char *b)
     case CF_DICE_LFO:
     case CF_DICE_FX:
         str_cpy(a, ui.confirm == CF_DICE_SEQ ? "KEEP DICED SEQ?" : ui.confirm == CF_DICE_LFO ? "KEEP DICED LFO?" :
-                   ui.confirm == CF_DICE_FX ? "KEEP DICED FX?" : drum_track(TSEL) ? "KEEP DICED KIT?" : "KEEP DICED SOUND?", 24);
+                   ui.confirm == CF_DICE_FX ? "KEEP DICED FX?" : drumx_track(TSEL) ? "KEEP DICED KIT?" : "KEEP DICED SOUND?", 24);
         str_cpy(b, "SELECT: DICE AGAIN", 24);
         break;
     case CF_DICE_ALL:                                /* (0.6.21) HOME + SELECT */
@@ -1956,7 +1956,7 @@ static void confirm_text(char *a, char *b)
         str_cpy(b, "UNDO AFTER: GLO + G4", 24);
         break;
     case CF_RECALL_SOUND:
-        str_cpy(a, drum_track(TSEL) ? "RECALL SOUND + KIT?" : "RECALL SAVED SOUND?", 24);
+        str_cpy(a, drumx_track(TSEL) ? "RECALL SOUND + KIT?" : "RECALL SAVED SOUND?", 24);
         break;
     case CF_CLEAR_MOTION:
         str_cpy(a, "CLEAR T1 AUTOMATION?", 24); a[7] = (char)('1' + k % NTRK);
@@ -2095,7 +2095,7 @@ static void draw_confirm(void)
         cv_text_in(192, 7 - AF_X_CAP_Y, 40, &AF_X, "OCT+", T_DIM, kb);
         cv_text_in(192, 17 - AF_X_CAP_Y, 40, &AF_X, "OK", T_ACCENT, kb);
         cv_blit(0, 194);
-        dlg_crumb("DICE", drum_track(TSEL) && pk == 0u ? "KIT" : PART[pk]);
+        dlg_crumb("DICE", drumx_track(TSEL) && pk == 0u ? "KIT" : PART[pk]);
         return;
     }
     cv_begin(212, 140, T_BG);                         /* NOTICE: the card */

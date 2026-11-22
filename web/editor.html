@@ -1130,12 +1130,14 @@ const bank = {
   async erase(rq, slot) { return parse[CMD.UP_ERASE](await rq(req.upErase(slot), FLASH_OPT)).rc; },
 };
 
+const isDrumEngine = (name) => ["DRUM", "DR-808", "DR-909", "TR-808", "TR-909"].includes(name);
+
 /* the current sound: DUMP + the first 16 steps */
 async function capturePatch(rq, info, name) {
   const dump = parse[CMD.DUMP](await rq(req.dump()), info);
   const steps = [];
   for (let i = 0; i < UP.PAT && i < info.nstep; i++) steps.push(parse[CMD.STEP_GET](await rq(req.stepGet(i))));
-  const drum = info.engines[dump.engine] === "DRUM";   /* (a DRUM track that strikes a lane: its grid) */
+  const drum = isDrumEngine(info.engines[dump.engine]);
   let fm6 = null;                                      /* an FM6 track: its own patch (the selected track's) */
   if (info.fm6 && info.engines[dump.engine] === "FM6") {
     const sel = info.ntrk ? parse[CMD.TRACK](await rq(req.track())).sel : 0;
@@ -1708,8 +1710,8 @@ function makeMockDevice(opt = {}) {
       presets: [P("ACID SAW", [0, 53, 96, 100, 58, 96, 38, 0], [0, 70, 114, 22], 1, 1),
         P("HOLLOW ACID", [1, 43, 80, 84, 66, 79, 29, 0], [0, 78, 111, 26], 1, 1),
         P("LOW RUBBER", [0, 30, 56, 88, 90, 52, 18, 8], [0, 92, 120, 27], 1, 8)] },
-    kit("DR-808", ["808 WARM", [64, 78, 58, 37, 105, 70, 57, 0]], ["808 DEEP", [58, 98, 57, 29, 107, 80, 48, 8]]),
-    kit("DR-909", ["909 CLUB", [64, 64, 86, 59, 113, 86, 83, 7]], ["909 HARD", [66, 55, 93, 88, 114, 92, 95, 30]]),
+    kit("DR-808", ["WARM", [64, 78, 58, 37, 105, 70, 57, 0]], ["DEEP", [58, 98, 57, 29, 107, 80, 48, 8]]),
+    kit("DR-909", ["CLUB", [64, 64, 86, 59, 113, 86, 83, 7]], ["HARD", [66, 55, 93, 88, 114, 92, 95, 30]]),
     { name: "JUNO-106", titles: ["DCO", "VCF"], edit: [
         E("DCO", ["SAW", "PULSE", "BOTH"], 0), D("PWM", F.PCT, 0, 127, 47), D("SUB", F.PCT, 0, 127, 33),
         E("HPF", ["BASS", "FLAT", "LOW", "HIGH"], 1), D("CUT", F.CUTOFF, 0, 127, 70), D("RES", F.PCT, 0, 127, 23),
@@ -1781,7 +1783,7 @@ function makeMockDevice(opt = {}) {
   const desc = (scope, id) => (scope === 0 && id < P_COUNT ? (id >= P_E0 ? ENG[st.engine].edit[id - P_E0] : TP[id])
     : scope === 1 && id < G_COUNT ? GP[id] : null);
   const EMPTY = { n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0, chance: 100, ratchet: 1 };
-  const isDrum = () => ENG[st.engine].name === "DRUM";
+  const isDrum = () => isDrumEngine(ENG[st.engine].name);
   const clearSteps = () => st.step.forEach((s) => Object.assign(s, EMPTY, { notes: [0, 0, 0, 0] }));
   function toGrid(s) {                            /* eng_drum.c step_to_grid: a lane's own note becomes its hit */
     if (s.time !== 0) return;
@@ -2820,7 +2822,7 @@ const LAYOUT = (pe0) => [
       [96 + 4 * k, 97 + 4 * k, 98 + 4 * k, 99 + 4 * k]])] : [])] },   /* (JIANT) the modulation sequence: LEN DIV SLEW, its 16 levels */
   ...(pe0 >= 61 ? [{ t: "MOD", mod: 49 }] : []),   /* the matrix: P_M1SRC 49 .. P_M4AMT 60, one row per slot */
   { t: "EDIT", engine: true, pages: [["EDIT 1", 0, [pe0, pe0 + 1, pe0 + 2, pe0 + 3]], ["EDIT 2", 0, [pe0 + 4, pe0 + 5, pe0 + 6, pe0 + 7]],
-    ...(pe0 >= 91 && engName() === "DRUM" ? [["LANES", 0, P_LANES.slice(0, 4)], ["LANES 2", 0, P_LANES.slice(4)]] : [])] },   /* lane levels 83..90 */
+    ...(pe0 >= 91 && isDrumEngine(engName()) ? [["LANES", 0, P_LANES.slice(0, 4)], ["LANES 2", 0, P_LANES.slice(4)]] : [])] },   /* lane levels 83..90 */
   ...(pe0 >= 81 && engName() === "DIGITAL" ? [{ t: "OP ENV", pages: [   /* P_FM1_ATK 61: ATK DEC SUS REL LVL per operator (a
                                                     FELUCCA_FM4=1 firmware only: DIGITAL retired, its engine is "-") */
     ...[0, 1, 2, 3].map((k) => [`OP${k + 1}`, 0, [61 + 5 * k, 62 + 5 * k, 63 + 5 * k, 64 + 5 * k]]),

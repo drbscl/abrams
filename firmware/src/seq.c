@@ -50,7 +50,8 @@ static uint32_t trk_index(const track_t *t) { return (uint32_t)(t - trk); }
 
 static uint32_t trk_midi_ch(uint32_t i) { return i % NTRK; }   /* MIDI channel 0..15 of track i (keys -> MIDI out) */
 
-static int drum_track(const track_t *t) { return ENGINES[eng_idx(t->eng_req)] == &ENG_DRUM; }
+static int drum_track(const track_t *t) { return eng_kit(eng_idx(t->eng_req)); }
+static int drumx_track(const track_t *t) { return eng_idx(t->eng_req) == ENGI_DRUM; }
 
 /* (JIANT 0.6.72) MENU > CONTROL > MIDI OUT (ui.c midi_out_mode, over USB): KEYS (as ever: the keys' notes), CLOCK (and
  * the clock, 24 a beat, with START / STOP while the tempo is the FM-1's own), ALL (and every note the FM-1 plays: the
@@ -874,7 +875,7 @@ static void dxo_on(track_t *t, uint32_t note, int32_t o, uint32_t vel, uint32_t 
 {
     uint32_t ti = trk_index(t), k;
     dxo_t *e;
-    if (!o || t->p[P_AMODE] || ti >= NPART || !drum_track(t)) {
+    if (!o || t->p[P_AMODE] || ti >= NPART || !drumx_track(t)) {
         input_on(t, note, vel);
         return;
     }
@@ -1178,7 +1179,7 @@ static void keyboard_block(void)
                 kb_note[k] = key_black(k) && key_place(k) < NLANE ? DRUM_LANE_NOTE[key_place(k)] : KB_SILENT;
             else
                 kb_note[k] = (uint8_t)kb_map(&trk[kb_trk[k]], k);
-            kb_oct[k] = (int8_t)(!song.grid && drum_track(&trk[kb_trk[k]]) ? song.octave : 0);   /* (0.8.5) */
+            kb_oct[k] = (int8_t)(!song.grid && drumx_track(&trk[kb_trk[k]]) ? song.octave : 0);   /* (0.8.5) */
             if (kb_note[k] == KB_SILENT)
                 continue;
             key_on(k, &trk[kb_trk[k]]);

@@ -43,6 +43,32 @@ static int drum_choke(uint32_t engine)
     return bad;
 }
 
+static int drum_grid(uint32_t engine)
+{
+    ui_power_on();
+    track_t *t = use_engine(0, engine);
+    open_family(FAM_SEQ);
+    frame();
+    tap_key(key_at(1, DV_SNARE));
+    fm1_in.notes |= 1u << key_at(1, GK_ACC);
+    frame();
+    tap_key(key_at(0, 4));
+    fm1_in.notes = 0;
+    frame();
+    step_t *s = &t->step[4];
+    int bad = check("SEQ lane keys enter an accented snare on step five",
+                    s->time == ST_NOTE && s->hit == (1u << DV_SNARE) && s->acc == s->hit && s->n == 0);
+    energy(t, 800);
+    seq_step(t, s, div_samples((uint32_t)t->p[P_SDIV]), 0);
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++)
+        if (t->v[i].active && t->v[i].note == 38u) break;
+    bad += check("sequenced snare is audible", i < NVOICE && energy(t, 8) > 10000);
+    tap_key(key_at(0, 4));
+    bad += check("toggling the step removes its snare and accent", !s->hit && !s->acc);
+    return bad;
+}
+
 static unsigned long long poly_sound(uint32_t engine, int16_t setting, int16_t dest, uint32_t *poly)
 {
     ui_power_on();
@@ -68,6 +94,7 @@ static int mixed_project(void)
         t->p[P_REV] = (int16_t)(33u + i);
         t->p[P_LEVEL] = (int16_t)(80u + i);
         t->step[0] = (step_t){{(uint8_t)(48u + i)}, 1, ST_NOTE, (uint8_t)(i & SF_ACCENT), 96};
+        if (i < 2u) t->step[0].hit = t->step[0].acc = 1u << DV_SNARE;
     }
     project_capture(&proj_scratch);
     int ok = proj_pack(&image, &proj_scratch) && proj_import(&decoded, &image, sizeof image);
@@ -75,7 +102,8 @@ static int mixed_project(void)
     if (ok) ok = !project_restore_runtime(&decoded);
     for (i = 0; ok && i < NPART; i++)
         ok = trk[i].eng_req == ENGINES_USED[i] && trk[i].p[P_REV] == 33 + (int32_t)i &&
-             trk[i].p[P_LEVEL] == 80 + (int32_t)i && trk[i].step[0].note[0] == 48u + i;
+             trk[i].p[P_LEVEL] == 80 + (int32_t)i && trk[i].step[0].note[0] == 48u + i &&
+             (i >= 2u || (trk[i].step[0].hit == (1u << DV_SNARE) && trk[i].step[0].acc == trk[i].step[0].hit));
     return check("all six instruments, mixer levels, sends and sequence survive save/load", ok);
 }
 
@@ -96,6 +124,7 @@ int main(void)
 {
     uint32_t voices;
     int bad = drum_choke(ENGI_TR808) + drum_choke(ENGI_TR909);
+    bad += drum_grid(ENGI_TR808) + drum_grid(ENGI_TR909);
     unsigned long long dry = poly_sound(ENGI_JUNO106, 0, 0, &voices);
     bad += check("Juno supports six sounding voices", voices == 6u && dry > 10000);
     unsigned long long wet = poly_sound(ENGI_JUNO106, 0, 2, &voices);
