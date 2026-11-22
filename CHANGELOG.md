@@ -12,6 +12,7 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   Boot shows a static, slanted `ABRAMS` bitmap wordmark, without an
   LED sweep. The emulator and About use Abrams branding; source credits remain available.
   FM6 shows an algorithm diagram with operator meters and a live envelope cursor.
+- Preset headers use the track number and a short engine label, e.g. `1. 303 SQUELCH`.
 - Retired ANIMAL (14) and VOICE (5). Older projects and presets keep their sequences and
   load the ANALOG fallback; former VOICE control locks are cleared, and legacy lyric text
   remains in project storage. New projects use PHASE and WHEEL on tracks 2 and 3.

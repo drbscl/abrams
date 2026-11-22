@@ -191,7 +191,7 @@ static int32_t roll_text(uint32_t k, int32_t x, int32_t y, const char *s, uint16
  *           state (x 22: stopped a MID square, playing a THEME triangle, counting in the accent) and the BPM large, in M
  *           (THEME; the knob turning it: the accent) from x 35, then BPM LOCK's lock and the REC mark (a dot: filled the
  *           selected track armed, a ring another)
- *   centre  what the page is of, centred on x 120 (MID): "T1 . ANALOG ACID" (the track, its engine and sound), on the
+ *   centre  what the page is of, centred on x 120 (MID): "1. 303 SQUELCH" (track, engine, sound), on the
  *           song's pages (SAVE, ARRANGE, TOOLS, GLOBAL) "P1 NAME" (the project), on FX "T1" (the accent)
  *   right   the octave ("OCT +2"), or the song row while a song plays (the disc and its number), ending at 196; the load
  *           (five bars 200..218) and the battery (222..234)
@@ -236,6 +236,23 @@ static void head_transport(void)
             cv_rect(HEAD_TR_X + k, HEAD_MID - 5 + r + k, 1 + (5 - (r < 5 ? 5 - r : r - 5)) * 7 / 5, 1, k ? T_BG : c);
 }
 static void sound_name(const track_t *t, char *b);
+static const char *head_engine_abbr(uint32_t engine)
+{
+    switch (engine) {
+    case ENGI_ANALOG: return "ANA";
+    case ENGI_DIGITAL: return "DIG";
+    case ENGI_PHASE: return "PHS";
+    case ENGI_WHEEL: return "WHL";
+    case ENGI_DRUM: return "DRX";
+    case ENGI_TB303: return "303";
+    case ENGI_TR808: return "808";
+    case ENGI_TR909: return "909";
+    case ENGI_JUNO106: return "J106";
+    case ENGI_PROPHET5: return "PRPHT";
+    default: return ENGINES[engine]->name;
+    }
+}
+
 /* the centre's words (b holds 40) and their colour */
 static uint16_t head_title(char *b)
 {
@@ -265,11 +282,14 @@ static uint16_t head_title(char *b)
         str_cpy(b + str_len(b), nm[0] ? nm : "NO NAME", 16);
         return T_MID;
     }
-    str_cpy(b + 2, " \xB7 ", 4);
-    str_cpy(b + str_len(b), trk_engp(TSEL)->name, 12);
-    sound_name(TSEL, b + str_len(b) + 1u);
-    if (b[str_len(b) + 1u])
-        b[str_len(b)] = ' ';
+    b[0] = b[1];
+    b[1] = '.';
+    b[2] = ' ';
+    str_cpy(b + 3, head_engine_abbr(trk_eng(TSEL)), 12);
+    uint32_t end = str_len(b);
+    sound_name(TSEL, b + end + 1u);
+    if (b[end + 1u])
+        b[end] = ' ';
     return T_MID;
 }
 /* a message / a layer's label at x, or centred on x 120 (x < 0), at most maxw px with its
