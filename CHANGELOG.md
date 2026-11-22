@@ -30,6 +30,12 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 - LOFI gets a handheld-inspired LCD with both knob banks and a live main-mix waveform.
 - Instrument panels and HOME overviews fill their viewport with even margins,
   giving meters, waveforms and controls more room without moving the knob cards.
+- J106 and PR5 each get eight original 90s dance presets, including garage stabs,
+  rave leads, Detroit strings, dub chords and a Reese bass. Existing preset IDs
+  and MIDI program assignments are retained.
+- GEN uses genre-matched J106 and PR5 patches for house, UK garage, techno,
+  Detroit, dub and trance, and TB-303 on the acid bass role. Explore can also
+  pick J106 and PR5. Local flash packages carry their UTC build timestamp.
 - Retired ANIMAL (14) and VOICE (5). Older projects and presets keep their sequences and
   load the ANALOG fallback; former VOICE control locks are cleared, and legacy lyric text
   remains in project storage. New projects use PHASE and WHEEL on tracks 2 and 3.

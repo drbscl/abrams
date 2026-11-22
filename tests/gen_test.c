@@ -103,6 +103,37 @@ static uint32_t hits_all(const track_t *t)
     return c;
 }
 
+static int dance_gen(void)
+{
+    static const struct { const char *style; uint8_t role, engine, preset; } cases[] = {
+        {"HOUSE", RL_PAD, ENGI_JUNO106, J106_GARAGE},
+        {"UK GARAGE", RL_BASS, ENGI_JUNO106, J106_SUB},
+        {"UK GARAGE", RL_PAD, ENGI_PROPHET5, PR5_GARAGE},
+        {"TECHNO", RL_BASS, ENGI_PROPHET5, PR5_REESE},
+        {"DETROIT", RL_PAD, ENGI_JUNO106, J106_DETROIT},
+        {"TRANCE", RL_LEAD, ENGI_PROPHET5, PR5_EURO},
+        {"ACID HOUSE", RL_BASS, ENGI_TB303, TB303_SQUELCH}
+    };
+    int ok = 1;
+    for (uint32_t i = 0; i < NELEM(cases); i++) {
+        uint32_t g = 0, found = 0;
+        while (g < NGENRE && !str_eq(GENRE[g].name, cases[i].style)) g++;
+        if (g == NGENRE) return gcheck("dance genres exist", 0);
+        for (uint32_t seed = 1; seed <= 10; seed++) {
+            gen_with(g + 1, seed, 66, 0);
+            uint32_t k = gs.trk_of[cases[i].role];
+            if (k >= NTRK || !gs.act[cases[i].role] || trk[k].eng_req != cases[i].engine ||
+                trk[k].preset != cases[i].preset) continue;
+            const preset_t *p = &ENGINES[cases[i].engine]->presets[cases[i].preset];
+            found++;
+            ok &= trk[k].p[P_ATK] == p->env[0] && trk[k].p[P_SUS] == p->env[2];
+        }
+        if (!found) printf("gen: no matching new sound for %s role %u\n", cases[i].style, cases[i].role);
+        ok &= found != 0;
+    }
+    return gcheck("dance styles select role-specific patches and keep their attack and sustain", ok);
+}
+
 int main(void)
 {
     int bad = 0;
@@ -110,6 +141,8 @@ int main(void)
     uint32_t notes_out = 0, notes_all = 0, chords_bad = 0, lead_strong = 0, lead_ct = 0, bass_changes = 0, bass_root = 0;
     uint32_t drums_many = 0, pieces = 0, kick_anchor_bad = 0, store_bad = 0, range_bad = 0, motion_bad = 0;
     uint32_t genre0 = gp.genre;                         /* (0.8.6: the power-on's GENRE, before any test turns it) */
+    gen_reset();
+    bad += dance_gen();
     gen_reset();
     /* ---- deterministic: the same settings twice, the same piece; another seed, another piece */
     {

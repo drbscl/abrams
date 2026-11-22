@@ -603,15 +603,15 @@ static const uint8_t GX_ARPS[8] = {SR_PLUCK, SR_BELL, SR_CHIP, SR_KEYS, SR_SINEK
 static const uint8_t GX_LEADS[8] = {SR_LEAD, SR_VOXLEAD, SR_CHIP, SR_HOOVER, SR_BELL, SR_PLUCK, SR_WOW, SR_ORGAN};
 static const uint8_t GX_TEX[8] = {SR_NOISE, SR_TEXTURE, SR_DRONE, SR_CHOIR, SR_PAD, SR_ORGAN, SR_BELL, SR_STRINGS};
 /* any engine on any role (the weights a role, RL_BASS .. RL_TEX; NOISE never a bass, a lead or an arp: unpitched) */
-#define GX_NENG 6u
-static const uint8_t GX_ENG[GX_NENG] = {EG_A, EG_FM, EG_PH, EG_LO, EG_WH, EG_NO};
+#define GX_NENG 8u
+static const uint8_t GX_ENG[GX_NENG] = {EG_A, EG_FM, EG_PH, EG_LO, EG_WH, EG_NO, ENGI_JUNO106, ENGI_PROPHET5};
 static const uint8_t GX_ENG_W[RL_N][GX_NENG] = {
     {0},
-    {20, 14, 14, 12, 8, 0},                            /* bass */
-    {14, 12, 12, 8, 12, 4},                            /* chords */
-    {14, 10, 12, 12, 6, 0},                            /* lead */
-    {12, 14, 14, 14, 8, 0},                            /* arp */
-    {8, 6, 8, 8, 8, 20},                               /* texture */
+    {20, 14, 14, 12, 8, 0, 5, 6},                    /* bass */
+    {14, 12, 12, 8, 12, 4, 8, 7},                    /* chords */
+    {14, 10, 12, 12, 6, 0, 6, 8},                    /* lead */
+    {12, 14, 14, 14, 8, 0, 5, 8},                    /* arp */
+    {8, 6, 8, 8, 8, 20, 5, 5},                       /* texture */
 };
 /* a track's own loop (polyrhythm: odd and irregular lengths against the piece's) and its DIV (N_DIV: 0 1/4, 1 1/8,
  * 2 1/16, 3 1/32, 4 8T, 5 16T); how often a role keeps the piece's loop, a role's DIV weights */

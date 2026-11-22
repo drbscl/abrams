@@ -204,12 +204,16 @@ static int32_t menu_document(int32_t y, int draw)
         cv_text(6, y + 2, &AF_L, "ABRAMS", T_THEME);
         cv_text(6, y + 38, &AF_S, "Firmware for the MVAVE FM-1", T_TEXT);
         cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);
-        cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
-        cv_text(6, y + 82, &AF_S, "Free, GPL-3.0-only, no warranty", T_TEXT);
+#ifdef ABRAMS_BUILD_UTC
+        cv_text(6, y + 78, &AF_S, ABRAMS_BUILD_UTC, T_MID);
+#else
+        cv_text(6, y + 78, &AF_S, __DATE__, T_MID);
+#endif
+        cv_text(6, y + 98, &AF_S, "Free, GPL-3.0-only, no warranty", T_TEXT);
     }
     {   /* (0.6.17) the audio's load since power-on (voice.c load_diag): to tell what happened when it clicked */
         char b[40], n[12];
-        y = menu_text("AUDIO LOAD", y + 110, T_THEME, draw);
+        y = menu_text("AUDIO LOAD", y + 124, T_THEME, draw);
         str_cpy(b, "NOW ", sizeof b); fmt_int(n, (int32_t)((song.cpu_q8 * 100u) >> 8)); str_cpy(b + str_len(b), n, 8);
         str_cpy(b + str_len(b), "%  PEAK ", 10); fmt_int(n, (int32_t)load_diag.peak); str_cpy(b + str_len(b), n, 8);
         str_cpy(b + str_len(b), "%", 2);

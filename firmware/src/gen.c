@@ -1366,6 +1366,63 @@ static const uint8_t GENVF[RL_N][2] = {{0, 0}, {6, 20}, {4, 14}, {6, 18}, {8, 24
  * recipe's (no range); their weights */
 static const uint8_t GENV[3][8] = {{0, 6, 55, 76, 12, 58, 55, 72}, {38, 62, 70, 88, 55, 90, 66, 90}, {2, 14, 62, 84, 60, 88, 64, 86}};
 static const uint8_t GENV_LW[4] = {45, 15, 25, 15}, GENV_AW[4] = {60, 8, 17, 15};
+/* Use complete patches for these roles: generic recipe envelopes would turn
+ * short garage stabs into held chords and flatten the character of the leads. */
+typedef struct { uint8_t engine, preset; } gpatch_t;
+static gpatch_t gen_dance_patch(uint32_t role, uint32_t recipe)
+{
+    static const gpatch_t house[RL_N] = {
+        [RL_PAD] = {ENGI_JUNO106, J106_GARAGE}, [RL_ARP] = {ENGI_PROPHET5, PR5_GLASS}
+    };
+    static const gpatch_t garage[RL_N] = {
+        [RL_BASS] = {ENGI_JUNO106, J106_SUB}, [RL_PAD] = {ENGI_PROPHET5, PR5_GARAGE},
+        [RL_LEAD] = {ENGI_JUNO106, J106_RAVE}
+    };
+    static const gpatch_t techno[RL_N] = {
+        [RL_BASS] = {ENGI_PROPHET5, PR5_REESE}, [RL_PAD] = {ENGI_PROPHET5, PR5_WAREHOUSE},
+        [RL_ARP] = {ENGI_PROPHET5, PR5_CIRCUIT}
+    };
+    static const gpatch_t detroit[RL_N] = {
+        [RL_PAD] = {ENGI_JUNO106, J106_DETROIT}, [RL_TEX] = {ENGI_PROPHET5, PR5_ORBIT}
+    };
+    static const gpatch_t dub[RL_N] = {
+        [RL_PAD] = {ENGI_JUNO106, J106_DUB}
+    };
+    static const gpatch_t trance[RL_N] = {
+        [RL_PAD] = {ENGI_JUNO106, J106_SHIMMER}, [RL_LEAD] = {ENGI_PROPHET5, PR5_EURO},
+        [RL_ARP] = {ENGI_JUNO106, J106_EURO}
+    };
+    const gpatch_t *bank = 0;
+    if (gx.eng == ENGI_JUNO106 || gx.eng == ENGI_PROPHET5) {
+        /* Explore keeps the engine it drew, but gives it a role-appropriate sound. */
+        static const uint8_t j[RL_N] = {[RL_BASS] = J106_SUB, [RL_PAD] = J106_GARAGE,
+            [RL_LEAD] = J106_HOOVER, [RL_ARP] = J106_RAVE, [RL_TEX] = J106_SHIMMER};
+        static const uint8_t p[RL_N] = {[RL_BASS] = PR5_REESE, [RL_PAD] = PR5_DUB,
+            [RL_LEAD] = PR5_EURO, [RL_ARP] = PR5_CIRCUIT, [RL_TEX] = PR5_ORBIT};
+        return (gpatch_t){(uint8_t)gx.eng, gx.eng == ENGI_JUNO106 ? j[role] : p[role]};
+    }
+    if (gx.on || gx.eng >= 0 || gs.gi >= NGENRE) return (gpatch_t){0};
+    if (role == RL_BASS && recipe == SR_ACID)
+        return (gpatch_t){ENGI_TB303, gch(70) ? TB303_SQUELCH : 0};
+    const ggenre_t *style = &GENRE[gs.gi];
+    switch (style->drum) {
+    case DM_HOUSE: case DM_DEEP: bank = house; break;
+    case DM_UKG: bank = garage; break;
+    case DM_TECHNO: case DM_HYPNO: bank = techno; break;
+    case DM_HARD:
+        if (role == RL_LEAD && gch(65)) return (gpatch_t){ENGI_JUNO106, J106_HOOVER};
+        bank = techno;
+        break;
+    case DM_DETROIT: bank = detroit; break;
+    case DM_DUBTECH:
+        if (role == RL_PAD && gch(35)) return (gpatch_t){ENGI_PROPHET5, PR5_DUB};
+        bank = dub;
+        break;
+    case DM_TECHHOUSE: bank = style->pads == CS_TRANCE ? trance : house; break;
+    }
+    return bank && bank[role].engine && gch(70) ? bank[role] : (gpatch_t){0};
+}
+
 static void gen_sound(track_t *t, uint32_t role, uint32_t ri)
 {
     const grecipe_t *r = &RECIPE[ri];
@@ -1373,6 +1430,13 @@ static void gen_sound(track_t *t, uint32_t role, uint32_t ri)
     uint32_t e = r->eng[gpickw(EW, 3)], i, k, n, nm = 0, na = 0;
     uint8_t m[32], w[32], any[32];
     const engine_t *en;
+    const gpatch_t patch = gen_dance_patch(role, ri);
+    if (patch.engine) {
+        if (gs.nsnd < NTRK) gs.snd[gs.nsnd++] = (uint16_t)(patch.engine << 8 | patch.preset);
+        set_engine_of(t, patch.engine);
+        apply_preset_to(t, patch.preset);
+        return;
+    }
     if (gx.eng >= 0) e = (uint32_t)gx.eng;              /* (0.8.6) EXPLORE: any engine (gx_engine) */
     if (e == ENGI_FM6 && gs.fm6 >= 2u) e = r->eng[0] == ENGI_FM6 ? EG_A : r->eng[0];
     gs.fm6 += e == ENGI_FM6;

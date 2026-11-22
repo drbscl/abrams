@@ -3,11 +3,12 @@
  * Behavioural reference: Robin Schmidt's Open303, via X0X bass303.c. */
 
 static const char *const TB303_WAVES[] = {"SAW", "SQR"};
+enum { TB303_SQUELCH = 3 };
 static const preset_t TB303_PRESETS[] = {
     {"ACID SAW",    {0, 53, 96, 100, 58, 96, 38, 0}, {0, 70, 114, 22}, 0, 1 | TAG(BASS), PAT(1)},
     {"HOLLOW ACID", {1, 43, 80,  84, 66, 79, 29, 0}, {0, 78, 111, 26}, 0, 1 | TAG(BASS), PAT(1)},
     {"LOW RUBBER",  {0, 30, 56,  88, 90, 52, 18, 8}, {0, 92, 120, 27}, 0, 1 | TAG(BASS), PAT(8)},
-    {"SQUELCH",    {0, 44, 123, 86, 48, 127, 20, 0}, {0, 70, 114, 18}, 0, 1 | TAG(BASS), PAT(1)},
+    [TB303_SQUELCH] = {"SQUELCH", {0, 44, 123, 86, 48, 127, 20, 0}, {0, 70, 114, 18}, 0, 1 | TAG(BASS), PAT(1)},
 };
 
 static void tb303_note_on(track_t *t, voice_t *v)

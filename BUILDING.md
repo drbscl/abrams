@@ -113,6 +113,9 @@ does the same for the cost files.
 Use the web installer in Chrome or Edge:
 <https://juanjiant-bit.github.io/JIANT/webapp/installer/>. It installs the released package (the file names keep
 Felucca's, `felucca.bin` / `felucca.fwsc`: JIANT is built on it).
+Local builds print the UTC build timestamp, embed it in **MENU → ABOUT**, and
+save it beside the package as `build/felucca.fwsc.timestamp`. Set
+`SOURCE_DATE_EPOCH` to pin the timestamp for a reproducible build.
 
 From the command line (needs `pip3 install mido python-rtmidi`):
 
