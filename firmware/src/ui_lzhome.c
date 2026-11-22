@@ -18,6 +18,42 @@ static int home_off_flash(uint32_t c)
     return at && (fm1_ms | 1u) - at < 180u;
 }
 
+/* Swap only completed windows. A silent audio block leaves its pre-cleared
+ * slots untouched; hashing the samples keeps idle tiles from redrawing. */
+static struct {
+    uint32_t ms, sig;
+    uint8_t display, pending;
+} home_wave;
+
+static uint32_t home_read_wave(void)
+{
+    uint32_t now = fm1_ms;
+    if ((ui_prefs & PREF_ANIM_OFF) || graph_h() < 100u) {
+        home_wave.display = 0;
+        return 0;
+    }
+    if (now - home_wave.ms > 96u)
+        home_wave.display = 0;
+    if (now - home_wave.ms >= HM_SAMPLE_MS && !track_wave_request) {
+        uint32_t bank = home_wave.pending;
+        if (bank && now - home_wave.ms <= 96u) {
+            uint32_t hash = 2166136261u;
+            for (uint32_t c = 0; c < NTRK; c++)
+                if (!home_track_off(c))
+                    for (uint32_t i = 0; i < TRACK_WAVE_N; i++)
+                        hash = (hash ^ (uint16_t)track_wave[bank - 1u][c][i]) * 16777619u;
+            home_wave.display = (uint8_t)bank;
+            home_wave.sig = hash;
+        }
+        bank = bank == 1u ? 2u : 1u;
+        memset(track_wave[bank - 1u], 0, sizeof track_wave[0]);
+        home_wave.ms = now;
+        home_wave.pending = (uint8_t)bank;
+        track_wave_request = (uint8_t)bank;
+    }
+    return home_wave.display ? home_wave.sig : 0;
+}
+
 /* Track peaks accumulate in the mixer. Consume them at a fixed cadence and let
  * the meter fall in whole segments, independent of the UI redraw rate. */
 static void home_read_meters(void)
@@ -78,7 +114,7 @@ static uint32_t home_graph_sig(uint32_t h)
             if (!set && home_off_flash(c)) state |= 1u << 16;
             h = (h ^ state) * 16777619u;
         }
-        return set ? (h ^ routes_count() ^ (uint32_t)mac_latch << 8) * 16777619u : h;
+        return set ? (h ^ routes_count() ^ (uint32_t)mac_latch << 8) * 16777619u : h ^ home_read_wave();
     }
 
     h = (h ^ (ui.hot_t ? ui.hot_col + 1u : 0u)) * 16777619u;
@@ -108,6 +144,39 @@ static uint32_t home_graph_sig(uint32_t h)
 
 enum { HM_X = PANEL_INSET, HM_W = 110, HM_DX = 114, HM_GAP = 4 };
 
+static void home_draw_wave(uint32_t c, int32_t x, int32_t cy, int32_t amp, uint16_t ink)
+{
+    int32_t peak = 128;
+    uint32_t start = 0;
+    const int32_t width = HM_W - 12;
+    const uint32_t span = 48;
+    if (!home_wave.display) {
+        cv_rect(x, cy, width, 1, T_LINE);
+        return;
+    }
+    const int16_t *s = track_wave[home_wave.display - 1u][c];
+    for (uint32_t i = 0; i < TRACK_WAVE_N; i++) {
+        int32_t a = s[i] < 0 ? -s[i] : s[i];
+        if (a > peak) peak = a;
+    }
+    if (peak == 128) {
+        cv_rect(x, cy, width, 1, T_LINE);
+        return;
+    }
+    for (uint32_t i = 1; i < TRACK_WAVE_N - span; i++)
+        if (s[i - 1u] <= 0 && s[i] > peak / 8) {
+            start = i;
+            break;
+        }
+    int32_t py = cy - s[start] * amp / peak;
+    for (uint32_t i = 1; i < span; i++) {
+        int32_t yy = cy - s[start + i] * amp / peak;
+        cv_line_t(x + (int32_t)(i - 1u) * (width - 1) / (int32_t)(span - 1u), py,
+                  x + (int32_t)i * (width - 1) / (int32_t)(span - 1u), yy, ink, 1);
+        py = yy;
+    }
+}
+
 /* Choose row pitch and split any rounding remainder between the edges. */
 static int32_t home_rows(int32_t *top, int32_t rows)
 {
@@ -130,7 +199,9 @@ static void graph_eco(void)
     }
     for (c = 0; c < NTRK; c++) {
         int32_t x = HM_X + (int32_t)(c % 2u) * HM_DX, y = y0 + (int32_t)(c / 2u) * h;
-        int32_t label_y = y + (h - HM_GAP - 12) / 2 - AF_X_CAP_Y;
+        int32_t wave = !macros && h >= 30 && !(ui_prefs & PREF_ANIM_OFF);
+        int32_t label_y = y + (wave ? 4 : (h - HM_GAP - 12) / 2) - AF_X_CAP_Y;
+        int32_t meter_y = wave ? y + h - HM_GAP - 5 : label_y + AF_X_CAP_Y + 9;
         int off = home_track_off(c), sel = c == song.sel, clip = !off && home_meter.clip[c];
         uint32_t engine = trk_eng(&trk[c]);
         char name[20] = {(char)('1' + c), '.', ' ', '\0'};
@@ -152,8 +223,12 @@ static void graph_eco(void)
             cv_text_r(x + HM_W - 6, label_y, &AF_X, status,
                       clip ? T_REC : mut_flash[c] && !off ? T_ACCENT : T_DIM, T_RAISE);
         }
+        if (wave && !off) {
+            int32_t top = y + 14, bottom = meter_y - 3;
+            home_draw_wave(c, x + 6, (top + bottom) / 2, (bottom - top) / 2, sel ? T_THEME : T_TEXT);
+        }
         for (k = 0; k < HM_SEGMENTS; k++)
-            cv_rect(x + 6 + (int32_t)k * 12, label_y + AF_X_CAP_Y + 9, 11, 2,
+            cv_rect(x + 6 + (int32_t)k * 12, meter_y, 11, 2,
                     !off && k < home_meter.level[c] ? (k == HM_SEGMENTS - 1 && clip ? T_REC : T_THEME) : T_LINE);
     }
 }

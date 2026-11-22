@@ -13,7 +13,7 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   LED sweep. The emulator and About use Abrams branding; source credits remain available.
   FM6 shows an algorithm diagram with operator meters and a live envelope cursor.
 - Preset headers use the track number and a short engine label, e.g. `1. 303 SQUELCH`.
-- The DR-808, DR-909, TB-303, J106, and PR5 editors use original
+- The DR-808, DR-909, BL-303, J106, and PR5 editors use original
   hardware-inspired panels. Both banks remain visible, with the active four
   knobs marked. J106 and PR5 use those labels throughout the firmware and web editor.
 - PR5 shows the full Poly-Mod destination name on the panel and knob card.
@@ -34,18 +34,19 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   rave leads, Detroit strings, dub chords and a Reese bass. Existing preset IDs
   and MIDI program assignments are retained.
 - GEN uses genre-matched J106 and PR5 patches for house, UK garage, techno,
-  Detroit, dub and trance, and TB-303 on the acid bass role. Explore can also
+  Detroit, dub and trance, and BL-303 on the acid bass role. Explore can also
   pick J106 and PR5. Local flash packages carry their UTC build timestamp.
 - Notes aimed at a disabled track no longer raise warnings. Only that track's
   `OFF` badge flashes red in HOME → TRACKS.
+- HOME → TRACKS shows each synth's live dry waveform above its level meter.
 - Retired ANIMAL (14) and VOICE (5). Older projects and presets keep their sequences and
   load the ANALOG fallback; former VOICE control locks are cleared, and legacy lyric text
   remains in project storage. New projects use PHASE and WHEEL on tracks 2 and 3.
-- Added a monophonic TB-303 model with original presets, sequencer slide and accent,
+- Added the monophonic BL-303 (Bassline 303) model with original presets, sequencer slide and accent,
   and a dedicated edit panel.
-- Added **SQUELCH**, a high-resonance TB-303 saw preset with a fast filter sweep,
+- Added **SQUELCH**, a high-resonance BL-303 saw preset with a fast filter sweep,
   strong accents, and the existing slide-and-accent **ACID** phrase suggested.
-- TB-303 held notes now decay at the VCA, and accent changes the attack and
+- BL-303 held notes now decay at the VCA, and accent changes the attack and
   filter sweep without leaving a permanent boost on the held note.
 - Switching instruments clears the old engine's voice state before the new sound plays,
   including when switching rapidly or during a parameter fade.

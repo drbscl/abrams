@@ -136,7 +136,7 @@ check("a fresh instance with the kept sectors has it; one without does not",
 // A held MIDI note through the actual emulator audio path, not a short stab.
 const acid = await device(null);
 acid.render(500);
-acid.ex.web_test_heavy();                              // TB-303 on MIDI channel 3
+acid.ex.web_test_heavy();                              // BL-303 on MIDI channel 3
 acid.ex.web_mix_skip(63 ^ (1 << 2));
 acid.ex.web_midi(0x92, 48, 127);
 acid.rec = true;
@@ -149,7 +149,7 @@ function acidRms(from, to) {
   return Math.sqrt(sum / (hi - lo));
 }
 const earlyAcid = acidRms(130, 260), lateAcid = acidRms(1730, 1860);
-check(`held TB-303 accent decays (RMS ${earlyAcid.toFixed(4)} → ${lateAcid.toFixed(4)})`,
+check(`held BL-303 accent decays (RMS ${earlyAcid.toFixed(4)} → ${lateAcid.toFixed(4)})`,
       earlyAcid > 0.003 && lateAcid > earlyAcid * 0.1 && lateAcid < earlyAcid * 0.5 && acid.peak < 0.99);
 
 // ---- deterministic: the same gestures, the same samples
@@ -166,7 +166,7 @@ async function song(skip = 0) {
 const s1 = await song(), s2 = await song();
 check(`the six-engine song plays (peak ${s1.peak.toFixed(3)}), with headroom and repeatable audio`,
       s1.peak > 0.05 && s1.peak < 0.99 && s1.sig === s2.sig);
-for (const [i, name] of ["DR-808", "DR-909", "TB-303", "J106", "PR5", "FM6"].entries()) {
+for (const [i, name] of ["DR-808", "DR-909", "BL-303", "J106", "PR5", "FM6"].entries()) {
   const stem = await song(63 ^ (1 << i));
   check(`${name} plays in its own stem while the other tracks continue running`, stem.peak > 0.002 && stem.sig !== s1.sig);
 }

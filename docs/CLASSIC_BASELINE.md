@@ -28,11 +28,11 @@ The measured unchanged app SHA-256 was `8bb14f4575ba816c0de131c21535b57741c30e6f
 Jiant's six parts already select engines independently. Projects and user presets persist numeric engine IDs;
 reserve `5` (VOICE) and `14` (ANIMAL) when retiring them and use the existing retired-engine restore path.
 ID `15` is reserved for preferences and calibration in `favorites.factory[15]`.
-IDs `16` through `20` are TB-303, DR-808, DR-909, J106 and PR5.
+IDs `16` through `20` are BL-303, DR-808, DR-909, J106 and PR5.
 Their preset stars use the last byte of retired rows, beyond the old factory
 banks, without changing the PER4 layout.
 
-The six-engine emulator workload plays DR-808, DR-909, TB-303, J106,
+The six-engine emulator workload plays DR-808, DR-909, BL-303, J106,
 PR5 and FM6 with mixer levels and sends. Its mixed output matched the
 native build bit for bit for 88,200 frames, and each isolated stem produced
 audio. Use `tests/run_tests.sh` to reproduce the software checks. The models

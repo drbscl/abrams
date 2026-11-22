@@ -207,7 +207,7 @@ static int engine_switch_audio(void)
     unsigned long long sum = 0;
     for (uint32_t i = 0; i < NELEM(idle); i++)
         sum += (uint32_t)abs(idle[i]);
-    return check("TB-303 sounds the same switching from a ringing DR-808 kick or a silent kit",
+    return check("BL-303 sounds the same switching from a ringing DR-808 kick or a silent kit",
                  sum > 10000 && !memcmp(idle, playing, sizeof idle));
 }
 

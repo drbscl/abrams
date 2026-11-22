@@ -5551,7 +5551,7 @@ static int test_fm4_retired(void)
                  eng_step(ENGI_DRUM, -1) == ENGI_PROPHET5 && eng_step(ENGI_NOISE, 1) == ENGI_TB303);
     {
         static const char *const ORDER[] = {"DRUM", "DR-808", "DR-909", "LOFI", "ANALOG", "FM6",
-                                          "PHASE", "WHEEL", "NOISE", "TB-303", "J106", "PR5"};
+                                          "PHASE", "WHEEL", "NOISE", "BL-303", "J106", "PR5"};
         uint32_t last = 0xFFu, r = 0, n = 0;
         ok = NENG_SHOWN == NELEM(ORDER);
         for (i = 0; ok && i < NENG_SHOWN; i++)
@@ -12066,7 +12066,7 @@ static int test_power_on_099(void)
 static int test_engine_order_099(void)
 {
     static const char *const IDX[NENGINES] = {"ANALOG", 0, "PHASE", "LOFI", "-", "-", "-", "WHEEL", "-", "-", "DRUM",
-                                              "NOISE", "FM6", "-", "-", "-", "TB-303", "DR-808", "DR-909",
+                                              "NOISE", "FM6", "-", "-", "-", "BL-303", "DR-808", "DR-909",
                                               "J106", "PR5"};
     int bad = 0, ok = 1;
     uint32_t i, e, k, n, all, seen = 0;

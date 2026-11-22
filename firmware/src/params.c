@@ -73,7 +73,7 @@ static const char *const N_MDST[] = {"OFF", "PITCH", "CUT", "SHP", "AMP", "PAN",
                                                          * globals (DELAY TIME FDBK TONE MIX, REVERB SIZE DAMP, CHORUS RATE
                                                          * DEPTH): mod.c macro_master, fx.c GFX() */
 static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-", "PHASE", "LOFI", "-", "-", "-", "WHEEL", "-", "-",
-                                       "DRUM", "NOISE", "FM6", "-", "-", "-", "TB-303", "DR-808", "DR-909",
+                                       "DRUM", "NOISE", "FM6", "-", "-", "-", "BL-303", "DR-808", "DR-909",
                                        "J106", "PR5"};
 _Static_assert(NELEM(N_ENGNAME) == NENGINES, "editor engine names match stored engine count");
 

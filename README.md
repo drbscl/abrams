@@ -1,7 +1,7 @@
 # Abrams
 
 Abrams is a fork of JIANT for the M-VAVE FM-1, based on the Jiant Classic v0.1 specification.
-Abrams adds DR-808, DR-909, TB-303, J106 and PR5 alongside FM6
+Abrams adds DR-808, DR-909, BL-303, J106 and PR5 alongside FM6
 and the other retained JIANT engines. The six tracks can select instruments independently.
 ANIMAL and VOICE sounds from older projects load as ANALOG.
 Use **ALGORITHM** to choose a track, hold **EDIT** and turn **PRESETS** to jump between

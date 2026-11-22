@@ -16,7 +16,7 @@ attribution and origin terms, including in-device credits where applicable.
 
 ## Integrated engines
 
-- **TB-303:** `firmware/src/eng_tb303.c` is an original Abrams fixed-point model
+- **BL-303:** `firmware/src/eng_tb303.c` is an original Abrams fixed-point model
   using inherited Jiant primitives. [X0X `512c0da`](https://github.com/charlesvestal/fm1-x0x/tree/512c0daaf25f82c5b70e9eceee195864e7da378c)
   (`firmware/src/dsp/bass303.c`) and Robin Schmidt’s Open303 model (as used in
   [schwung-303 `1c8e203`](https://github.com/charlesvestal/schwung-303/tree/1c8e20381c1f23cbe20c618f248ac173b72d913e))

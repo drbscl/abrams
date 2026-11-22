@@ -1706,7 +1706,7 @@ function makeMockDevice(opt = {}) {
         P("WOOD", [0, 0, -15, 0, 0, 0, 0, 5], [0, 0, 127, 0], 0, 3)] },
     gone, gone,                        /* 13 SLICE, 14 ANIMAL */
     gone,                              /* 15 settings row */
-    { name: "TB-303", titles: ["ACID", "SHAPE"], edit: [
+    { name: "BL-303", titles: ["ACID", "SHAPE"], edit: [
         E("WAVE", ["SAW", "SQR"], 0), D("CUT", F.CUTOFF, 0, 127, 53), D("RES", F.PCT, 0, 127, 96),
         D("ENV MOD", F.PCT, 0, 127, 100), D("DECAY", F.PCT, 0, 127, 58), D("ACCENT", F.PCT, 0, 127, 96),
         D("DRIVE", F.PCT, 0, 127, 38), D("KEY TRK", F.PCT, 0, 127, 0)],
@@ -2428,7 +2428,7 @@ function enumShown(d) {
 /* Engine names and numeric IDs come from INFO. Keep the upstream display order for older devices that still report
    VOICE, ANIMAL, and the other upstream engines; Abrams reports retired IDs as "-", omitted from its lists. */
 const ENGINE_ORDER = ["DRUM", "DR-808", "TR-808", "DR-909", "TR-909", "VOICE", "ANIMAL", "LOFI", "ANALOG",
-  "FM6", "PHASE", "WHEEL", "NOISE", "TB-303", "J106", "PR5", "STRING", "ADD", "INPUT", "SAMPLE", "DIGITAL"];
+  "FM6", "PHASE", "WHEEL", "NOISE", "BL-303", "J106", "PR5", "STRING", "ADD", "INPUT", "SAMPLE", "DIGITAL"];
 function engineOrder(names) {
   const rank = (n) => { const k = ENGINE_ORDER.indexOf(n); return k < 0 ? ENGINE_ORDER.length : k; };
   return (names || []).map((n, i) => i).filter((i) => names[i] !== "-")

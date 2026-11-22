@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Abrams TB-303 model. Original fixed-point implementation using Jiant DSP primitives.
+/* Abrams BL-303 model. Original fixed-point implementation using Jiant DSP primitives.
  * Behavioural reference: Robin Schmidt's Open303, via X0X bass303.c. */
 
 static const char *const TB303_WAVES[] = {"SAW", "SQR"};
@@ -73,7 +73,7 @@ static void tb303_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 }
 
 static const engine_t ENG_TB303 = {
-    .name = "TB-303",
+    .name = "BL-303",
     .page_title = {"ACID", "SHAPE"},
     .edit = {
         {"WAVE", F_ENUM, 0, 1, 0, TB303_WAVES, 0},

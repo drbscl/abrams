@@ -1199,6 +1199,32 @@ static void rev_clear(void)
 static int32_t part_buf[CTL];                            /* a part's block (mix_part); the fade of a model change */
 static int32_t c1_buf[CTL];                              /* (0.6.71) the second core's part_buf (mix_part) */
 
+/* UI requests one dry per-track window at a time. The mixer fills the bank
+ * the UI isn't displaying, publishing it only after both cores finish. */
+enum { TRACK_WAVE_N = 64, TRACK_WAVE_STRIDE = 8, TRACK_WAVE_SPAN = TRACK_WAVE_N * TRACK_WAVE_STRIDE };
+static int16_t track_wave[2][NTRK][TRACK_WAVE_N] __attribute__((section(".pool")));
+static volatile uint8_t track_wave_request;                   /* 0 idle, 1/2 bank */
+static uint32_t track_wave_pos;
+
+static __attribute__((noinline)) void track_wave_sample(uint32_t bank, uint32_t track, const int32_t *b,
+                                                        uint32_t n, int32_t lq, int32_t dl)
+{
+    uint32_t pos = track_wave_pos;
+    int16_t *wave = track_wave[bank - 1u][track];
+    for (uint32_t i = -pos & (TRACK_WAVE_STRIDE - 1u); i < n && pos + i < TRACK_WAVE_SPAN; i += TRACK_WAVE_STRIDE) {
+        int32_t x = ((b[i] >> 2) * ((lq + (int32_t)i * dl) >> 8)) >> 10;
+        wave[(pos + i) / TRACK_WAVE_STRIDE] = (int16_t)clamp(x, -32768, 32767);
+    }
+}
+
+static inline void track_wave_advance(uint32_t n)
+{
+    if (track_wave_request && (track_wave_pos += n) >= TRACK_WAVE_SPAN) {
+        track_wave_pos = 0;
+        track_wave_request = 0;
+    }
+}
+
 /* (0.5.1) the chorus ensemble: three taps of buf (written at w), the LFO phase ph a third apart each, base delays
  * 300 / 420 / 540 samples plus the sweep (depth Q8); returns the middle (Q15 x2 at unity), *sd the left - right */
 static inline int32_t cho_tap(const int16_t *buf, uint32_t w, int32_t r)
@@ -1988,6 +2014,8 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
                 mod_end(t);
             return;
         }
+        uint32_t wave = track_wave_request;
+        if (wave) track_wave_sample(wave, ti, b, n, lq, dl);
         int32_t lq0 = lq, gl0 = gl, gr0 = gr;           /* (0.7.5: uin_mix, the same ramps) */
         if (dx_xon && ENGINES[t->engine] == &ENG_DRUM)  /* (0.6.48) IMAGE, SENDs: from the same ramps as below */
         {
@@ -2467,6 +2495,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
 #ifndef FX_HUSH_OFF                                     /* (tests/hush_test.c: the reference without it) */
     if (!perf && mix_hush()) {                          /* (0.9.16) all at rest: nothing rendered (above) */
         mix_silent(out, n, t0);
+        track_wave_advance(n);
         return;
     }
 #endif
@@ -2500,6 +2529,7 @@ static __attribute__((noinline)) void mix_block(int32_t *out, uint32_t n)   /* (
                 fx_wet[i] = fx_sl[i] = fx_sr[i] = 0;
         }
     }
+    track_wave_advance(n);
     t1 = MC_TICKS();                                    /* (PROFILE: the parts done, the FX layer .. CLIP next) */
     if (fx_bad)
         fx_trip(c1j, n);
