@@ -1203,7 +1203,7 @@ static int32_t c1_buf[CTL];                              /* (0.6.71) the second 
  * the UI isn't displaying, publishing it only after both cores finish. */
 enum { TRACK_WAVE_N = 64, TRACK_WAVE_STRIDE = 8, TRACK_WAVE_SPAN = TRACK_WAVE_N * TRACK_WAVE_STRIDE };
 static int16_t track_wave[2][NTRK][TRACK_WAVE_N] __attribute__((section(".pool")));
-static volatile uint8_t track_wave_request;                   /* 0 idle, 1/2 bank */
+static volatile uint8_t track_wave_request;                   /* 0 idle; bank + 1 in the low bits, track mask above */
 static uint32_t track_wave_pos;
 
 static __attribute__((noinline)) void track_wave_sample(uint32_t bank, uint32_t track, const int32_t *b,
@@ -2015,7 +2015,7 @@ static inline __attribute__((always_inline)) void mix_part(track_t *t, uint32_t 
             return;
         }
         uint32_t wave = track_wave_request;
-        if (wave) track_wave_sample(wave, ti, b, n, lq, dl);
+        if ((wave >> 2 >> ti) & 1u) track_wave_sample(wave & 3u, ti, b, n, lq, dl);
         int32_t lq0 = lq, gl0 = gl, gr0 = gr;           /* (0.7.5: uin_mix, the same ramps) */
         if (dx_xon && ENGINES[t->engine] == &ENG_DRUM)  /* (0.6.48) IMAGE, SENDs: from the same ramps as below */
         {

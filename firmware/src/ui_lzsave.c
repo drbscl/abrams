@@ -11,10 +11,8 @@
  *            others half; the music's: NOW), ARRANGE and the song's rows as chips ("A16"; a scene: a dot; ARRANGE's
  *            row picked full and framed), the song as a strip (its rows by their bars, the one picked full; playing:
  *            a TEXT line where it is) and its length and END under it.
- *   SOUND    the track's being (its engine's species, its HOME knobs, moving with its sound) with the track and its
- *            sound under it; USER: the 32 slots (4 x 8; a stored one its engine's being small and its name, the one
- *            picked TINT with a THEME frame); PRESETS: the sounds around the one loaded (TINT), their engine at the
- *            right, a favourite's star.
+ *   SOUND    the selected track's patch and dry waveform; USER shows engine tags and names for saved slots;
+ *            PRESETS lists sounds around the one loaded, with engine tags and favorite markers.
  * The other projects' sections and names come from their flash headers (project.c lib_scan), one project a frame,
  * cached here until a project is written, loaded or renamed (lib_gen). */
 /* a section's chip colour: stored, its colour (half: mixed with BG); empty: BG */
@@ -145,76 +143,76 @@ static void graph_proj(int ar)
     cv_text_r(236, 128, &AF_X, n ? b : "NO ROWS: OCT+ ADDS ONE", ar && ui.song_row >= song_end_row() ? T_THEME : T_DIM,
               T_SURF);
 }
-/* a being small at (cx, cy) radius r (px): engine e's species, its outline in heat c; 24 vertices (bg_outline's form,
- * its spikes and lobes, at a slot's size: a quarter of the lines) */
-static void lz_mini_being(uint32_t e, int32_t cx, int32_t cy, int32_t r, uint16_t c)
+/* Colors and trim echo the instrument panels without shrinking their controls. */
+#define PATCH_RGB(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
+static void lz_patch_card(void)
 {
-    const genome_t *g = &GENOME[EGEN[e % NENGINES]];
-    int32_t i, px = 0, py = 0, R = r * 16, k = g->k0 + g->kk / 2;
-    for (i = 0; i <= 24; i++) {
-        uint32_t th = (uint32_t)(i % 24) * 65536u / 24u;
-        int32_t rr = R + ((R * 90 >> 8) * (9175 * bg_sin((uint32_t)g->lob * th) >> 15) >> 15), x, y, c2, p, n;
-        c2 = bg_sin(((uint32_t)k * th >> 1) + (uint32_t)g->tw * 3000u + 0x4000u);
-        p = c2 > 0 ? c2 : 0;
-        for (n = 1; n < g->sh; n++)
-            p = (p * c2) >> 15;
-        if (p < 0) p = 0;
-        rr += ((R * 110 >> 8) * p >> 15) * 26 >> 4;
-        x = cx * 16 + ((rr * bg_sin(th + 0x4000u) >> 15) * g->ax >> 4);
-        y = cy * 16 + (rr * bg_sin(th) >> 15);
-        if (i)
-            og_line(px, py, x, y, c);
-        px = x;
-        py = y;
+    static const uint16_t finish[NENGINES][2] = {
+        [ENGI_ANALOG] = {PATCH_RGB(118, 71, 45), PATCH_RGB(233, 151, 65)},
+        [ENGI_PHASE] = {PATCH_RGB(61, 50, 43), PATCH_RGB(221, 137, 78)},
+        [ENGI_LOFI] = {PATCH_RGB(131, 36, 78), PATCH_RGB(190, 207, 124)},
+        [ENGI_WHEEL] = {PATCH_RGB(104, 65, 40), PATCH_RGB(234, 174, 87)},
+        [ENGI_DRUM] = {PATCH_RGB(118, 45, 48), PATCH_RGB(255, 123, 100)},
+        [ENGI_NOISE] = {PATCH_RGB(103, 102, 96), PATCH_RGB(198, 216, 161)},
+        [ENGI_FM6] = {PATCH_RGB(70, 103, 74), PATCH_RGB(169, 220, 151)},
+        [ENGI_TB303] = {PATCH_RGB(132, 136, 140), PATCH_RGB(245, 152, 154)},
+        [ENGI_TR808] = {PATCH_RGB(70, 73, 77), PATCH_RGB(242, 158, 80)},
+        [ENGI_TR909] = {PATCH_RGB(132, 136, 140), PATCH_RGB(255, 207, 167)},
+        [ENGI_JUNO106] = {PATCH_RGB(54, 76, 104), PATCH_RGB(109, 183, 224)},
+        [ENGI_PROPHET5] = {PATCH_RGB(114, 69, 42), PATCH_RGB(245, 229, 188)},
+    };
+    uint32_t e = trk_eng(TSEL);
+    uint16_t trim = finish[e][0], ink = finish[e][1];
+    uint16_t face = T_RAISE, screen = T_BG;
+    if (e == ENGI_LOFI && !ux.mono && settings.palette != UI_BW_INDEX) {
+        screen = ink;
+        ink = PATCH_RGB(36, 56, 36);
     }
+    if (ux.mono || settings.palette == UI_BW_INDEX || !trim) {
+        trim = T_LINE;
+        ink = T_THEME;
+    }
+    cv_rect(4, 2, 78, 134, face);
+    cv_rect(4, 2, 78, 3, trim);
+    cv_text_in(4, 8 + CAP_IN(S, 24), 78, &AF_S, e == ENGI_DRUM ? "DRUM-X" : ENGINES[e]->name, T_TEXT, face);
+    cv_rect(9, 34, 68, 49, trim);
+    cv_rect(11, 36, 64, 45, screen);
+    draw_track_wave(song.sel, 14, 58, 58, 19, ink, ux_mix(screen, ink, 30));
+    char label[] = "TRACK 1", name[20];
+    label[6] += (char)song.sel;
+    cv_text_in(4, 93 - AF_X_CAP_Y, 78, &AF_X, label, T_MID, face);
+    sound_name(TSEL, name);
+    cv_text_in(7, 108 - AF_X_CAP_Y, 72, &AF_X, name, T_TEXT, face);
 }
-/* SOUND: the track's being (as an engine page's: its HOME knobs, alive with its sound), the track and its sound */
-static void lz_track_being(void)
-{
-    static uint32_t tm, f0;
-    const track_t *t = TSEL;
-    const genome_t *g = &GENOME[EGEN[trk_eng(t)]];
-    int32_t en = bg_energy();
-    bfeat_t f;
-    char b[20];
-    bg_feat(t, g, trk_engp(t)->knob, &f);
-    bg_excite(&f, en, 2);
-    if (en > 2) tm += (ui.frame - f0) * (uint32_t)(160 + en * 3);
-    f0 = ui.frame;
-    being_lines(g, &f, 42 * 16, 40 * 16, (8 * 16) * (256 + en / 3) / 256, en, tm);   /* (its spikes inside 4 .. 82) */
-    b[0] = 'T'; b[1] = (char)('1' + song.sel % NTRK); b[2] = 0;
-    GFX_HOOK_ALIGN(4, 0, 82, 0, AL_H | AL_PASS, "sound track centred");
-    cv_text_in(4, 85, 78, &AF_X, b, T_THEME, T_SURF);
-    sound_name(t, b);
-    cv_free_text(42 - HALF_UP(text_w(&AF_X, b) < 76 ? text_w(&AF_X, b) : 76), 99, &AF_X, b, T_TEXT, T_SURF, 76);
-}
+#undef PATCH_RGB
+
 static void graph_sound(void)
 {
     uint32_t k;
-    lz_track_being();
+    lz_patch_card();
     for (k = 0; k < UP_SLOTS; k++) {
         int32_t x = 88 + (int32_t)(k % 4u) * 37, y = 2 + (int32_t)(k / 4u) * 17;
         int sel = k == ui.uslot, used = up_used(k);
         uint16_t bg = sel ? T_TINT : T_RAISE;
         char b[13];
-        cv_rect(x, y, 35, 15, bg);
+        cv_rect(x, y, 35, 16, bg);
         if (used) {
-            lz_mini_being(up_engine(k), x + 5, y + 7, 3, bg_col(150));
+            cv_text_in(x + 2, y + 1 - AF_X_CAP_Y, 31, &AF_X, head_engine_abbr(up_engine(k)), T_THEME, bg);
             up_name(k, b);
-            cv_clip_text(x + 10, y + CAP_IN(X, 15), &AF_X, b, T_TEXT, bg, 24);
+            cv_clip_text(x + 3, y + 8 - AF_X_CAP_Y, &AF_X, b, T_TEXT, bg, 29);
         } else {
             up_slot_label(b, k);
-            GFX_HOOK_ALIGN(x, y, x + 35, y + 15, AL_HV, "sound slot label centred");
-            cv_text_in(x, y + CAP_IN(X, 15), 35, &AF_X, b, T_DIM, bg);
+            GFX_HOOK_ALIGN(x, y, x + 35, y + 16, AL_HV, "sound slot label centred");
+            cv_text_in(x, y + CAP_IN(X, 16), 35, &AF_X, b, T_DIM, bg);
         }
         if (sel)
-            cv_frame(x, y, 35, 15, T_THEME);
+            cv_frame(x, y, 35, 16, T_THEME);
     }
 }
 static void graph_lz_presets(void)
 {
     uint32_t total, cur = preset_pos(&total), e, k, i, first;
-    lz_track_being();
+    lz_patch_card();
     if (!total) {
         cv_text_in(88, 63, 148, &AF_X, "NO FAVORITES", T_MID, T_SURF);
         return;

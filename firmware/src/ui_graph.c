@@ -1062,6 +1062,7 @@ static void sound_name(const track_t *t, char *b);   /* (ui_draw.c) */
 static void gen_panel(void);                         /* (0.8.5) gen.c: GEN in HOME's lens */
 static uint32_t gen_draw_sig(void);
 static uint32_t home_graph_sig(uint32_t h);
+#include "ui_track_wave.c"
 static uint32_t graph_signature(void)
 {
     const page_t *pg = cur_page();
@@ -1203,11 +1204,11 @@ static uint32_t graph_signature(void)
         h ^= (fm6_pgen[(t - trk) % NTRK] + 1u) * 2246822519u;
     if (fop_page(pg->graph))                         /* (0.6.77) OPERATOR, OP ENV (track pages): the patch, the operator */
         h = (h ^ ((fm6_pgen[(t - trk) % NTRK] + 1u) * 2246822519u ^ (uint32_t)fop_op << 8 ^ fop_stg)) * 16777619u;
-    if (save_on()) {                                 /* (0.8.5) SAVE's lens: the level, the library's scan, the being */
+    if (save_on()) {
         lib_poll();
         h = (h ^ (save_level() + 1u) * 2654435761u ^ lib.next * 40503u ^ lib.gen) * 16777619u;
         if (pg->graph == GR_USER || pg->graph == GR_BROWSE)
-            h ^= bg_energy() > 2 ? ui.frame * 2654435761u : 0u;   /* (the being moves with the sound) */
+            h ^= read_track_wave(song.sel < trk_live && !t->p[P_MUTE] ? 1u << song.sel : 0u);
         if (pg->graph == GR_SONG) {                  /* (ARRANGE: as SLOTS', the rows and where the song is) */
             for (i = 0; i < 4u; i++) h ^= (uint32_t)graph_project_used(i) << (20u + i);
             h += graph_pname_sig + (uint32_t)(live.cur + 1) * 40503u;
@@ -1273,6 +1274,8 @@ static const char *eng_abbr(const char *name)
             return A[i][1];
     return name;
 }
+
+static const char *head_engine_abbr(uint32_t engine);   /* same short names in the patch grid and the header */
 
 /* a list row (17 px): the selected one a THEME bar with INK text; tag at x 14, free text from x 54 to x1 */
 #define LIST_Y(k) (3 + 17 * (int32_t)(k))
