@@ -41,6 +41,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 - HOME → TRACKS shows each synth's live dry waveform above its level meter.
 - SAVE → SOUND uses instrument-styled patch cards and a live selected-track
   waveform in place of the Being previews. Saved user slots show engine tags.
+- DR-808 and DR-909 smooth hit onsets and retriggers. DR-909 hats now use a
+  brighter, less tonal source with a longer open-hat tail.
 - Audited Settings for Abrams. **Edit View** switches every instrument’s sound
   pages between its panel and a live master scope; **GEN BPM Lock** names its
   actual scope. USB attenuation changes now redraw the Settings screen.

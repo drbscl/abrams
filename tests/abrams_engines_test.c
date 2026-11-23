@@ -43,6 +43,29 @@ static int drum_choke(uint32_t engine)
     return bad;
 }
 
+static int kit_onset(uint32_t engine)
+{
+    int ok = 1;
+    const uint8_t notes[] = {36, 42, 46, 49, 51};
+    for (uint32_t k = 0; k < NELEM(notes); k++) {
+        int32_t out[CTL], before;
+        ui_power_on();
+        track_t *t = use_engine(0, engine);
+        apply_preset_to(t, 0);
+        trk_note_on(t, notes[k], 127);
+        track_render(t, out, CTL);
+        ok &= out[0] == 0;
+        for (uint32_t i = 0; i < 6u; i++) track_render(t, out, CTL);
+        before = out[CTL - 1u];
+        trk_note_on(t, notes[k], 127);
+        track_render(t, out, CTL);
+        ok &= out[0] == before;
+        ok &= energy(t, 8) > 10000;                /* the repeated hit still sounds */
+    }
+    return check(engine == ENGI_TR808 ? "DR-808 starts and retriggers without a sample jump" :
+                                       "DR-909 starts and retriggers without a sample jump", ok);
+}
+
 static uint32_t drum_sound(track_t *t, uint32_t note)
 {
     int32_t out[CTL];
@@ -295,6 +318,7 @@ int main(void)
 {
     uint32_t voices;
     int bad = drum_choke(ENGI_TR808) + drum_choke(ENGI_TR909);
+    bad += kit_onset(ENGI_TR808) + kit_onset(ENGI_TR909);
     bad += drum_grid(ENGI_TR808) + drum_grid(ENGI_TR909);
     bad += drum_lane_edit(ENGI_TR808) + drum_lane_edit(ENGI_TR909);
     unsigned long long dry = poly_sound(ENGI_JUNO106, 0, 0, &voices);

@@ -576,8 +576,10 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         v->env = 0;
         v->env_out = 0;
     }                                                   /* sounding: the attack starts from the current level */
+    if (ab_kit_engine(t->engine))
+        v->drum_from = sounding ? v->drum_last : 0;
     e->note_on(t, v);
-    if (sounding && !e->sampled) {                     /* retrigger / steal: keep phases and filter */
+    if (sounding && !e->sampled && !ab_kit_engine(t->engine)) { /* the Abrams kits restart their oscillators and PCM */
         v->ph[0] = ph0;                                 /* states (resetting them clicks) */
         v->ph[1] = ph1;
         v->ph[2] = ph2;
