@@ -6,7 +6,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JIANT FM</title>
+<title>Abrams Installer</title>
 <style>
   :root { --bg: #fff; --fg: #000; --dim: #777; }
   @media (prefers-color-scheme: dark) {
@@ -44,7 +44,7 @@
 <main>
   <p id="beta-banner" hidden style="margin:0 0 20px;padding:14px;border:2px solid #ff8a00;color:#ff8a00;font:700 24px/1.2 monospace">BETA</p>
   <nav class="lang" id="lang" aria-label="Language"><button data-lang="es" lang="es">Español</button><button data-lang="en" lang="en">English</button><button data-lang="ja" lang="ja">日本語</button></nav>
-  <h1 class="jiant-wordmark"><a href="https://juanjiant-bit.github.io/JIANT/" aria-label="JIANT FM home">JIANT<span class="fm">FM</span></a><span class="jiant-tool">INSTALLER</span></h1>
+  <h1 class="jiant-wordmark">ABRAMS <span class="jiant-tool">INSTALLER</span></h1>
   <p data-t="intro"></p>
   <p data-t="warn"></p>
   <p data-t="samples" style="color:#ec6e50"></p>
@@ -98,10 +98,10 @@
   </div>
   <p class="small" id="channel"></p>
   <p><a href="../editor/" style="color:inherit" data-t="editor"></a></p>
-  <p><span data-t="manual"></span>
+  <p>Upstream JIANT manual:
     <a href="https://github.com/juanjiant-bit/JIANT/blob/main/docs/MANUAL.md" target="_blank" rel="noopener" style="color:inherit">English</a> ·
     <a href="https://github.com/juanjiant-bit/JIANT/blob/main/docs/MANUAL.es.md" target="_blank" rel="noopener" style="color:inherit">Español</a></p>
-  <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
+  <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">Abrams is based on JIANT by Juan Ignacio Antonucci. Support his upstream work on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> or <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>.</p>
   <p class="small">Credits: Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener" style="color:inherit">Hügelton Instruments</a>, with its CrispyZebra waveforms and Fukiai icons (MIT); the song system after SLOOP by isod89.<br>
     Font: Inter Tight (The Inter Project Authors, SIL OFL 1.1).<br>
     FM6 engine: msfa from Dexed (Google Inc., Pascal Gauthier, Apache-2.0). The package also holds three JieLi AC79 SDK files, uboot.boot, cfg_tool.bin and eq_cfg_hw.bin (JieLi Technology, Apache-2.0). <a href="../../firmware/LICENSING.md" style="color:inherit">Licences</a>: <a href="../../firmware/LICENSE" style="color:inherit">GPL-3.0</a>, <a href="../../firmware/LICENSES/Apache-2.0.txt" style="color:inherit">Apache-2.0</a>, <a href="../../firmware/LICENSES/" style="color:inherit">all</a>.<br>
@@ -115,7 +115,7 @@ const TEXT = {
   ja: {
     intro: "FM-1 を USB で接続してください。（Chrome か Edge で使えます）",
     warn: "書き込み中は USB を抜かないでください。",
-    samples: "注意: JIANT にはユーザーサンプルがありません。Felucca のユーザーサンプル (USR1–3) はインストールで失われます（その領域は曲の保存に使われます）。元の WAV ファイルは手元に残しておいてください。",
+    samples: "注意: Abrams にはユーザーサンプルがありません。Felucca のユーザーサンプル (USR1–3) はインストールで失われます。元の WAV ファイルは手元に残しておいてください。",
     dual: "0.6.71 から JIANT は FM-1 の2つのコアを使います（実験的）。すべての仮想テストには合格していますが、まだ実機では試されていません。FM-1 が固まる・再起動する・以前より音が途切れる場合は、REC を押しながら電源を入れると1コアで動きます。MENU > ABOUT の表示（CORES 2 / CORES 1 と理由）を GitHub で知らせてください。",
     install: "インストール",
     firstTitle: "他のカスタムファームウェアから入れる場合は、先に公式V15へ戻してください",
@@ -164,7 +164,7 @@ const TEXT = {
   en: {
     intro: "Connect the FM-1 by USB. (Works in Chrome or Edge.)",
     warn: "Do not unplug the USB cable while writing.",
-    samples: "Note: JIANT has no user samples. Felucca's user samples (USR1–3) are lost when you install it (that flash holds the songs now). Keep your original WAV files.",
+    samples: "Abrams has no user samples. Installing it removes Felucca’s user samples (USR1–3). Keep your original WAV files.",
     dual: "Since 0.6.71 JIANT uses both of the FM-1's cores (experimental). It has passed every virtual test but has not been tried on a real unit yet. If your FM-1 freezes, restarts or clicks more than before, hold REC while switching it on to play on one core, and tell us on GitHub what MENU > ABOUT says (CORES 2, or CORES 1 and why).",
     install: "Install",
     firstTitle: "Coming from another custom firmware? Return to official first",
@@ -361,7 +361,7 @@ Object.assign(TEXT.ja, {
 TEXT.es = {
   intro: "Conectá el FM-1 por USB. (Funciona en Chrome o Edge en una computadora; en Android con Chrome puede funcionar. En iPhone/iPad no.)",
   warn: "No desconectes el cable USB mientras escribe.",
-  samples: "Atención: JIANT no tiene samples de usuario. Los samples de usuario de Felucca (USR1–3) se pierden al instalar (esa memoria ahora guarda los temas). Guardá tus WAV originales.",
+  samples: "Abrams no admite samples de usuario. Al instalarlo se pierden los samples de usuario de Felucca (USR1–3). Guardá tus WAV originales.",
   dual: "Desde 0.6.71 JIANT usa los dos núcleos del FM-1 (experimental). Pasó todas las pruebas virtuales pero todavía no se probó en un equipo real. Si tu FM-1 se cuelga, se reinicia o hace más clicks que antes, mantené REC al prenderlo para tocar con un núcleo, y contanos en GitHub qué dice MENU > ABOUT (CORES 2, o CORES 1 y por qué).",
   install: "Instalar",
   firstTitle: "¿Venís de otro firmware custom? Primero volvé al oficial",
@@ -484,17 +484,17 @@ for (const L of Object.values(TEXT)) {
 }
 /* (V10.6z9) the release's texts: the two cores as they are now, and the 6 songs (8 before), shown above Install */
 Object.assign(TEXT.en, {
-  dual: "JIANT uses both of the FM-1's cores. If your FM-1 freezes, restarts or clicks more than before, hold REC while switching it on to play on one core, and tell us on GitHub what MENU > ABOUT says (CORES 2, or CORES 1 and why).",
+  dual: "Abrams uses both FM-1 cores. If your FM-1 freezes, restarts or clicks more than before, hold REC while switching it on to run on one core. Check MENU > ABOUT for the core status.",
   sixTitle: "This version keeps 6 songs (8 before). Back up your projects before updating.",
   sixText: "Songs 7 and 8 no longer open (that flash is kept for a drum sample bank), and projects saved before JIANT 1.0.3 are refused. Before installing, move what you need into songs 1–6, or save a complete backup with the web editor (Backup) or with Return to official below: a backup keeps all eight songs.",
 });
 Object.assign(TEXT.es, {
-  dual: "JIANT usa los dos núcleos del FM-1. Si tu FM-1 se cuelga, se reinicia o hace más clicks que antes, mantené REC al prenderlo para tocar con un núcleo, y contanos en GitHub qué dice MENU > ABOUT (CORES 2, o CORES 1 y por qué).",
+  dual: "Abrams usa los dos núcleos del FM-1. Si se cuelga, se reinicia o hace más clicks que antes, mantené REC al prenderlo para usar un solo núcleo. Consultá el estado en MENU > ABOUT.",
   sixTitle: "Esta versión guarda 6 canciones (antes 8). Hacé un backup de tus proyectos antes de actualizar.",
   sixText: "Las canciones 7 y 8 ya no se abren (esa memoria queda para un banco de samples de batería), y los proyectos guardados antes de JIANT 1.0.3 se rechazan. Antes de instalar, pasá lo que necesites a las canciones 1–6, o guardá un backup completo con el editor web (Backup) o con Volver al oficial, abajo: el backup conserva las ocho canciones.",
 });
 Object.assign(TEXT.ja, {
-  dual: "JIANT は FM-1 の 2 つのコアを使います。フリーズ・再起動・クリックノイズが以前より多い場合は、REC を押しながら電源を入れると 1 コアで動きます。MENU > ABOUT の表示（CORES 2、または CORES 1 とその理由）を GitHub で知らせてください。",
+  dual: "Abrams は FM-1 の 2 つのコアを使います。フリーズ・再起動・クリックノイズが以前より多い場合は、REC を押しながら電源を入れると 1 コアで動きます。コアの状態は MENU > ABOUT で確認できます。",
   sixTitle: "このバージョンは 6 曲まで保存します（以前は 8 曲）。更新の前にプロジェクトをバックアップしてください。",
   sixText: "曲 7 と 8 は開けなくなります（その領域はドラムサンプルバンク用に空けます）。JIANT 1.0.3 より前に保存したプロジェクトも読み込めません。インストールの前に 1〜6 の曲へ移すか、Web エディター（Backup）または下の「公式ファームウェアに戻す」で全体バックアップを保存してください（バックアップには 8 曲すべてが残ります）。",
 });
@@ -668,7 +668,7 @@ async function loadVersion(i) {
       if (epoch !== loadEpoch) return;
       if (productOf(pkg) !== productOfVersion(v)) { sayK("badpkg"); showTip("badpkg"); log(`package ${v.pkg}: ${productOf(pkg)}`); return; }
       image = logicalImage(pkg); product = productOfVersion(v);
-      say(`JIANT FM ${v.edition ? v.edition + " · " : ""}${versionLabel(v)}`); showTip(null);
+      say(`${v.edition ? v.edition + " · " : ""}${/^Abrams\b/i.test(v.version) ? "" : "Abrams "}${versionLabel(v)}`); showTip(null);
       $("go").disabled = writing;
       return;
     } catch (e) {
