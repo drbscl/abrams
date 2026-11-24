@@ -70,11 +70,6 @@
     <p class="small" style="margin:0 0 8px" data-t="n085Risk"></p>
     <p class="small" style="margin:0 0 8px" data-t="n085Keep"></p>
   </div>
-  <!-- (V10.6z9) 6 songs, 8 before: back up first (the text only; the firmware branch's installer also offers a backup button here) -->
-  <div class="jiant-notice">
-    <p style="margin:0 0 8px;font-weight:600" data-t="sixTitle"></p>
-    <p class="small" style="margin:0" data-t="sixText"></p>
-  </div>
   <p><button id="go" disabled data-t="install"></button></p>
   <details id="stock" style="margin-top:24px">
     <summary data-t="stockTitle"></summary>
@@ -101,7 +96,7 @@
   <p>Upstream JIANT manual:
     <a href="https://github.com/juanjiant-bit/JIANT/blob/main/docs/MANUAL.md" target="_blank" rel="noopener" style="color:inherit">English</a> ·
     <a href="https://github.com/juanjiant-bit/JIANT/blob/main/docs/MANUAL.es.md" target="_blank" rel="noopener" style="color:inherit">Español</a></p>
-  <p class="kofi" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px">Abrams is based on JIANT by Juan Ignacio Antonucci. Support his upstream work on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> or <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>.</p>
+  <p class="small">Abrams is based on <a href="https://github.com/juanjiant-bit/JIANT">JIANT</a> by Juan Ignacio Antonucci.</p>
   <p class="small">Credits: Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener" style="color:inherit">Hügelton Instruments</a>, with its CrispyZebra waveforms and Fukiai icons (MIT); the song system after SLOOP by isod89.<br>
     Font: Inter Tight (The Inter Project Authors, SIL OFL 1.1).<br>
     FM6 engine: msfa from Dexed (Google Inc., Pascal Gauthier, Apache-2.0). The package also holds three JieLi AC79 SDK files, uboot.boot, cfg_tool.bin and eq_cfg_hw.bin (JieLi Technology, Apache-2.0). <a href="../../firmware/LICENSING.md" style="color:inherit">Licences</a>: <a href="../../firmware/LICENSE" style="color:inherit">GPL-3.0</a>, <a href="../../firmware/LICENSES/Apache-2.0.txt" style="color:inherit">Apache-2.0</a>, <a href="../../firmware/LICENSES/" style="color:inherit">all</a>.<br>
@@ -482,21 +477,15 @@ for (const L of Object.values(TEXT)) {
   L.tip_badpkg = L.tip_loadfail;
   L.tip_stockError = L.tip_stockZip = L.tip_stockNotV15 = L.tip_stockOtherVer = L.tip_stockCustom = L.tip_stockModified = L.tip_stock;
 }
-/* (V10.6z9) the release's texts: the two cores as they are now, and the 6 songs (8 before), shown above Install */
+/* Dual-core troubleshooting, shown above Install. */
 Object.assign(TEXT.en, {
   dual: "Abrams uses both FM-1 cores. If your FM-1 freezes, restarts or clicks more than before, hold REC while switching it on to run on one core. Check MENU > ABOUT for the core status.",
-  sixTitle: "This version keeps 6 songs (8 before). Back up your projects before updating.",
-  sixText: "Songs 7 and 8 no longer open (that flash is kept for a drum sample bank), and projects saved before JIANT 1.0.3 are refused. Before installing, move what you need into songs 1–6, or save a complete backup with the web editor (Backup) or with Return to official below: a backup keeps all eight songs.",
 });
 Object.assign(TEXT.es, {
   dual: "Abrams usa los dos núcleos del FM-1. Si se cuelga, se reinicia o hace más clicks que antes, mantené REC al prenderlo para usar un solo núcleo. Consultá el estado en MENU > ABOUT.",
-  sixTitle: "Esta versión guarda 6 canciones (antes 8). Hacé un backup de tus proyectos antes de actualizar.",
-  sixText: "Las canciones 7 y 8 ya no se abren (esa memoria queda para un banco de samples de batería), y los proyectos guardados antes de JIANT 1.0.3 se rechazan. Antes de instalar, pasá lo que necesites a las canciones 1–6, o guardá un backup completo con el editor web (Backup) o con Volver al oficial, abajo: el backup conserva las ocho canciones.",
 });
 Object.assign(TEXT.ja, {
   dual: "Abrams は FM-1 の 2 つのコアを使います。フリーズ・再起動・クリックノイズが以前より多い場合は、REC を押しながら電源を入れると 1 コアで動きます。コアの状態は MENU > ABOUT で確認できます。",
-  sixTitle: "このバージョンは 6 曲まで保存します（以前は 8 曲）。更新の前にプロジェクトをバックアップしてください。",
-  sixText: "曲 7 と 8 は開けなくなります（その領域はドラムサンプルバンク用に空けます）。JIANT 1.0.3 より前に保存したプロジェクトも読み込めません。インストールの前に 1〜6 の曲へ移すか、Web エディター（Backup）または下の「公式ファームウェアに戻す」で全体バックアップを保存してください（バックアップには 8 曲すべてが残ります）。",
 });
 /* (V10.6z9) Return to official takes V16 (what M-VAVE offers now) or V15: the file's steps and the messages say so */
 Object.assign(TEXT.en, {

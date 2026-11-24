@@ -36,6 +36,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 - GEN uses genre-matched J106 and PR5 patches for house, UK garage, techno,
   Detroit, dub and trance, and BL-303 on the acid bass role. Explore can also
   pick J106 and PR5. Local flash packages carry their UTC build timestamp.
+- Simplified the web installer: removed the upstream song-count notice and
+  replaced the donation pitch with a link to JIANT.
 - Notes aimed at a disabled track no longer raise warnings. Only that track's
   `OFF` badge flashes red in HOME → TRACKS.
 - HOME → TRACKS shows each synth's live dry waveform above its level meter.
