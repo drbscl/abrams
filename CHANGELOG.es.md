@@ -1,6 +1,7 @@
-# Historial de cambios de JIANT FM
+# Historial de cambios — JIANT FM (proyecto original)
 
-Firmware personalizado para el M-VAVE FM-1, de Juan Jiant. Primero la versión más nueva.
+Historial del firmware JIANT FM para el M-VAVE FM-1, de Juan Jiant, de más reciente a más antiguo.
+Los cambios propios de Abrams están en el [historial en inglés](CHANGELOG.md#abrams--unreleased).
 
 **Estado de cada versión**
 

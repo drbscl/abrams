@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-# (JIANT 0.6.7) the two cheat sheets of the README: docs/cheatsheet/controls.html and sound.html (the JIANT look: black,
-# Chakra Petch, the thermal palette, the signature), then tools/render_cheatsheets.mjs makes the PNGs and PDFs:
+# The README's two upstream JIANT FM reference sheets: docs/cheatsheet/controls.html and sound.html.
+# Preserve the JIANT styling and content; tools/render_cheatsheets.mjs makes the PNGs and PDFs:
 #   python3 tools/gen_cheatsheets.py && node tools/render_cheatsheets.mjs
 # The content follows firmware/src/params.c (pages, labels) and the README's manual; update both together. The V line's
 # firmware is the commit web/STABLE names on main (firmware/src/ui_lens.c, params.c); the firmware branch's own tree.

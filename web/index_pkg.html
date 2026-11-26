@@ -46,7 +46,7 @@
   <nav class="lang" id="lang" aria-label="Language"><button data-lang="es" lang="es">Español</button><button data-lang="en" lang="en">English</button><button data-lang="ja" lang="ja">日本語</button></nav>
   <h1 class="jiant-wordmark">ABRAMS <span class="jiant-tool">INSTALLER</span></h1>
   <p data-t="intro"></p>
-  <p data-t="warn"></p>
+  <p class="jiant-notice"><strong data-t="warn"></strong></p>
   <p data-t="samples" style="color:#ec6e50"></p>
   <p data-t="dual" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px"></p>
   <p class="small" data-t="direct"></p>
@@ -81,6 +81,7 @@
     <p class="small"><label><input id="stock-recovery" type="checkbox"> <span data-t="stockRecovery"></span></label></p>
   </details>
   <progress id="bar" max="100" value="0"></progress>
+  <p id="active-warning" hidden><strong data-t="warn"></strong></p>
   <p id="status" role="status" aria-live="polite"></p>
   <div id="tip" class="tip" hidden><p style="font-weight:600" data-t="tipTitle"></p><ol id="tiptext"></ol></div>
   <!-- (0.9.11) what the installer saw and did: the report people paste when they ask for help -->
@@ -112,7 +113,7 @@
     Font: Inter Tight (The Inter Project Authors, SIL OFL 1.1).<br>
     FM6 engine: msfa from Dexed (Google Inc., Pascal Gauthier, Apache-2.0). The package also holds three JieLi AC79 SDK files, uboot.boot, cfg_tool.bin and eq_cfg_hw.bin (JieLi Technology, Apache-2.0). <a href="../../firmware/LICENSING.md" style="color:inherit">Licences</a>: <a href="../../firmware/LICENSE" style="color:inherit">GPL-3.0</a>, <a href="../../firmware/LICENSES/Apache-2.0.txt" style="color:inherit">Apache-2.0</a>, <a href="../../firmware/LICENSES/" style="color:inherit">all</a>.<br>
     M-VAVE and FM-1 are trademarks of their respective owners.<br>
-    <span data-t="license"></span> <a href="https://github.com/juanjiant-bit/JIANT" target="_blank" rel="noopener" style="color:inherit">github.com/juanjiant-bit/JIANT</a></p>
+    <span data-t="license"></span> <a href="https://github.com/drbscl/abrams" target="_blank" rel="noopener" style="color:inherit">Abrams</a></p>
 </main>
 <script type="module">
 /*LIB*/
@@ -120,31 +121,28 @@ const $ = (id) => document.getElementById(id);
 const TEXT = {
   ja: {
     intro: "FM-1 を USB で接続してください。（Chrome か Edge で使えます）",
-    warn: "書き込み中は USB を抜かないでください。",
+    warn: "FM-1 が自動で再起動し、インストーラーに完了と表示されるまで、電源を切ったり USB ケーブルを抜いたりしないでください。書き込み中に画面が消えるのは正常です。",
     samples: "注意: Abrams にはユーザーサンプルがありません。Felucca のユーザーサンプル (USR1–3) はインストールで失われます。元の WAV ファイルは手元に残しておいてください。",
-    dual: "0.6.71 から JIANT は FM-1 の2つのコアを使います（実験的）。すべての仮想テストには合格していますが、まだ実機では試されていません。FM-1 が固まる・再起動する・以前より音が途切れる場合は、REC を押しながら電源を入れると1コアで動きます。MENU > ABOUT の表示（CORES 2 / CORES 1 と理由）を GitHub で知らせてください。",
     install: "インストール",
     firstTitle: "他のカスタムファームウェアから入れる場合は、先に公式V15へ戻してください",
-    firstText: "Felucca・baudgirl などの別のカスタムファームウェアが入った FM-1 に直接 JIANT を書き込むと、起動しなくなることがあります。まず下のボタンで公式V15に戻し（全体バックアップも取れます）、それから JIANT をインストールしてください。公式V16・公式V15 か JIANT がすでに入っている場合はそのままで大丈夫です。",
     darkText: "インストール後に画面が暗い・何も表示されず、PC が FM-1 を認識しない場合：電源を切らずに、USB データケーブルで PC に直接つなぎ、デバイス一覧に WL80UBOOT (4C4A:8057) があるか確認してください。あれば同じボタンでもう一度インストールできます。何も見えない場合は COPY REPORT と、以前のファームウェア・インストールしたバージョンを添えて連絡してください。",
     firstStock: "先に公式ファームウェアへ戻す",
-    firstOk: "インストールの前に、接続された FM-1 のファームウェアを自動で確認します。公式V16・公式V15 か JIANT のときだけ書き込みます。",
+    firstOk: "書き込み前にファームウェアを確認します。対象は公式 V16・V15、Abrams、対応する旧 JIANT です。",
     checking: "FM-1 のファームウェアを確認中…",
     oldstock: "この FM-1 には古い公式ファームウェアが入っています。書き込みませんでした。下のボタンで先に公式V15に更新してから（公式ファームウェアではバックアップは不要です）、もう一度インストールしてください。検出: ",
     officialConfirm: "この FM-1 は公式ファームウェアです。公式V15に更新します（このページでは公式ファームウェアの曲はバックアップできません）。続けますか？",
-    otherfw: "この FM-1 には公式V15 でも JIANT でもないファームウェアが入っています。書き込みませんでした。下のボタンで先に公式V15に戻してから、もう一度インストールしてください。 ",
     editor: "エディタ（インストール後、パソコンから音色やシーケンスを編集）",
     verLabel: "バージョン:", verOld: "以前のバージョンにも戻せます（最新が一番上）。新しい版で保存したプロジェクトは古い版で正しく開けないことがあります。先にエディタでバックアップしてください。", latest: "最新", manual: "マニュアル:",
     direct: "USB ケーブルはパソコンに直接つないでください。Probe や Transporter などの機材は不要です。",
     brick: "万一インストールに失敗して起動しなくなった場合は、復旧に Transporter が必要です:",
-    beta: "JIANT FM は開発中のテスト版です。不具合は GitHub で知らせてください。このカスタムファームウェアを使ったことで FM-1 が壊れたり不具合が起きたりしても、作者は一切の責任を負いません。自己責任でお使いください。",
+    beta: "Abrams は開発中のファームウェアです。自己責任でお使いください。",
     back: "M-VAVEから公式FM-1 V15を取得し、未変更のFM-1.fwscを選んでください。ファイルはこのブラウザ内で検証し、サーバーへ送りません。",
     stockTitle: "公式ファームウェアに戻す", stockFile: "公式FM-1.fwsc", stockGo: "バックアップして公式ファームウェアへ戻す",
-    stockBackup: "現在の曲・保存曲・音色バンク・設定を先に保存します（ユーザーサンプルは含まれません）。全体バックアップ非対応版は、JIANT を更新してから行ってください。復元は JIANT を再インストールしてエディタから行います。",
+    stockBackup: "現在の曲・保存曲・音色バンク・設定を先に保存します。復元にはバックアップを作成したファームウェアに対応するエディタを使ってください。",
     stockRecovery: "更新中断の再開：全体バックアップはすでにパソコンへ保存済み",
-    stockValid: "公式ファームウェアを確認しました", stockConfirm: "全体バックアップファイルをパソコンに保存できましたか？ 続けると公式V15へ戻します。JIANT の曲は公式V15では開けません。",
+    stockValid: "公式ファームウェアを確認しました", stockConfirm: "全体バックアップを保存しましたか？ 公式ファームウェアではカスタムファームウェアの曲は開けません。続けますか？",
     stockNeedBackup: "書き込みモードからはバックアップできません。保存済みバックアップがある場合だけ、更新中断の再開にチェックしてください。",
-    stockUnsupported: "このファームウェアは全体バックアップに未対応です。先に最新版をインストールしてください。",
+    stockUnsupported: "このファームウェアは全体バックアップに未対応です。変更前に対応するツールでプロジェクトを保存してください。",
     backup: "全体バックアップ保存中 ", stockError: "公式ファイルを確認できません: ",
     nomidi: "このブラウザでは使えません。Chrome か Edge で開いてください。", loadfail: "読み込めませんでした: ",
     start: "開始します", verify: "確認中", loader: "書き込みモードに切り替え中", write: "書き込み中",
@@ -169,31 +167,30 @@ const TEXT = {
   },
   en: {
     intro: "Connect the FM-1 by USB. (Works in Chrome or Edge.)",
-    warn: "Do not unplug the USB cable while writing.",
+    warn: "Do not turn off the FM-1 or unplug its USB cable until it restarts on its own and the installer says Done. A blank screen during flashing is normal.",
     samples: "Abrams has no user samples. Installing it removes Felucca’s user samples (USR1–3). Keep your original WAV files.",
-    dual: "Since 0.6.71 JIANT uses both of the FM-1's cores (experimental). It has passed every virtual test but has not been tried on a real unit yet. If your FM-1 freezes, restarts or clicks more than before, hold REC while switching it on to play on one core, and tell us on GitHub what MENU > ABOUT says (CORES 2, or CORES 1 and why).",
     install: "Install",
     firstTitle: "Coming from another custom firmware? Return to official first",
-    firstText: "Writing JIANT straight over another custom firmware (Felucca, baudgirl or any other) can leave the FM-1 unable to start. First return to official with the button below (it also saves a complete backup), then install JIANT. If the FM-1 already runs official V16, official V15 or JIANT, go ahead.",
+    firstText: "Installing Abrams directly over another custom firmware can leave the FM-1 unable to start. Return to official firmware first using the button below. Official V16 and V15, Abrams, and compatible versions of upstream JIANT can be updated directly.",
     darkText: "If after installing the screen stays dark or blank and the computer does not see the FM-1: plug it straight into the computer with a USB data cable and check the device list for WL80UBOOT (4C4A:8057). If it is there, press the same Install button again: it can be written again. If nothing shows, write to us with COPY REPORT, the firmware it had before and the version you installed.",
     firstStock: "Return to official first",
-    firstOk: "Before installing, the installer checks the connected FM-1's firmware by itself: it writes only over official V16, official V15 or JIANT.",
+    firstOk: "The installer checks what is running before it writes.",
     checking: "Checking the FM-1's firmware…",
     oldstock: "This FM-1 runs an older official firmware: nothing was written. Update it to official V15 first with the button below (no backup is needed from an official firmware), then press Install again. Found: ",
     officialConfirm: "This FM-1 runs official firmware: it is updated to official V15 (this page cannot back up an official firmware's songs). Continue?",
-    otherfw: "This FM-1 runs a firmware that is neither official V16 / V15 nor JIANT: nothing was written. Return to official first with the button below, then install again. Found: ",
+    otherfw: "This FM-1 is not running official V16 or V15, Abrams, or compatible JIANT firmware. Nothing was written. Return to official firmware first. Found: ",
     editor: "Editor (after installing: edit sounds and sequences from the computer)",
     verLabel: "Version:", verOld: "You can go back to an earlier version too (newest on top). Projects saved by a newer version may not open right in an older one: back them up with the editor first.", latest: "latest", manual: "Manual:",
     direct: "Connect the USB cable directly to the computer. No probe or Transporter is needed.",
     brick: "If an install fails and the FM-1 no longer starts, recovering it needs a Transporter:",
-    beta: "JIANT FM is a development release; please report problems on GitHub. The author accepts no responsibility if your FM-1 is damaged or misbehaves because of this custom firmware. Use it at your own risk.",
+    beta: "Abrams is development firmware. Use it at your own risk.",
     back: "Get official FM-1 V16 (or V15) from M-VAVE and select the unmodified FM-1.fwsc. The browser validates it locally; it is not sent to a server.",
     stockTitle: "Return to official", stockFile: "Official FM-1.fwsc", stockGo: "Back up and return to official",
-    stockBackup: "Current music, saved music, sound banks and settings are saved first (not user samples). Older firmware needs an update for complete backups. To restore an archive later, reinstall JIANT and use the editor.",
+    stockBackup: "Current music, saved music, sound banks and settings are saved first when the firmware supports backup. Restore the archive using an editor compatible with the firmware it came from.",
     stockRecovery: "Resume an interrupted update: I already saved a complete backup to this computer",
-    stockValid: "Official firmware verified", stockConfirm: "Has the complete backup file been saved to this computer? Continue to return to official. The official firmware cannot open JIANT music.",
+    stockValid: "Official firmware verified", stockConfirm: "Has the complete backup been saved? The official firmware cannot open music made with custom firmware. Continue?",
     stockNeedBackup: "An update loader cannot export a backup. Only select resume if you already saved a complete backup.",
-    stockUnsupported: "This firmware does not support complete backups. Install the current JIANT first.",
+    stockUnsupported: "This firmware does not support complete backups. Save your projects with tools that support the installed firmware before changing it.",
     backup: "Saving complete backup ", stockError: "Cannot validate official firmware: ",
     nomidi: "This browser cannot do it. Open the page in Chrome or Edge.", loadfail: "Could not load: ",
     start: "Starting", verify: "Verifying", loader: "Switching to update mode", write: "Writing",
@@ -238,13 +235,13 @@ Object.assign(TEXT.en, {
   busy: "The FM-1 is connected, but another program is using its MIDI port: ",
   noanswer: "There is an FM-1 port, but it does not answer: ",
   noupdate: "The FM-1 did not start the update: nothing was written. Found: ",
-  needV16Jiant: "This FM-1's JIANT is older than add15-beta6 and cannot take official V16 yet: nothing was written. Press Install first (it puts beta6 on, your projects stay), then Return to official again. Found: ",
-  tip_needV16Jiant: "Press Install (beta6 on, your projects stay).|Then open Return to official again with the V16 file.",
-  stock16: "This FM-1 runs official V16 (October 2026): nothing was written. Installing JIANT over V16 is being tested in the beta installer; this installer will take it once that is confirmed. Found: ",
-  tip_stock16: "Open the beta installer (link at the top of this page) to install JIANT over V16 now: it is new, back up first.|Or wait for this installer to support V16.|M-VAVE no longer offers V15, so you do not need it.",
+  needV16Jiant: "The installed firmware cannot start an official V16 update. Nothing was written. Use the official V15 file here, or follow the installed firmware's upgrade instructions first. Found: ",
+  tip_needV16Jiant: "Use an unmodified official V15 file, or check the upgrade instructions for the installed firmware.|Keep a backup before changing firmware.",
+  stock16: "This installer cannot update this FM-1 directly from official V16. Nothing was written. Found: ",
+  tip_stock16: "Check the Abrams release notes for a build that supports installing from official V16.",
   newstock: "This FM-1 runs an official firmware newer than V15, which this installer does not know yet: nothing was written. Return to official first with the button below, then install again. Found: ",
   skiff: "This FM-1 runs Skiff (another custom firmware, a Felucca fork): nothing was written. Return to official first with the button below (it saves Skiff's songs to a file first), then install. Found: ",
-  felucca: "This FM-1 runs Felucca: nothing was written. Return to official first with the button below (it saves a complete backup, user samples included), then install JIANT. Found: ",
+  felucca: "This FM-1 runs Felucca: nothing was written. Return to official first with the button below, then install Abrams. Found: ",
   resuming: "The FM-1 is in update mode: the write goes on. ",
   stockAgainConfirm: "This FM-1 already runs official V15. Write official V15 again? ",
   backupFailConfirm: "The backup could not be completed. OK = continue to official V15 WITHOUT a backup (the songs on the FM-1 are lost). Cancel = stop here, nothing is written. Error: ",
@@ -269,20 +266,20 @@ Object.assign(TEXT.en, {
   bootCheck: "Is it in boot mode (WL80UBOOT)?",
   bootFound: "The FM-1 is in the chip's boot mode (WL80UBOOT): its firmware does not start. Replug it with a good data cable straight into the computer and press Install again. If it stays like that, recovering it needs FM-1 Transporter (link above).",
   bootNone: "No FM-1 in boot mode (WL80UBOOT) was found or chosen.",
-  editorOpen: "The JIANT editor was open in another tab: it was disconnected for the install.",
+  editorOpen: "The Abrams editor was open in another tab and was asked to release the device.",
   tip_nomidi: "Install Chrome (google.com/chrome) or use Edge, and open this same page there.|Android: Chrome with the FM-1 on a USB-C OTG cable may work, but a computer is safer.|Brave or Opera: allow MIDI devices for this site, or use Chrome.",
   tip_nomidiIos: "Use a computer with Chrome or Edge (Windows, Mac, Linux or a Chromebook).|The emulator and the manual do work on the iPhone; the installer and the editor need USB MIDI.",
   tip_denied: "Click the icon left of the address (sliders or padlock) → Site settings → MIDI devices → Allow.|Reload the page and press the button again.|Firefox: accept the 'site permission add-on' it offers. Brave: turn Shields off for this site.",
   tip_midifail: "Close the M-VAVE app, DAWs and MIDI tools.|Unplug and replug the FM-1, then reload the page.|Restart the browser (on Windows, after sleep, MIDI sometimes needs it).",
-  tip_busy: "Close the M-VAVE app, your DAW (Ableton, FL Studio, Reaper…), MIDI-OX and other tabs with the JIANT editor or another MIDI page.|On Windows only one program at a time can use a MIDI port.|Unplug and replug the FM-1, reload this page and press the button again.",
+  tip_busy: "Close the M-VAVE app, DAWs, MIDI-OX, and any other tabs using MIDI, including the editor.|On Windows only one program at a time can use a MIDI port.",
   tip_notfound: "Switch the FM-1 on (its screen showing).|Use a USB cable that carries data: many cables only charge. Try another one.|Plug it straight into the computer, no hub or dock.|Close the M-VAVE app, DAWs and the editor.|Still nothing? Press 'Is it in boot mode?' and COPY REPORT.",
   tip_noanswer: "Unplug the FM-1, switch it off and on, plug it in again and retry.|Close programs that may be talking to it (M-VAVE app, DAW, editor).|A very old official firmware may not answer the web updater: update it to V15 with M-VAVE's updater first.",
   tip_noupdate: "Stop playback, switch the FM-1 off and on, and retry.|USB straight into the computer, no hub.|If it repeats, update it with M-VAVE's official updater, then come back.",
   tip_model: "Unplug other USB MIDI devices and keep only the FM-1.",
   tip_oldstock: "Open 'Return to official' below, select M-VAVE's FM-1.fwsc of V16 or V15 and press its button (an official firmware needs no backup).|When it says Done, press Install.",
   tip_newstock: "Open 'Return to official' below, select FM-1.fwsc of V16 or V15 and press its button.|When it says Done, press Install.|Tell us which version it is (COPY REPORT).",
-  tip_skiff: "Open 'Return to official' below, select FM-1.fwsc and press its button: it saves Skiff's backup file first (only Skiff's editor can restore it), then writes V15.|When it says Done, press Install.|JIANT cannot open Skiff's songs.",
-  tip_felucca: "Open 'Return to official' below, select FM-1.fwsc and press its button: it saves a complete Felucca backup (samples included), then writes V15.|When it says Done, press Install.|JIANT has no user samples: keep your WAVs. The JIANT editor can restore the songs and presets of that backup.",
+  tip_skiff: "Use Skiff's own tools to back up your projects. Abrams cannot open Skiff's songs.|Use Return to official before installing Abrams.",
+  tip_felucca: "Use Return to official before installing Abrams.|Keep the Felucca archive and original WAVs; Abrams does not support user samples.",
   tip_otherfw: "Open 'Return to official' below and follow it. If that firmware cannot make a backup the page asks before going on without one.|When it says Done, press Install.",
   tip_noloader: "Do not switch the FM-1 off. Replug the USB cable (another USB port if you can) and press Install again: it goes on where it was.|Windows: the first time, installing the driver for the update mode can take a minute. Wait, then press Install again.|Still nothing? Press 'Is it in boot mode?' and COPY REPORT.",
   tip_stopped: "Replug the USB cable straight into the computer and press the same button again: it resumes.|Do not switch the FM-1 off while it is in update mode.",
@@ -290,8 +287,7 @@ Object.assign(TEXT.en, {
   tip_noreturn: "Switch the FM-1 off and on. If it starts, it is done (MENU > ABOUT shows the version).|If the screen stays black, connect it and press Install again; also try 'Is it in boot mode?'.",
   tip_mismatch: "Switch it off and on and look at MENU > ABOUT. Press COPY REPORT and tell us.",
   tip_loadfail: "Reload the page (Ctrl+F5), or pick the latest version.|Check the connection; an ad blocker may block the download.",
-  tip_stockNeedBackup: "If you already saved the backup, tick 'Resume an interrupted update' and press again.|If not, press Install: JIANT's own update program finishes putting JIANT back (the installer then checks its Bluetooth part). Back up, then return.",
-  tip_stockUnsupported: "Install the current JIANT first (Install), then press Return to official again: it then saves your songs.",
+  tip_stockUnsupported: "Use tools that support the installed firmware to save your projects first.",
   tip_backupfail: "Stop playback (no backup while it plays), keep the cable still and try again.|Close the editor and other MIDI programs.",
   tip_stock: "On M-VAVE's download page, FM-1: download firmware V15.|Unzip it (right click → Extract all).|Select the FM-1.fwsc inside (699,956 bytes).",
   tip_error: "Press COPY REPORT and send it to us (GitHub issues, or where you found the link).",
@@ -309,13 +305,13 @@ Object.assign(TEXT.ja, {
   busy: "FM-1 は接続されていますが、別のプログラムがその MIDI ポートを使っています: ",
   noanswer: "FM-1 のポートはありますが応答しません: ",
   noupdate: "FM-1 が更新を始めませんでした。何も書き込んでいません。検出: ",
-  needV16Jiant: "この FM-1 の JIANT は add15-beta6 より古く、公式V16 をまだ受け付けません。書き込みませんでした。先に「インストール」を押して beta6 を入れ（プロジェクトは残ります）、それから公式に戻すをもう一度実行してください。検出: ",
-  tip_needV16Jiant: "インストールを押してください（beta6 になり、プロジェクトは残ります）。|それから V16 のファイルで公式に戻すをもう一度。",
-  stock16: "この FM-1 には公式V16（2026年10月）が入っています。書き込みませんでした。V16 への JIANT のインストールはベータ版インストーラーで検証中です。確認でき次第、このインストーラーでも対応します。検出: ",
-  tip_stock16: "今すぐ V16 に JIANT を入れるには、ページ上部のリンクからベータ版インストーラーを開いてください（新しい機能なので、先にバックアップを）。|またはこのインストーラーの対応をお待ちください。|M-VAVE は V15 の配布を終了したので、V15 は不要です。",
+  needV16Jiant: "現在のファームウェアは公式 V16 の更新を開始できません。何も書き込んでいません。公式 V15 ファイルを使うか、現在のファームウェアの更新手順を確認してください。検出: ",
+  tip_needV16Jiant: "未変更の公式 V15 を使うか、現在のファームウェアの更新手順を確認してください。|変更前にバックアップを取ってください。",
+  stock16: "このインストーラーは公式 V16 から直接更新できません。何も書き込んでいません。検出: ",
+  tip_stock16: "公式 V16 からのインストールに対応する Abrams ビルドはリリースノートで確認してください。",
   newstock: "この FM-1 には V15 より新しい公式ファームウェアが入っています（このインストーラーは未対応）。書き込みませんでした。下のボタンで先に公式V15に戻してから、もう一度インストールしてください。検出: ",
   skiff: "この FM-1 には Skiff（Felucca から派生した別のカスタムファームウェア）が入っています。書き込みませんでした。下のボタンで先に公式V15に戻してください（先に Skiff の曲をファイルに保存します）。それからインストールしてください。検出: ",
-  felucca: "この FM-1 には Felucca が入っています。書き込みませんでした。下のボタンで先に公式V15に戻してください（ユーザーサンプルを含む全体バックアップを保存します）。それから JIANT をインストールしてください。検出: ",
+  felucca: "FM-1 に Felucca が入っています。何も書き込んでいません。先に公式ファームウェアへ戻し、その後 Abrams を入れてください。検出: ",
   resuming: "FM-1 は書き込みモードです。書き込みを続けます。",
   stockAgainConfirm: "この FM-1 にはすでに公式V15が入っています。もう一度公式V15を書き込みますか？ ",
   backupFailConfirm: "バックアップを完了できませんでした。OK = バックアップなしで公式V15へ進む（FM-1 の曲は失われます）。キャンセル = ここで中止（何も書き込みません）。エラー: ",
@@ -337,20 +333,20 @@ Object.assign(TEXT.ja, {
   bootCheck: "ブートモード（WL80UBOOT）？",
   bootFound: "FM-1 はチップのブートモード（WL80UBOOT）です。ファームウェアが起動していません。良いデータ用ケーブルでパソコンに直接つなぎ直し、もう一度インストールを押してください。それでも変わらない場合は、復旧に FM-1 Transporter が必要です（上のリンク）。",
   bootNone: "ブートモード（WL80UBOOT）の FM-1 は見つからないか、選ばれませんでした。",
-  editorOpen: "別のタブで JIANT エディタが開いていました。インストールのため切断しました。",
+  editorOpen: "別のタブの Abrams エディタに、デバイスの切断を要求しました。",
   tip_nomidi: "Chrome（google.com/chrome）をインストールするか Edge を使い、このページを開いてください。|Android: USB-C OTG ケーブルでつないだ Chrome で動く場合がありますが、パソコンのほうが安全です。|Brave・Opera: このサイトで MIDI デバイスを許可するか、Chrome を使ってください。",
   tip_nomidiIos: "Chrome か Edge の入ったパソコン（Windows、Mac、Linux、Chromebook）を使ってください。|エミュレーターとマニュアルは iPhone でも使えます。インストーラーとエディタには USB MIDI が必要です。",
   tip_denied: "アドレスバー左のアイコン → サイトの設定 → MIDI デバイス → 許可。|ページを再読み込みして、もう一度ボタンを押してください。|Firefox: 表示される「サイト権限アドオン」を許可してください。Brave: このサイトの Shields をオフにしてください。",
   tip_midifail: "M-VAVE アプリ、DAW、MIDI ツールを閉じてください。|FM-1 を挿し直して、ページを再読み込みしてください。|ブラウザを再起動してください（Windows ではスリープ後に必要なことがあります）。",
-  tip_busy: "M-VAVE アプリ、DAW（Ableton、FL Studio、Reaper など）、MIDI-OX、JIANT エディタなど MIDI を使う他のタブを閉じてください。|Windows では 1 つの MIDI ポートを同時に使えるのは 1 つのプログラムだけです。|FM-1 を挿し直し、このページを再読み込みして、もう一度押してください。",
+  tip_busy: "M-VAVE アプリ、DAW、MIDI-OX、エディタなど、MIDI を使うアプリやタブを閉じてください。|Windows では同じ MIDI ポートを複数のアプリから同時に使えないことがあります。",
   tip_notfound: "FM-1 の電源を入れてください（画面が表示された状態）。|データ通信用の USB ケーブルを使ってください（充電専用のケーブルが多いです）。別のケーブルも試してください。|ハブやドックを使わず、パソコンに直接つないでください。|M-VAVE アプリ、DAW、エディタを閉じてください。|それでも見つからないときは「ブートモード？」と「レポートをコピー」を押してください。",
   tip_noanswer: "FM-1 を外して電源を入れ直し、もう一度つないでやり直してください。|FM-1 と通信している可能性のあるプログラム（M-VAVE アプリ、DAW、エディタ）を閉じてください。|とても古い公式ファームウェアはウェブ更新に応答しないことがあります。先に M-VAVE のアップデーターで V15 にしてください。",
   tip_noupdate: "再生を止め、FM-1 の電源を入れ直してやり直してください。|ハブを使わずパソコンに直接つないでください。|繰り返す場合は M-VAVE の公式アップデーターで更新してから、ここに戻ってください。",
   tip_model: "他の USB MIDI 機器を外し、FM-1 だけをつないでください。",
   tip_oldstock: "下の「公式ファームウェアに戻す」を開き、M-VAVE の V15 の FM-1.fwsc を選んでボタンを押してください（公式ファームウェアにはバックアップ不要）。|「完了しました」と出たら、インストールを押してください。",
   tip_newstock: "下の「公式ファームウェアに戻す」を開き、V15 の FM-1.fwsc を選んでボタンを押してください。|「完了しました」と出たら、インストールを押してください。|どのバージョンだったか知らせてください（レポートをコピー）。",
-  tip_skiff: "下の「公式ファームウェアに戻す」を開き、FM-1.fwsc を選んでボタンを押してください。先に Skiff のバックアップファイルを保存し（復元は Skiff のエディタのみ）、それから V15 を書き込みます。|「完了しました」と出たら、インストールを押してください。|JIANT では Skiff の曲は開けません。",
-  tip_felucca: "下の「公式ファームウェアに戻す」を開き、FM-1.fwsc を選んでボタンを押してください。Felucca の全体バックアップ（サンプルを含む）を保存してから V15 を書き込みます。|「完了しました」と出たら、インストールを押してください。|JIANT にはユーザーサンプルがありません。WAV は手元に残してください。曲とプリセットは JIANT エディタで復元できます。",
+  tip_skiff: "曲を残す場合は Skiff のツールでバックアップしてください。Abrams では Skiff の曲を開けません。|Abrams を入れる前に公式ファームウェアへ戻してください。",
+  tip_felucca: "Abrams を入れる前に公式ファームウェアへ戻してください。|Abrams はユーザーサンプルに未対応です。Felucca のバックアップと元の WAV は保管してください。",
   tip_otherfw: "下の「公式ファームウェアに戻す」を開いて進めてください。そのファームウェアがバックアップを取れない場合は、バックアップなしで続けるか確認します。|「完了しました」と出たら、インストールを押してください。",
   tip_noloader: "FM-1 の電源を切らないでください。USB を挿し直し（できれば別のポート）、もう一度インストールを押すと続きから書き込みます。|Windows: 初回は書き込みモード用のドライバーのインストールに 1 分ほどかかることがあります。待ってからもう一度押してください。|それでも見つからないときは「ブートモード？」と「レポートをコピー」を押してください。",
   tip_stopped: "USB をパソコンに直接挿し直し、同じボタンをもう一度押すと再開します。|書き込みモードの間は FM-1 の電源を切らないでください。",
@@ -358,41 +354,38 @@ Object.assign(TEXT.ja, {
   tip_noreturn: "FM-1 の電源を入れ直してください。起動すれば完了です（MENU > ABOUT にバージョン）。|画面が黒いままなら、つないでもう一度インストールを押してください。「ブートモード？」も試してください。",
   tip_mismatch: "電源を入れ直し、MENU > ABOUT を確認してください。「レポートをコピー」を押して知らせてください。",
   tip_loadfail: "ページを再読み込み（Ctrl+F5）するか、最新のバージョンを選んでください。|接続を確認してください。広告ブロッカーがダウンロードを止めることがあります。",
-  tip_stockNeedBackup: "バックアップを保存済みなら「更新中断の再開」にチェックして、もう一度押してください。|まだなら「インストール」を押してください。JIANT 自身の更新プログラムが JIANT に戻します（そのあとインストーラーが Bluetooth 部分を確認します）。バックアップしてから戻してください。",
-  tip_stockUnsupported: "先に最新の JIANT をインストールし（インストール）、もう一度「公式ファームウェアに戻す」を押してください。曲を保存できるようになります。",
+  tip_stockUnsupported: "現在のファームウェアに対応するツールで、先にプロジェクトを保存してください。",
   tip_backupfail: "再生を止め（再生中はバックアップできません）、ケーブルを動かさずにやり直してください。|エディタや他の MIDI プログラムを閉じてください。",
   tip_stock: "M-VAVE のダウンロードページの FM-1 から、ファームウェア V15 をダウンロードします。|展開します（右クリック → すべて展開）。|中の FM-1.fwsc（699,956 バイト）を選びます。",
   tip_error: "「レポートをコピー」を押して送ってください（GitHub の Issues、またはリンクを見つけた場所）。",
 });
 TEXT.es = {
   intro: "Conectá el FM-1 por USB. (Funciona en Chrome o Edge en una computadora; en Android con Chrome puede funcionar. En iPhone/iPad no.)",
-  warn: "No desconectes el cable USB mientras escribe.",
+  warn: "No apagues el FM-1 ni desconectes el cable USB hasta que se reinicie solo y el instalador indique «Listo». Es normal que la pantalla quede en blanco durante la escritura.",
   samples: "Abrams no admite samples de usuario. Al instalarlo se pierden los samples de usuario de Felucca (USR1–3). Guardá tus WAV originales.",
-  dual: "Desde 0.6.71 JIANT usa los dos núcleos del FM-1 (experimental). Pasó todas las pruebas virtuales pero todavía no se probó en un equipo real. Si tu FM-1 se cuelga, se reinicia o hace más clicks que antes, mantené REC al prenderlo para tocar con un núcleo, y contanos en GitHub qué dice MENU > ABOUT (CORES 2, o CORES 1 y por qué).",
   install: "Instalar",
   firstTitle: "¿Venís de otro firmware custom? Primero volvé al oficial",
-  firstText: "Escribir JIANT directamente sobre otro firmware custom (Felucca, Skiff, baudgirl o cualquier otro) puede dejar el FM-1 sin arrancar. Primero volvé al oficial con el botón de abajo (también guarda un backup completo) y después instalá JIANT. Si el FM-1 ya tiene el V16 oficial, el V15 oficial o JIANT, seguí directo.",
+  firstText: "Instalar Abrams directamente sobre otro firmware personalizado puede impedir que el FM-1 arranque. Primero volvé al firmware oficial con el botón de abajo. Se puede actualizar directamente desde el V16 o V15 oficial, Abrams o una versión compatible de JIANT.",
   darkText: "Si después de instalar la pantalla queda negra o en blanco y la computadora no ve el FM-1: conectalo directo a la computadora con un cable USB de datos y fijate si en la lista de dispositivos aparece WL80UBOOT (4C4A:8057). Si aparece, apretá el mismo botón de instalar otra vez: se puede volver a escribir. Si no aparece nada, escribinos con COPY REPORT, el firmware que tenía antes y la versión que instalaste.",
   firstStock: "Primero volver al oficial",
-  firstOk: "Antes de instalar, el instalador revisa solo el firmware del FM-1 conectado: escribe únicamente sobre el V16 oficial, el V15 oficial o JIANT.",
+  firstOk: "El instalador verifica el firmware del FM-1 antes de escribir.",
   checking: "Revisando el firmware del FM-1…",
   oldstock: "Este FM-1 tiene un firmware oficial más viejo: no se escribió nada. Primero actualizalo al V15 oficial con el botón de abajo (desde un firmware oficial no hace falta backup) y después apretá Instalar de nuevo. Encontrado: ",
   officialConfirm: "Este FM-1 tiene firmware oficial: se actualiza al V15 oficial (esta página no puede hacer backup de los temas de un firmware oficial). ¿Seguir? ",
-  otherfw: "Este FM-1 tiene un firmware que no es ni el V15 oficial ni JIANT: no se escribió nada. Primero volvé al oficial con el botón de abajo y después instalá de nuevo. Encontrado: ",
   editor: "Editor (después de instalar: editá sonidos y secuencias desde la computadora)",
   verLabel: "Versión:", verOld: "También podés volver a una versión anterior (la más nueva arriba). Un proyecto guardado por una versión más nueva puede no abrir bien en una anterior: hacé backup con el editor antes.", latest: "la última", manual: "Manual:",
   direct: "Conectá el cable USB directo a la computadora. No hace falta probe ni Transporter.",
   brick: "Si una instalación falla y el FM-1 ya no arranca, recuperarlo necesita un Transporter:",
-  beta: "JIANT FM es una versión en desarrollo; contanos los problemas en GitHub. El autor no se hace responsable si tu FM-1 se daña o funciona mal por este firmware custom. Usalo bajo tu propio riesgo.",
+  beta: "Abrams es firmware en desarrollo. Usalo bajo tu propio riesgo.",
   back: "Conseguí el FM-1 V16 (o V15) oficial de M-VAVE y elegí el FM-1.fwsc sin modificar. El navegador lo verifica localmente; no se envía a ningún servidor.",
   stockV16: "También acepta el V16 oficial (FM-1.fwsc, 718.196 bytes), el que M-VAVE ofrece hoy.",
   stockWhere: "En la página de descargas de M-VAVE buscá el FM-1, bajá el firmware V16 (o el V15), descomprimilo y elegí el archivo FM-1.fwsc (699.956 bytes). Esta página no puede bajarlo por vos: el firmware oficial es de M-VAVE y no podemos redistribuirlo.",
   stockTitle: "Volver al oficial", stockFile: "FM-1.fwsc oficial", stockGo: "Hacer backup y volver al oficial",
-  stockBackup: "Primero se guardan la música actual, la música guardada, los bancos de sonido y la configuración (sin los samples de usuario). Un firmware viejo necesita actualizarse para hacer backups completos. Para restaurar un archivo después, reinstalá JIANT y usá el editor.",
+  stockBackup: "Si el firmware admite backups, primero se guardan los temas, los bancos de sonido y la configuración. Para restaurar, usá un editor compatible con el firmware del que salió el backup.",
   stockRecovery: "Retomar una actualización interrumpida: ya guardé un backup completo en esta computadora",
-  stockValid: "Firmware oficial verificado", stockConfirm: "¿Se guardó el archivo de backup completo en esta computadora? Seguí para volver al oficial. El firmware oficial no puede abrir la música de JIANT.",
+  stockValid: "Firmware oficial verificado", stockConfirm: "¿Guardaste el backup completo? El firmware oficial no puede abrir los temas hechos con firmware personalizado. ¿Seguir?",
+  stockUnsupported: "Este firmware no admite backups completos. Guardá tus proyectos con las herramientas de ese firmware antes de cambiarlo.",
   stockNeedBackup: "Desde el modo de actualización no se puede exportar un backup. Marcá «retomar» solo si ya guardaste un backup completo.",
-  stockUnsupported: "Este firmware no hace backups completos. Primero instalá el JIANT actual.",
   backup: "Guardando el backup completo ", stockError: "No se puede validar el firmware oficial: ",
   nomidi: "Este navegador no tiene WebMIDI. Abrí la página en Chrome o Edge.", loadfail: "No se pudo cargar: ",
   nomidiIos: "En iPhone y iPad no se puede: ningún navegador ahí tiene WebMIDI (Apple no lo permite). Usá una computadora (Windows, Mac, Linux, Chromebook) con Chrome o Edge.",
@@ -416,13 +409,13 @@ TEXT.es = {
   badpkg: "El archivo a instalar está dañado. Recargá la página.",
   leave: "Escribiendo. No cierres la página.",
   license: "GPL-3.0, sin garantía. Código:",
-  needV16Jiant: "El JIANT de este FM-1 es anterior a la add15-beta6 y todavía no acepta el V16 oficial: no se escribió nada. Primero apretá Instalar (pone la beta6, tus proyectos quedan) y después volvé a «Volver al oficial». Encontrado: ",
-  tip_needV16Jiant: "Apretá Instalar (queda la beta6, tus proyectos quedan).|Después abrí otra vez «Volver al oficial» con el archivo del V16.",
-  stock16: "Este FM-1 tiene el V16 oficial (octubre 2026): no se escribió nada. Instalar JIANT sobre el V16 se está probando en el instalador beta; este instalador lo va a aceptar cuando esté confirmado. Encontrado: ",
-  tip_stock16: "Abrí el instalador beta (el link arriba de esta página) para instalar JIANT sobre el V16 ahora: es nuevo, hacé backup antes.|O esperá a que este instalador lo soporte.|M-VAVE ya no ofrece el V15: no lo necesitás.",
+  needV16Jiant: "El firmware instalado no puede iniciar una actualización al V16 oficial. No se escribió nada. Usá el archivo oficial del V15 o consultá primero las instrucciones de actualización de ese firmware. Encontrado: ",
+  tip_needV16Jiant: "Usá un archivo oficial del V15 sin modificar o consultá las instrucciones del firmware instalado.|Hacé un backup antes de cambiar de firmware.",
+  stock16: "Este instalador no puede actualizar el FM-1 directamente desde el V16 oficial. No se escribió nada. Encontrado: ",
+  tip_stock16: "Consultá las notas de Abrams para encontrar una versión que se pueda instalar desde el V16 oficial.",
   newstock: "Este FM-1 tiene un firmware oficial más nuevo que el V15, que este instalador todavía no conoce: no se escribió nada. Primero volvé al oficial con el botón de abajo y después instalá de nuevo. Encontrado: ",
   skiff: "Este FM-1 tiene Skiff (otro firmware custom, derivado de Felucca): no se escribió nada. Primero volvé al oficial con el botón de abajo (antes guarda los temas de Skiff en un archivo) y después instalá. Encontrado: ",
-  felucca: "Este FM-1 tiene Felucca: no se escribió nada. Primero volvé al oficial con el botón de abajo (guarda un backup completo, samples de usuario incluidos) y después instalá JIANT. Encontrado: ",
+  felucca: "Este FM-1 tiene Felucca. No se escribió nada. Primero volvé al firmware oficial y después instalá Abrams. Encontrado: ",
   resuming: "El FM-1 está en modo de actualización: sigue la escritura. ",
   stockAgainConfirm: "Este FM-1 ya tiene el V15 oficial. ¿Escribir el V15 oficial otra vez? ",
   backupFailConfirm: "No se pudo completar el backup. Aceptar = seguir al V15 oficial SIN backup (se pierden los temas del FM-1). Cancelar = parar acá, no se escribe nada. Error: ",
@@ -447,20 +440,20 @@ TEXT.es = {
   bootCheck: "¿Está en modo boot (WL80UBOOT)?",
   bootFound: "El FM-1 está en el modo boot del chip (WL80UBOOT): su firmware no arranca. Volvé a conectarlo con un buen cable de datos directo a la computadora y apretá Instalar de nuevo. Si sigue así, recuperarlo necesita FM-1 Transporter (el enlace de arriba).",
   bootNone: "No se encontró (ni se eligió) ningún FM-1 en modo boot (WL80UBOOT).",
-  editorOpen: "El editor de JIANT estaba abierto en otra pestaña: se desconectó para la instalación.",
+  editorOpen: "Se le pidió al editor de Abrams de otra pestaña que libere el dispositivo.",
   tip_nomidi: "Instalá Chrome (google.com/chrome) o usá Edge, y abrí ahí esta misma página.|Android: Chrome con el FM-1 en un cable OTG USB-C puede funcionar, pero una computadora es más segura.|Brave u Opera: permití los dispositivos MIDI para este sitio, o usá Chrome.",
   tip_nomidiIos: "Usá una computadora con Chrome o Edge (Windows, Mac, Linux o una Chromebook).|El emulador y el manual sí andan en el iPhone; el instalador y el editor necesitan MIDI por USB.",
   tip_denied: "Hacé clic en el ícono a la izquierda de la dirección (los controles o el candado) → Configuración del sitio → Dispositivos MIDI → Permitir.|Recargá la página y apretá el botón de nuevo.|Firefox: aceptá el «complemento de permisos del sitio» que ofrece. Brave: desactivá los Shields para este sitio.",
   tip_midifail: "Cerrá la app de M-VAVE, los DAW y las herramientas MIDI.|Desconectá y volvé a conectar el FM-1, y recargá la página.|Reiniciá el navegador (en Windows, después de suspender, a veces MIDI lo necesita).",
-  tip_busy: "Cerrá la app de M-VAVE, tu DAW (Ableton, FL Studio, Reaper…), MIDI-OX y otras pestañas con el editor de JIANT u otra página MIDI.|En Windows solo un programa a la vez puede usar un puerto MIDI.|Desconectá y volvé a conectar el FM-1, recargá esta página y apretá el botón de nuevo.",
+  tip_busy: "Cerrá la app de M-VAVE, los DAW, MIDI-OX y las otras pestañas que usen MIDI, incluido el editor.|En Windows, solo un programa a la vez puede usar un puerto MIDI.",
   tip_notfound: "Prendé el FM-1 (con la pantalla encendida).|Usá un cable USB de datos: muchos cables solo cargan. Probá con otro.|Conectalo directo a la computadora, sin hub ni dock.|Cerrá la app de M-VAVE, los DAW y el editor.|¿Nada? Apretá «¿Está en modo boot?» y COPIAR INFORME.",
   tip_noanswer: "Desconectá el FM-1, apagalo y prendelo, conectalo de nuevo y reintentá.|Cerrá los programas que puedan estar hablándole (app de M-VAVE, DAW, editor).|Un firmware oficial muy viejo puede no responder al actualizador web: primero actualizalo al V15 con el actualizador de M-VAVE.",
   tip_noupdate: "Pará la reproducción, apagá y prendé el FM-1, y reintentá.|USB directo a la computadora, sin hub.|Si se repite, actualizalo con el actualizador oficial de M-VAVE y después volvé acá.",
   tip_model: "Desconectá los otros equipos MIDI USB y dejá solo el FM-1.",
   tip_oldstock: "Abrí «Volver al oficial» abajo, elegí el FM-1.fwsc del V16 o del V15 de M-VAVE y apretá su botón (un firmware oficial no necesita backup).|Cuando diga Listo, apretá Instalar.",
   tip_newstock: "Abrí «Volver al oficial» abajo, elegí el FM-1.fwsc del V16 o del V15 y apretá su botón.|Cuando diga Listo, apretá Instalar.|Contanos qué versión era (COPIAR INFORME).",
-  tip_skiff: "Abrí «Volver al oficial» abajo, elegí el FM-1.fwsc y apretá su botón: primero guarda el archivo de backup de Skiff (solo el editor de Skiff lo restaura) y después escribe el V15.|Cuando diga Listo, apretá Instalar.|JIANT no puede abrir los temas de Skiff.",
-  tip_felucca: "Abrí «Volver al oficial» abajo, elegí el FM-1.fwsc y apretá su botón: guarda un backup completo de Felucca (con los samples) y después escribe el V15.|Cuando diga Listo, apretá Instalar.|JIANT no tiene samples de usuario: guardá tus WAV. El editor de JIANT puede restaurar los temas y presets de ese backup.",
+  tip_skiff: "Si necesitás guardar tus temas, usá las herramientas de Skiff. Abrams no puede abrir esos temas.|Volvé al firmware oficial antes de instalar Abrams.",
+  tip_felucca: "Volvé al firmware oficial antes de instalar Abrams.|Guardá el backup de Felucca y los WAV originales: Abrams no admite samples de usuario.",
   tip_otherfw: "Abrí «Volver al oficial» abajo y seguilo. Si ese firmware no puede hacer backup, la página pregunta antes de seguir sin él.|Cuando diga Listo, apretá Instalar.",
   tip_noloader: "No apagues el FM-1. Volvé a conectar el cable USB (en otro puerto si podés) y apretá Instalar de nuevo: sigue donde estaba.|Windows: la primera vez, instalar el driver del modo de actualización puede tardar un minuto. Esperá y apretá Instalar de nuevo.|¿Nada? Apretá «¿Está en modo boot?» y COPIAR INFORME.",
   tip_stopped: "Volvé a conectar el cable USB directo a la computadora y apretá el mismo botón de nuevo: retoma.|No apagues el FM-1 mientras está en modo de actualización.",
@@ -468,8 +461,7 @@ TEXT.es = {
   tip_noreturn: "Apagá y prendé el FM-1. Si arranca, ya está (MENU > ABOUT muestra la versión).|Si la pantalla queda negra, conectalo y apretá Instalar de nuevo; probá también «¿Está en modo boot?».",
   tip_mismatch: "Apagalo y prendelo y mirá MENU > ABOUT. Apretá COPIAR INFORME y contanos.",
   tip_loadfail: "Recargá la página (Ctrl+F5), o elegí la última versión.|Revisá la conexión; un bloqueador de anuncios puede frenar la descarga.",
-  tip_stockNeedBackup: "Si ya guardaste el backup, marcá «Retomar una actualización interrumpida» y apretá de nuevo.|Si no, apretá Instalar: el programa de actualización de JIANT termina de volver a JIANT (después el instalador revisa su parte Bluetooth). Hacé el backup y después volvé.",
-  tip_stockUnsupported: "Primero instalá el JIANT actual (Instalar) y después apretá «Volver al oficial» de nuevo: ahí sí guarda tus temas.",
+  tip_stockUnsupported: "Guardá primero tus proyectos con herramientas compatibles con el firmware instalado.",
   tip_backupfail: "Pará la reproducción (no hay backup mientras suena), no muevas el cable y reintentá.|Cerrá el editor y otros programas MIDI.",
   tip_stock: "En la página de descargas de M-VAVE, FM-1: bajá el firmware V15.|Descomprimilo (clic derecho → Extraer todo).|Elegí el FM-1.fwsc de adentro (699.956 bytes).",
   tip_error: "Apretá COPIAR INFORME y mandánoslo (GitHub issues, o donde encontraste el enlace).",
@@ -512,20 +504,19 @@ Object.assign(TEXT.es, {
   tip_stock: "En la página de descargas de M-VAVE, FM-1: bajá el firmware (V16).|Descomprimilo (clic derecho → Extraer todo).|Elegí el FM-1.fwsc de adentro (V16: 718.196 bytes; V15: 699.956).",
   stockOtherVer: "Esa es otra versión oficial: esta página toma exactamente el V16 o el V15. Elegido: ",
   oldstock: "Este FM-1 tiene un firmware oficial más viejo: no se escribió nada. Primero actualizalo al V16 (o V15) oficial con el botón de abajo (desde un firmware oficial no hace falta backup) y apretá Instalar otra vez. Encontrado: ",
-  otherfw: "Este FM-1 tiene un firmware que no es ni el V16 / V15 oficial ni JIANT: no se escribió nada. Primero volvé al oficial con el botón de abajo y después instalá otra vez. Encontrado: ",
+  otherfw: "El FM-1 no tiene el V16 o V15 oficial, Abrams ni una versión compatible de JIANT. No se escribió nada. Primero volvé al firmware oficial. Encontrado: ",
   newstock: "Este FM-1 tiene un firmware oficial que este instalador todavía no conoce: no se escribió nada. Primero volvé al V16 o V15 oficial con el botón de abajo y después instalá otra vez. Encontrado: ",
   backupFailConfirm: "No se pudo completar el backup. Aceptar = seguir al firmware oficial SIN backup (se pierden los temas del FM-1). Cancelar = parar acá, no se escribe nada. Error: ",
 });
 Object.assign(TEXT.ja, {
   firstTitle: "他のカスタムファームウェアから入れる場合は、先に公式ファームウェアへ戻してください",
-  firstText: "Felucca・baudgirl などの別のカスタムファームウェアが入った FM-1 に直接 JIANT を書き込むと、起動しなくなることがあります。まず下のボタンで公式（V16 または V15）に戻し（全体バックアップも取れます）、それから JIANT をインストールしてください。公式V16・公式V15 か JIANT なら、そのままインストールできます。",
+  firstText: "他のカスタムファームウェアに Abrams を直接書き込むと、FM-1 が起動しなくなることがあります。下のボタンで先に公式ファームウェアに戻してください。公式 V16・V15、Abrams、および対応する旧 JIANT からは直接更新できます。",
   back: "M-VAVE から公式 FM-1 V16（または V15）を取得し、未変更の FM-1.fwsc を選んでください。ファイルはこのブラウザ内で検証し、サーバーへ送りません。",
-  stockConfirm: "全体バックアップファイルをパソコンに保存できましたか？ 続けると公式ファームウェアへ戻します。JIANT の曲は公式ファームウェアでは開けません。",
   stockWhere: "M-VAVE のダウンロードページで FM-1 のファームウェア（現在は V16）をダウンロードし、展開して FM-1.fwsc（V16: 718,196 バイト、V15: 699,956 バイト）を選んでください。公式ファームウェアは M-VAVE のもので再配布できないため、このページからはダウンロードできません。",
   tip_stock: "M-VAVE のダウンロードページの FM-1 から、ファームウェア（V16）をダウンロードします。|展開します（右クリック → すべて展開）。|中の FM-1.fwsc（V16: 718,196 バイト、V15: 699,956 バイト）を選びます。",
   stockOtherVer: "それは別の公式バージョンです。このページは V16 または V15 だけを受け付けます。選択: ",
   stockCustom: "それはカスタムファームウェア（JIANT、Felucca、Skiff）のファイルです。M-VAVE の V16 または V15 の FM-1.fwsc を選んでください。選択: ",
-  otherfw: "この FM-1 には公式V16 / V15 でも JIANT でもないファームウェアが入っています。書き込みませんでした。下のボタンで先に公式ファームウェアに戻してから、もう一度インストールしてください。 ",
+  otherfw: "FM-1 に公式 V16・V15、Abrams、対応する旧 JIANT のいずれも入っていません。何も書き込んでいません。先に公式ファームウェアに戻してください。検出: ",
   backupFailConfirm: "バックアップを完了できませんでした。OK = バックアップなしで公式ファームウェアへ進む（FM-1 の曲は失われます）。キャンセル = ここで中止（何も書き込みません）。エラー: ",
 });
 for (const L of ["en", "es", "ja"])
@@ -539,34 +530,34 @@ Object.assign(TEXT.en, {
   btcheck: "Checking the firmware's Bluetooth part…",
   btrepair: "The firmware's Bluetooth part is missing (GEN, song saving, Bluetooth and USB HOST live there): installing once more to write it. Do not unplug the FM-1.",
   btmissing: "Installed, but the FM-1 still reports its Bluetooth part missing (BLUETOOTH PART MISSING): GEN, song saving, Bluetooth and USB HOST will not work.",
-  tip_btmissing: "Switch the FM-1 off and on, plug it straight into the computer (no hub) and press Install again.|If it says the same, press COPY REPORT and send it to us (GitHub issues): it tells which update program wrote it.|Meanwhile the rest of JIANT works: any key closes the message it shows at power-on.",
-  foreignLoader: "The FM-1 is in update mode with another update program (the official one: a return to official or an official update stopped). Through it JIANT would be written without its Bluetooth part, so nothing was written. Found: ",
-  tip_foreignLoader: "Finish that update first: in 'Return to official' below select M-VAVE's FM-1.fwsc, tick 'Resume an interrupted update' and press its button.|When it says Done, press Install: JIANT is then written complete.|Do not switch the FM-1 off while it is in update mode.",
+  tip_btmissing: "Once the installer has stopped, restart the FM-1 and retry with a direct USB connection.|If the warning persists, use COPY REPORT when asking for help.",
+  foreignLoader: "The FM-1 is in update mode with a different loader. Nothing was written. Found: ",
+  tip_foreignLoader: "Complete the interrupted update with the installer for the firmware that started it.|Do not switch off the FM-1 while it is in update mode.",
   stockNeedResume: "The FM-1 is in update mode with the official update program (a return to official stopped): no backup can be made from there, and Install cannot finish it. Found: ",
-  tip_stockNeedResume: "Tick 'Resume an interrupted update' and press this button again: it finishes the official firmware.|Then press Install to put JIANT back.|Do not switch the FM-1 off while it is in update mode.",
-  tip_stockNeedBackup: "If you already saved the backup, tick 'Resume an interrupted update' and press again.|If not, press Install: JIANT's own update program finishes putting JIANT back (the installer then checks its Bluetooth part). Back up, then return.",
+  tip_stockNeedResume: "If you have a backup, tick 'Resume an interrupted update' and press the button again to finish restoring the official firmware.",
+  tip_stockNeedBackup: "If you already saved a backup, tick 'Resume an interrupted update'.|Otherwise finish installing Abrams, then make a backup before returning to official firmware.",
 });
 Object.assign(TEXT.es, {
   btcheck: "Revisando la parte Bluetooth del firmware…",
   btrepair: "Falta la parte Bluetooth del firmware (ahí viven GEN, el guardado de canciones, Bluetooth y USB HOST): instalando una vez más para escribirla. No desconectes el FM-1.",
   btmissing: "Se instaló, pero el FM-1 sigue diciendo que le falta la parte Bluetooth (BLUETOOTH PART MISSING): GEN, el guardado de canciones, Bluetooth y USB HOST no van a andar.",
-  tip_btmissing: "Apagá y prendé el FM-1, conectalo directo a la computadora (sin hub) y apretá Instalar de nuevo.|Si dice lo mismo, apretá COPIAR INFORME y mandánoslo (GitHub issues): dice qué programa de actualización lo escribió.|Mientras tanto el resto de JIANT anda: cualquier tecla cierra el aviso que muestra al prender.",
-  foreignLoader: "El FM-1 está en modo de actualización con otro programa de actualización (el oficial: se cortó una vuelta al oficial o una actualización oficial). Con él, JIANT quedaría sin su parte Bluetooth, así que no se escribió nada. Encontrado: ",
-  tip_foreignLoader: "Primero terminá esa actualización: en «Volver al oficial», abajo, elegí el FM-1.fwsc de M-VAVE, marcá «Retomar una actualización interrumpida» y apretá su botón.|Cuando diga Listo, apretá Instalar: ahí JIANT se escribe completo.|No apagues el FM-1 mientras está en modo de actualización.",
+  tip_btmissing: "Cuando el instalador se haya detenido, reiniciá el FM-1 y reintentá con USB directo.|Si sigue el aviso, usá COPIAR INFORME al pedir ayuda.",
+  foreignLoader: "El FM-1 está en modo de actualización con otro cargador. No se escribió nada. Encontrado: ",
+  tip_foreignLoader: "Terminá la actualización interrumpida con el instalador del firmware que la inició.|No apagues el FM-1 en modo de actualización.",
   stockNeedResume: "El FM-1 está en modo de actualización con el programa de actualización oficial (se cortó una vuelta al oficial): desde ahí no se puede hacer un backup, e Instalar no puede terminarla. Encontrado: ",
-  tip_stockNeedResume: "Marcá «Retomar una actualización interrumpida» y apretá este botón de nuevo: termina el firmware oficial.|Después apretá Instalar para volver a JIANT.|No apagues el FM-1 mientras está en modo de actualización.",
-  tip_stockNeedBackup: "Si ya guardaste el backup, marcá «Retomar una actualización interrumpida» y apretá de nuevo.|Si no, apretá Instalar: el programa de actualización de JIANT termina de volver a JIANT (después el instalador revisa su parte Bluetooth). Hacé el backup y después volvé.",
+  tip_stockNeedResume: "Si ya guardaste un backup, marcá «Retomar una actualización interrumpida» y apretá el botón para terminar de volver al firmware oficial.",
+  tip_stockNeedBackup: "Si ya guardaste un backup, marcá «Retomar una actualización interrumpida».|Si no, terminá de instalar Abrams y hacé el backup antes de volver al firmware oficial.",
 });
 Object.assign(TEXT.ja, {
   btcheck: "ファームウェアの Bluetooth 部分を確認中…",
   btrepair: "ファームウェアの Bluetooth 部分がありません（GEN、曲の保存、Bluetooth、USB HOST はここにあります）。書き込むためにもう一度インストールします。FM-1 を抜かないでください。",
   btmissing: "インストールしましたが、FM-1 はまだ Bluetooth 部分がないと報告しています（BLUETOOTH PART MISSING）。GEN、曲の保存、Bluetooth、USB HOST は動きません。",
-  tip_btmissing: "FM-1 の電源を入れ直し、ハブを使わずパソコンに直接つないで、もう一度「インストール」を押してください。|同じ表示なら「レポートをコピー」を押して GitHub で知らせてください（どの更新プログラムが書き込んだかが分かります）。|それ以外の JIANT は動きます。起動時の表示はどれかのキーで閉じます。",
-  foreignLoader: "FM-1 は別の更新プログラム（公式のもの。公式への戻しか公式アップデートが途中で止まっています）で書き込みモードになっています。これでは JIANT が Bluetooth 部分なしで書き込まれるため、何も書き込みませんでした。検出: ",
-  tip_foreignLoader: "先にその更新を終わらせてください。下の「公式ファームウェアに戻す」で M-VAVE の FM-1.fwsc を選び、「更新中断の再開」にチェックしてボタンを押します。|「完了」と出たら「インストール」を押してください。JIANT が完全に書き込まれます。|書き込みモードの間は FM-1 の電源を切らないでください。",
+  tip_btmissing: "インストーラーの停止後、FM-1 を再起動し、USB を直接つないでやり直してください。|警告が続く場合はレポートをコピーしてください。",
+  foreignLoader: "FM-1 は別の更新プログラムで書き込みモードになっています。何も書き込みませんでした。検出: ",
+  tip_foreignLoader: "更新を始めたファームウェアのインストーラーで、中断した更新を完了してください。|書き込みモード中は電源を切らないでください。",
   stockNeedResume: "FM-1 は公式の更新プログラムで書き込みモードになっています（公式への戻しが途中で止まっています）。この状態ではバックアップできず、「インストール」でも終わらせられません。検出: ",
-  tip_stockNeedResume: "「更新中断の再開」にチェックして、このボタンをもう一度押してください。公式ファームウェアの書き込みを終わらせます。|そのあと「インストール」で JIANT に戻してください。|書き込みモードの間は FM-1 の電源を切らないでください。",
-  tip_stockNeedBackup: "バックアップを保存済みなら「更新中断の再開」にチェックして、もう一度押してください。|まだなら「インストール」を押してください。JIANT 自身の更新プログラムが JIANT に戻します（そのあとインストーラーが Bluetooth 部分を確認します）。バックアップしてから戻してください。",
+  tip_stockNeedResume: "バックアップがある場合は「更新中断の再開」にチェックして、公式ファームウェアへの復元を完了してください。",
+  tip_stockNeedBackup: "バックアップを保存済みなら「更新中断の再開」にチェックしてください。|まだの場合は Abrams のインストールを完了し、公式ファームウェアへ戻す前にバックアップしてください。",
 });
 /* (V10.7.22) the Bluetooth part's texts end */
 const LANGS = ["es", "en", "ja"];
@@ -633,7 +624,13 @@ const tellEditors = (busy) => {
 };
 
 let writing = false, stock = null, stockFileEpoch = 0;
-const lockInstaller = (on) => { writing = on; tellEditors(on); $("ver").disabled = on; $("go").disabled = on || !image; $("stock-go").disabled = on || !stock; $("stock-file").disabled = on; $("stock-recovery").disabled = on; };
+const lockInstaller = (on) => {
+  writing = on;
+  tellEditors(on);
+  $("active-warning").hidden = !on;
+  $("ver").disabled = on; $("go").disabled = on || !image;
+  $("stock-go").disabled = on || !stock; $("stock-file").disabled = on; $("stock-recovery").disabled = on;
+};
 window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = t("leave"); } });
 
 /* (0.6.46) the version to install: the current one or one of the last few (make_site.py PREV_DIR) */
@@ -740,7 +737,7 @@ const ui = {
     if (k === "loader") sayK("loader");
     if (k === "write") { sayK("write"); $("bar").value = ((74 + a) / total) * 100; }
     if (k === "reboot") sayK("reboot");
-    if (k === "done") { $("bar").value = 100; sayK("done"); }
+    if (k === "done") $("bar").value = 100;  // done is announced only after all installer checks finish
   },
   confirm: (k, a = "") => confirm(t(k) + a),
   save: (archive, fw) => { const name = saveArchive(archive, fw); log(`backup saved: ${name}`); sayK("saved", name); },
@@ -790,7 +787,7 @@ $("stock-file").addEventListener("change", async () => {
 });
 function saveArchive(archive, fw) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], {type:"application/json"}));
-  const who = fw && fw.kind !== "jiant" ? `FM-1-${fw.kind}` : "JIANT";
+  const who = fw && fw.kind !== "jiant" ? `FM-1-${fw.kind}` : /^JIANT\b/i.test(fw?.version) ? "JIANT" : "Abrams";
   const name = `${who}-backup-${new Date().toISOString().slice(0,10)}.json`;
   const a = document.createElement("a"); a.href = url; a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);

@@ -2,6 +2,9 @@
 
 **JIANT FM V10.7.16 para el M-VAVE FM-1**
 
+> **Referencia del proyecto original:** Este manual describe JIANT FM, no Abrams. Para los controles y la
+> configuración de Abrams, consultá el [README de Abrams](../README.md#abrams).
+
 > *English version: [MANUAL.md](MANUAL.md).*
 
 Este manual es para músicos que acaban de instalar JIANT FM y quieren saber cómo tocarlo, cómo armar temas con él
@@ -3297,4 +3300,4 @@ después instalá JIANT. Pasar directamente desde otro firmware custom ya bricke
 
 ---
 
-Si mi trabajo resuena con vos, considerá apoyarme en Ko-fi (https://ko-fi.com/juanjiant) — en Argentina: Cafecito (https://cafecito.app/juanjiant).
+El manual original de JIANT FM es de [Juan Jiant](https://github.com/juanjiant-bit/JIANT).

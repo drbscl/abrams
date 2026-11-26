@@ -134,8 +134,9 @@ questions: {
   q_tracks: { q: "Pourquoi je ne vois que 4 pistes ?" }, q_engine: { q: "Quels moteurs il y a ?" }
 },
 page: { lang: "fr", nav_panel: "Le panneau", nav_ref: "Comment je fais… ?", nav_rec: "Recettes", nav_map: "Carte", nav_new: "Nouveautés", nav_emu: "Émulateur",
-  kicker: "manuel interactif · firmware", h1a: "Manuel", h1b: "interactif",
+  kicker: "manuel interactif · JIANT FM", h1a: "Manuel", h1b: "interactif",
   lede: "Tout JIANT sur une seule page : touche n'importe quelle commande du FM-1 pour voir ce qu'elle fait seule, maintenue et en combinaison, avec le vrai écran auquel elle mène. Cherche n'importe quelle commande, suis une recette ou essaie en direct dans l'émulateur.",
+  scope: "Voici le manuel interactif de Juan Jiant pour le projet JIANT FM d’origine. Ses écrans, fonctions et raccourcis peuvent différer dans Abrams.", abrams: "Découvrir Abrams →",
   p_eb: "Le panneau", p_h2: "Touche une commande", p_in: "Survole ou touche n'importe quel potard, bouton ou touche. Choisis une couche pour voir ce que fait chaque touche pendant que tu maintiens ce bouton (comme le MAP du firmware).",
   layer: "Couche sur le clavier :", none: "aucune", pick: "Choisis une commande…",
   alone: "Seul", held: "Maintenu", combos: "Combinaisons", layers_k: "Dans chaque couche", screen: "L'écran", showlayer: "Voir cette couche sur le clavier",

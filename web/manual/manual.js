@@ -108,8 +108,9 @@ function allShots() {
 
 const UI = {
   es: { lang: "es", nav_panel: "El panel", nav_ref: "¿Cómo hago…?", nav_rec: "Recetas", nav_map: "Mapa", nav_new: "Novedades", nav_emu: "Emulador",
-    kicker: "manual interactivo · firmware", h1a: "Manual", h1b: "interactivo",
+    kicker: "manual interactivo · JIANT FM", h1a: "Manual", h1b: "interactivo",
     lede: "Todo JIANT en una página: tocá cualquier control del FM-1 para ver qué hace solo, mantenido y en combinación, con la pantalla real a la que lleva. Buscá cualquier comando, seguí una receta o probalo en vivo en el emulador.",
+    scope: "Este es el manual de JIANT FM de Juan Jiant, el proyecto original. Sus pantallas, funciones y atajos pueden diferir en Abrams.", abrams: "Conocé Abrams →",
     p_eb: "El panel", p_h2: "Tocá un control", p_in: "Pasá el mouse o tocá cualquier perilla, botón o tecla. Elegí una capa para ver qué hace cada tecla mientras mantenés ese botón (como el MAP del firmware).",
     layer: "Capa en el teclado:", none: "ninguna", pick: "Elegí un control…",
     alone: "Solo", held: "Mantenido", combos: "Combinaciones", layers_k: "En cada capa", screen: "La pantalla", showlayer: "Ver esta capa en el teclado",
@@ -125,8 +126,9 @@ const UI = {
     close: "Cerrar", ver: "firmware", recipe_steps: "pasos", try: "Probar", emu_note: "(necesita conexión)",
     foot: "JIANT FM · Juan Jiant · Buenos Aires", home: "Inicio", manualmd: "Manual completo (texto)" },
   en: { lang: "en", nav_panel: "The panel", nav_ref: "How do I…?", nav_rec: "Recipes", nav_map: "Map", nav_new: "What's new", nav_emu: "Emulator",
-    kicker: "interactive manual · firmware", h1a: "Interactive", h1b: "manual",
+    kicker: "interactive manual · JIANT FM", h1a: "Interactive", h1b: "manual",
     lede: "All of JIANT on one page: touch any control of the FM-1 to see what it does alone, held and in combination, with the real screen it leads to. Search any command, follow a recipe or try it live in the emulator.",
+    scope: "This is Juan Jiant’s interactive manual for upstream JIANT FM. Its screens, features and shortcuts may differ in Abrams.", abrams: "Abrams overview →",
     p_eb: "The panel", p_h2: "Touch a control", p_in: "Hover or tap any knob, button or key. Pick a layer to see what each key does while you hold that button (like the firmware's MAP).",
     layer: "Layer on the keys:", none: "none", pick: "Pick a control…",
     alone: "Alone", held: "Held", combos: "Combinations", layers_k: "In each layer", screen: "The screen", showlayer: "Show this layer on the keys",
@@ -529,7 +531,7 @@ function init() {
     if (q) { $("#q").value = q; sec = "all"; renderRef(); $("#ref").scrollIntoView({ behavior: "smooth" }); return; }
     if (t.id === "emugo") {
       const f = document.createElement("iframe");
-      f.src = "../emu/"; f.title = "JIANT FM emulator"; f.allow = "autoplay"; f.loading = "lazy";
+      f.src = $("#emubox a").href; f.title = "Upstream JIANT FM emulator"; f.allow = "autoplay"; f.loading = "lazy";
       $("#emubox").replaceChildren(f);
     }
   });

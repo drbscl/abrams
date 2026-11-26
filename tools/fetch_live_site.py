@@ -71,7 +71,7 @@ REQUIRED = ["index.html", "404.html", "emu/index.html", "emu/worklet.js", "emu/f
 
 # What a generator writes but no page may link (fetched when there, listed when not).
 CANDIDATES = [
-    "frecuencia.html", "app/jiant-probe.apk", "stems.js", "sample-bank.js",
+    "frecuencia.html", "app/abrams-probe.apk", "app/jiant-probe.apk", "stems.js", "sample-bank.js",
     "emu/SOURCE_COMMIT", "emu/EDITION", "emu/stems.js", "emu/sample-bank.js", "emu/fm1backup.js",
     "emu/fonts/DotGothic16-subset.woff", "emu/fonts/OFL.txt",
     "preview/index.html", "preview/404.html",

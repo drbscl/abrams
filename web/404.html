@@ -1,13 +1,11 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
-     (JIANT 0.9.11) GitHub Pages serves this for any path of the site that does not exist: an old or mistyped link
-     (/JIANT/installer/, /JIANT/webapp/, /JIANT/editor, a link pasted with ":1:1" or a ")" stuck to it, a video
-     description's link) goes to the page it meant. web/make_site.py and the site's workflow put it at the root. -->
+     GitHub Pages serves this at missing paths, including old tool routes and copy/pasted links with trailing junk. -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JIANT FM</title>
+<title>Abrams · Page not found</title>
 <style>
   :root { --bg: #fff; --fg: #000; --dim: #777; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #000; --fg: #fff; --dim: #888; } }
@@ -19,41 +17,53 @@
 </style>
 <script>
 /*REDIRECT-BEGIN*/
-/* the page a missing path meant, or null (stay here: it would send to itself) */
-function jiantTarget(pathname) {
-  let p = String(pathname || "/");
+/* Match a project prefix only at the start of the path; a root deployment has none. */
+function abramsBase(pathname) {
+  const project = /^\/(abrams|jiant)(?=\/|$)/i.exec(pathname)?.[1].toLowerCase();
+  return project === "abrams" ? "/abrams/" : project === "jiant" ? "/JIANT/" : "/";
+}
+
+/* Return the canonical destination, or null if the canonical page itself is missing. */
+function abramsTarget(pathname) {
+  const asked = String(pathname || "/");
+  let p = asked;
   try { p = decodeURIComponent(p); } catch (_) {}
-  const asked = p;
   const junk = /[\s"'<>()[\]{}.,;:!?*|]+$/;
   for (let k = 0; k < 3; k++) p = p.replace(junk, "").replace(/(:\d+)+$/, "");
-  const m = /^\/jiant(?:\/|$)(.*)$/i.exec(p);
-  const rest = (m ? m[1] : p.replace(/^\/+/, "")).toLowerCase();
+  const base = abramsBase(p);
+  const rest = p.slice(base.length).toLowerCase();
   const pre = /(^|\/)preview(\/|$)/.test(rest) ? "preview/" : "";
   let to = "";
   if (/edit/.test(rest)) to = pre + "webapp/editor/";
-  else if (/emu|emulat|simul/.test(rest)) to = "emu/";
+  else if (/emu|simul/.test(rest)) to = "emu/";
   else if (/instal|updat|actualiz|flash|upgrad|webapp|firmware|fwsc|^preview/.test(rest)) to = pre + "webapp/installer/";
   else if (/frecuen|frequen/.test(rest)) to = "frecuencia.html";
-  const target = "/JIANT/" + to;
-  const here = asked.replace(/\/index\.html$/i, "/").replace(/\/?$/, "/");
-  return here === target.replace(/\/?$/, "/") ? null : target;   // the target itself missing: no loop
+  else if (/manual/.test(rest)) to = "manual/";
+  const target = base + to;
+  const here = target.endsWith("/") ? asked.replace(/\/index\.html$/i, "/").replace(/\/?$/, "/") : asked;
+  return here === target ? null : target;
 }
 /*REDIRECT-END*/
-const to = jiantTarget(location.pathname);
+const to = abramsTarget(location.pathname);
 if (to) location.replace(to + location.search + location.hash);
 </script>
 </head>
 <body>
 <main>
-  <h1 style="font-size:24px;font-weight:600">JIANT FM</h1>
+  <h1 style="font-size:24px;font-weight:600">Abrams</h1>
   <p>Esta página no existe; probá con: · This page does not exist; try:</p>
   <ul>
-    <li><a href="/JIANT/webapp/installer/">Instalador · Installer</a></li>
-    <li><a href="/JIANT/webapp/editor/">Editor</a></li>
-    <li><a href="/JIANT/emu/">Emulador · Emulator</a></li>
-    <li><a href="/JIANT/">Inicio · Home</a></li>
+    <li><a data-route="webapp/installer/" href="/abrams/webapp/installer/">Instalador · Installer</a></li>
+    <li><a data-route="webapp/editor/" href="/abrams/webapp/editor/">Editor</a></li>
+    <li><a data-route="emu/" href="/abrams/emu/">Emulador · Emulator</a></li>
+    <li><a data-route="manual/" href="/abrams/manual/">Manual interactivo de JIANT · Upstream JIANT manual</a></li>
+    <li><a data-route="" href="/abrams/">Inicio · Home</a></li>
   </ul>
-  <p class="small"><a href="https://github.com/juanjiant-bit/JIANT">github.com/juanjiant-bit/JIANT</a></p>
+  <p class="small"><a href="https://github.com/drbscl/abrams">Abrams source</a> · <a href="https://juanjiant-bit.github.io/JIANT/">Upstream JIANT site</a></p>
 </main>
+<script>
+const base = abramsBase(location.pathname);
+for (const link of document.querySelectorAll("[data-route]")) link.href = base + link.dataset.route;
+</script>
 </body>
 </html>

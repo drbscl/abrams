@@ -134,8 +134,9 @@ questions: {
   q_tracks: { q: "Por que só vejo 4 tracks?" }, q_engine: { q: "Quais motores existem?" }
 },
 page: { lang: "pt", nav_panel: "O painel", nav_ref: "Como eu faço…?", nav_rec: "Receitas", nav_map: "Mapa", nav_new: "Novidades", nav_emu: "Emulador",
-  kicker: "manual interativo · firmware", h1a: "Manual", h1b: "interativo",
+  kicker: "manual interativo · JIANT FM", h1a: "Manual", h1b: "interativo",
   lede: "Todo o JIANT numa página só: toque qualquer controle do FM-1 para ver o que ele faz sozinho, segurado e em combinação, com a tela real a que ele leva. Procure qualquer comando, siga uma receita ou teste ao vivo no emulador.",
+  scope: "Este é o manual interativo de Juan Jiant para o projeto original JIANT FM. Suas telas, funções e atalhos podem ser diferentes no Abrams.", abrams: "Conheça o Abrams →",
   p_eb: "O painel", p_h2: "Toque um controle", p_in: "Passe o mouse ou toque qualquer knob, botão ou tecla. Escolha uma camada para ver o que cada tecla faz enquanto você segura aquele botão (como o MAP do firmware).",
   layer: "Camada no teclado:", none: "nenhuma", pick: "Escolha um controle…",
   alone: "Sozinho", held: "Segurado", combos: "Combinações", layers_k: "Em cada camada", screen: "A tela", showlayer: "Ver esta camada no teclado",

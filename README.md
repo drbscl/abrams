@@ -1,18 +1,23 @@
 # Abrams
 
-Abrams is a fork of JIANT for the M-VAVE FM-1, based on the Jiant Classic v0.1 specification.
+Abrams is a fork of [JIANT FM](https://github.com/juanjiant-bit/JIANT) by Juan Jiant,
+for the M-VAVE FM-1 and based on the Jiant Classic v0.1 specification.
 Abrams adds DR-808, DR-909, BL-303, J106 and PR5 alongside FM6
 and the other retained JIANT engines. The six tracks can select instruments independently.
 ANIMAL and VOICE sounds from older projects load as ANALOG.
 Use **ALGORITHM** to choose a track, hold **EDIT** and turn **PRESETS** to jump between
 engines, then tap **EDIT** for the instrument panel. New units start in four-track mode;
-use **GLO → SYSTEM → TRACKS → 6** to enable tracks 5 and 6.
-See [Building](BUILDING.md#browser-emulator) to run this fork's emulator and
-[the baseline procedure](docs/CLASSIC_BASELINE.md) for physical-device validation.
+hold **HOME**, then go to **AUDIO → TRACKS → 6** to enable tracks 5 and 6.
+
+[Build Abrams](BUILDING.md) · [Run the browser emulator](BUILDING.md#browser-emulator) ·
+[Run the installer and editor locally](BUILDING.md#local-web-tools) · [Android USB probe](android/README.md) ·
+[Abrams changelog](CHANGELOG.md#abrams--unreleased) · [Contribute or report a bug](CONTRIBUTING.md)
+
+See [the baseline procedure](docs/CLASSIC_BASELINE.md) for the comparison build and on-device validation.
 
 ### Abrams web editor
 
-Open `webapp/editor/` on the Abrams installer site in a browser with Web MIDI.
+Build and serve [the local web tools](BUILDING.md#local-web-tools), then open `webapp/editor/` in a browser with Web MIDI.
 The editor recognizes existing FM-1 MIDI port names. **Sound** edits the
 selected engine, including per-lane trims on DR-808 and DR-909. **Sequencer**
 edits drum lanes, step modes and parameter locks. **Settings** reads the FM-1's
@@ -42,7 +47,7 @@ between tabs, and **KNOBS 1–4** change settings. Press **HOME** to save and cl
 USB audio routing, physical calibration, and CPU core and clock changes require an
 FM-1 to validate; the browser emulator does not reproduce those hardware behaviors.
 
-The release links and history below describe upstream JIANT, not Abrams.
+The release links, manuals, maps, cheat sheets and history below describe upstream JIANT FM, not Abrams.
 
 ## Upstream: JIANT FM
 
@@ -89,7 +94,7 @@ VOICE at half rate before anything is cut; lighter ROOM and CLOUD reverbs). **V1
 - **Clearer screens**: EDIT pages named by what they do, a knob's meaning in the header (MENU › HELP), FX › SENDS with
   DIST, IMAGE on PLAY (a mono part spread), GLO › SYSTEM's oscilloscope, labels that fit their cards.
 
-What each version changed: [CHANGELOG.md](CHANGELOG.md) · en castellano: [CHANGELOG.es.md](CHANGELOG.es.md).
+Upstream release history: [English](CHANGELOG.md#upstream-release-history--jiant-fm) · [Castellano](CHANGELOG.es.md).
 
 ### Installing
 
@@ -168,8 +173,7 @@ Every detail: the [Changelog](#changelog) and the manual's
   MIDI over the TRS jack, Bluetooth MIDI and PROX (how near a phone is, as a modulation), USB HOST (a USB-MIDI keyboard
   straight in, experimental).
 
-> 🫶 If you resonate with my work, consider supporting me on **[Ko-fi](https://ko-fi.com/juanjiant)** (in Argentina:
-> **[Cafecito](https://cafecito.app/juanjiant)**). Thanks for all the good energy, hope you enjoy this little beast ✨🎹
+This upstream material documents JIANT FM by [Juan Jiant](https://github.com/juanjiant-bit/JIANT).
 
 ## Reporting a crash
 
@@ -180,9 +184,8 @@ the CRASH line until power-off. Report both, with the version you installed, on 
 
 ## Navigation
 
-Ten buttons, ten sections, and the same six rules in every one of them (0.9.2). The map shows every section, its
-groups (the tabs on the screen) and its pages in the order SELECT walks them, with the held layers and the combos.
-Click it to open it full size ([SVG](docs/navigation-map.svg), zoomable · [en español](docs/navigation-map.es.svg)).
+This upstream JIANT FM map shows the sections, their page chains, held layers and combos. Abrams controls
+can differ. Click to open the full-size [SVG](docs/navigation-map.svg) · [en español](docs/navigation-map.es.svg).
 
 [![JIANT FM navigation map: every section, its groups and its pages in chain order, the six rules, the held layers and the combos](docs/navigation-map.png)](docs/navigation-map.svg)
 
@@ -200,14 +203,14 @@ Click it to open it full size ([SVG](docs/navigation-map.svg), zoomable · [en e
    **SECTION · GROUP · page** and **n/N**: **FX · DELAY · DLY 2  6/16**.
 
 The whole chapter: [the manual, § 3](docs/MANUAL.md#3-pages-and-layers) ·
-[el manual, § 3](docs/MANUAL.es.md#3-páginas-y-capas). The map is generated from the firmware's own chain tables
-(`firmware/src/ui_lens.c`) by `tools/gen_nav_map.py`.
+[el manual, § 3](docs/MANUAL.es.md#3-páginas-y-capas). The reference SVGs and PNGs are snapshots from
+upstream JIANT FM; `tools/gen_nav_map.py` generated them from the upstream chain tables.
 
 ## Manual
 
-What changed in each version: the **[Changelog](#changelog)**, at the end of this page.
+What changed in upstream JIANT: the **[upstream changelog](#changelog)** at the end of this page.
 
-The full user manual, every page, layer and setting, with a careful chapter on saving: **[English](docs/MANUAL.md)** ·
+The JIANT FM user manual, including saving and loading: **[English](docs/MANUAL.md)** ·
 **[Español](docs/MANUAL.es.md)**.
 
 **[The interactive manual](https://juanjiant-bit.github.io/JIANT/manual/)** (Spanish and English): the FM-1 drawn
@@ -217,7 +220,8 @@ command searchable, step-by-step recipes, the navigation map and what's new by v
 
 ## Cheat sheets
 
-Two printable sheets with everything on the device. Click an image to open it full size, or download the PDF.
+Two printable JIANT FM reference sheets, not Abrams controls or sound tables. Click an image to open it full size,
+or download the PDF.
 
 | Controls | Sound · FX · Mod |
 | --- | --- |
@@ -471,11 +475,10 @@ web/emu/build.sh           # browser emulator: build/emu
 tests/run_tests.sh         # host, web editor and emulator tests
 ```
 
-Every change is tested in the emulator first. The published site
-([juanjiant-bit.github.io/JIANT](https://juanjiant-bit.github.io/JIANT/): the front page, web/landing, with the installer,
-the editor and the emulator under [emu/](https://juanjiant-bit.github.io/JIANT/emu/)) is built by
-[.github/workflows/emulator.yml](.github/workflows/emulator.yml) on every push to `main` (in the repository:
-Settings → Pages → Source: **GitHub Actions**, once).
+The upstream site ([juanjiant-bit.github.io/JIANT](https://juanjiant-bit.github.io/JIANT/)) hosts JIANT's front page,
+installer, editor and emulator. This fork retains the Pages workflow at
+[.github/workflows/emulator.yml](.github/workflows/emulator.yml). To run the current Abrams checkout, follow the
+[local emulator build instructions](BUILDING.md#browser-emulator).
 
 ## Installing (at your own risk)
 
@@ -495,7 +498,7 @@ flash with a Seeed XIAO RP2040. If it crashes, freezes or clicks more than befor
 
 ## Documents
 
-These design notes are in Spanish.
+The Tonic notes, navigation map and cheat sheets below are upstream design references.
 
 | Document | What's in it |
 | --- | --- |
@@ -505,14 +508,16 @@ These design notes are in Spanish.
 | [docs/TONIC-SONG-PLAN.md](docs/TONIC-SONG-PLAN.md) | Song mode plan |
 | [docs/TONIC-DRUMX.md](docs/TONIC-DRUMX.md) | DRUM-X: the voice, the per-section kit and the phases |
 | [docs/TONIC-UI.md](docs/TONIC-UI.md) | The JIANT FM interface: screen map, format, flash measurements |
-| [Navigation map](docs/navigation-map.svg) ([ES](docs/navigation-map.es.svg)) | Every section, group and page in chain order, the six rules, the layers and the combos (made by `tools/gen_nav_map.py` from `firmware/src/ui_lens.c`; `--check` says whether it is up to date) |
-| [Cheat sheets](#cheat-sheets) | Controls and sound reference (PNG and PDF; made by `tools/gen_cheatsheets.py` + `tools/render_cheatsheets.mjs`) |
+| JIANT FM [navigation map](docs/navigation-map.svg) ([ES](docs/navigation-map.es.svg)) | Upstream page chains, layers and combinations |
+| JIANT FM [cheat sheets](#cheat-sheets) | Upstream controls and sound reference (PNG and PDF) |
 | [BUILDING.md](BUILDING.md) | Toolchain, build, emulator and tests |
 | [web/EDITOR_PROTOCOL.md](web/EDITOR_PROTOCOL.md) | The editor's SysEx protocol |
 | [LICENSING.md](LICENSING.md) | Licenses of each part |
 
 ## Credits
 
+- **[JIANT FM](https://github.com/juanjiant-bit/JIANT)** by Juan Ignacio Antonucci (Juan Jiant): the
+  immediate upstream firmware and original manuals, maps and cheat sheets.
 - **[Felucca](https://github.com/hugelton/Felucca)** by [Hügelton Instruments](https://hugelton.com)
   (Leo Kuroshita, [@kurogedelic](https://github.com/kurogedelic)): the whole base of this firmware; PHASE's waveforms
   (a port of [CrispyZebra](https://github.com/hugelton/CrispyZebra), GPL-3.0); the DRUM voices and kits; the
@@ -547,8 +552,8 @@ and the decisions are made by its author.
 Free software: [GPL-3.0-only](LICENSE), like Felucca. The fonts and the ported DSP keep their own licenses
 ([LICENSES/](LICENSES/)); details in [LICENSING.md](LICENSING.md).
 
-"Felucca" and "Hügelton Instruments" are names of Hügelton Instruments; JIANT is not affiliated with them. M-VAVE and
-FM-1 are trademarks of their owners; JIANT is not affiliated with or endorsed by them.
+"Felucca" and "Hügelton Instruments" are names of Hügelton Instruments. M-VAVE and FM-1 are trademarks of their
+owners. Abrams is not affiliated with or endorsed by them.
 
 Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments — Felucca.
 Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant) — JIANT FM's modifications and new files, distributed under the
@@ -556,7 +561,7 @@ same license.
 
 ## Changelog
 
-Every update is listed here, newest first. (Since 0.6.80 at the end of the page: what the synth does comes first.)
+Upstream JIANT FM updates, newest first. For changes in this fork, see the [Abrams changelog](CHANGELOG.md#abrams--unreleased).
 
 ### V10.7.63 — beta (2026-11-20)
 - **DRUM-X in 8 pages**: KIT (MORPH ATTACK TONE DECAY; ATTACK is FM ENV, TUNE off the panel), KIT 2 (NOISE BODY GLUE

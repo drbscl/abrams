@@ -4,7 +4,7 @@
 # installer (webapp/installer) and the editor (webapp/editor) need the package, built with JieLi's toolchain (downloaded).
 # Two installers: preview/webapp/installer follows web/PREVIEW when set (otherwise main); webapp/installer follows
 # the approved web/STABLE commit. web/EMULATOR independently freezes the browser-only SAMPLE source.
-name: emulator
+name: Publish Abrams Pages
 on:
   push:
     branches: [main]
@@ -181,7 +181,7 @@ jobs:
           # (2026-10-30) one public list: web/STABLE first, then web/CLASSIC (ADD par10 among them; the SAMPLE edition withdrawn)
           python3 web/make_site.py "$PKG" "${SV:-dev}" build/site build/prev
           cp -r build/site/webapp build/site/firmware build/emu/
-      # (JIANT 0.7.9) the stems app's phase-0 probe (android/probe), next to the installer: app/jiant-probe.apk
+      # Publish Abrams Probe next to the installer, retaining the old path for existing links.
       - uses: actions/setup-java@v4
         continue-on-error: true
         with:
@@ -191,12 +191,13 @@ jobs:
         continue-on-error: true
         with:
           gradle-version: "8.9"
-      - name: the Android probe
+      - name: Build Abrams Probe APK
         continue-on-error: true
         run: |
           gradle -p android/probe assembleDebug --no-daemon
           mkdir -p build/emu/app
-          cp android/probe/app/build/outputs/apk/debug/app-debug.apk build/emu/app/jiant-probe.apk
+          cp android/probe/app/build/outputs/apk/debug/app-debug.apk build/emu/app/abrams-probe.apk
+          cp build/emu/app/abrams-probe.apk build/emu/app/jiant-probe.apk
       # (JIANT 0.8.1) the site's front page (web/landing: what JIANT is, install / try / edit, what comes next) at the
       # root, for people who just want to play; the emulator moves to emu/ (its links go up one level)
       - name: the front page and the emulator under emu/

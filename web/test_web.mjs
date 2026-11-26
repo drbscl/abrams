@@ -44,6 +44,9 @@ function installerCheck() {
   ok(!isJiantInfo(info("FELUCCA 1.5.1", 4, [0x56, 1, 32])), "installer: Felucca 1.x (four tracks) is not");
   ok(!isJiantInfo(info("FELUCCA v1.3.2", 6, [0x56, 1, 32])), "installer: Skiff (six tracks, v1.x) is not");
   ok(!isJiantInfo(info("BAUDGIRL 2.0", 4, [])), "installer: another firmware is not");
+  ok(isJiantInfo(infoOf("Abrams v0.9.18", 6, { jiant: true })) &&
+     D.archiveInfo(infoOf("Abrams v0.9.18", 6, { jiant: true })).supported &&
+     !isJiantInfo(infoOf("Abrams v0.9.18", 6)), "installer: Abrams needs a compatible identity tag and retains backup support");
   /* (0.8.5) the release notice: before 0.8.5 is written, on the preview installer only, in every language it has */
   const ns = html.slice(html.indexOf("function releaseNotice"), html.indexOf("const noticeOf"));
   const releaseNotice = vm.runInNewContext(`(${ns.trim()})`);
@@ -1804,12 +1807,12 @@ async function installerFlows() {
   ok(x.r === "ok", "installer: the loader under a new unknown name: probed while waiting");
   /* (0.9.12) the USB names over the versions, as hosts show them: every one is probed (fm1ota.js PORT_RE) and the
    * editor connects to every JIANT / Felucca one (editor.html's port filter), never to other gear */
-  const NAMES = ["JIANT", "2- JIANT", "MIDIIN2 (JIANT)", "MIDIOUT2 (JIANT)", "JIANT MIDI 1", "JIANT 1", "JIANT FM", "JIANT Update",
+  const NAMES = ["Abrams", "Abrams Update", "MIDIIN2 (Abrams)", "JIANT", "2- JIANT", "MIDIIN2 (JIANT)", "MIDIOUT2 (JIANT)", "JIANT MIDI 1", "JIANT 1", "JIANT FM", "JIANT Update",
     "Felucca", "Felucca Update", "2- Felucca"];
   const edSrc = readFileSync(join(HERE, "editor.html"), "utf8");
   const edRes = [...edSrc.matchAll(/const editorPort = \(p\) => \/([^/]+)\/i\.test\(p\.name/g)].map((m) => new RegExp(m[1], "i"));
   ok(NAMES.every((n) => PORT_RE.test(n)) && !["IAC Driver Bus 1", "Microsoft GS Wavetable Synth", "Arturia KeyStep"].some((n) => PORT_RE.test(n)),
-    "installer: PORT_RE takes JIANT, JIANT FM, Felucca and their update names (not other gear)");
+    "installer: discovers Abrams and legacy ports, including loaders (not other gear)");
   ok(edRes.length === 1 && ["USB Audio Device", "MIDIIN2 (USB Audio Device)", "FM-1", "SINCO FM-1"].every((n) => edRes[0].test(n)) && edRes.every((re) => NAMES.filter((n) => !/update/i.test(n)).every((n) => re.test(n)) && !re.test("IAC Driver Bus 1")),
     "editor: its port filter (connect, reconnect) takes JIANT, JIANT FM, Felucca, the stock names and Windows' generic ones");
   ok(portBase("2- JIANT") === "jiant" && portBase("MIDIIN2 (JIANT)") === "jiant" && portBase("JIANT 1") === "jiant",
@@ -1970,11 +1973,18 @@ async function installerPage() {
   const status = () => els.get("status").textContent, tip = () => els.get("tiptext").children.map((c) => c.textContent).join(" | ");
   let p = await run({ ...PROFILES.v14 });
   ok(els.get("go").disabled === false && /Abrams.*0\.9\.11/.test(status()), "installer page: the package loads, Install enabled");
-  await p.click("go");
+  const warnings = installerText();
+  ok(els.get("active-warning").hidden && /turn off.*unplug.*restarts.*blank screen/i.test(warnings.en.warn) &&
+     /apagues.*desconectes.*reinicie.*pantalla quede en blanco/.test(warnings.es.warn) &&
+     /再起動.*電源.*USB.*画面が消える/.test(warnings.ja.warn), "installer: all languages warn to wait for restart despite the blank screen");
+  const checking = p.click("go");
+  ok(!els.get("active-warning").hidden, "installer: warning remains visible while an update operation is in progress");
+  await checking;
+  ok(els.get("active-warning").hidden, "installer: error ends the operation and clears its active warning");
   ok(/firmware oficial más viejo.*FM-1_014/.test(status()) && els.get("tip").hidden === false && /Volver al oficial/.test(tip()) && els.get("stock").open,
     "installer page: V14 (Spanish): its message, its box, Return opened");
   await p.click("copy-report");
-  ok(/identity: FM-1_014/.test(clip) && /firmware: oldstock/.test(clip) && /error: oldstock/.test(clip) && /midi inputs: FM-1/.test(clip), "installer page: COPY REPORT: browser, ports, identity, kind, error");
+  ok(clip.startsWith("Abrams installer report") && /identity: FM-1_014/.test(clip) && /firmware: oldstock/.test(clip) && /error: oldstock/.test(clip) && /midi inputs: FM-1/.test(clip), "installer page: COPY REPORT: brand, browser, ports, identity, kind, error");
   p = await run({ ...PROFILES.v15, busy: true });
   await p.click("go");
   ok(/otro programa.*FM-1/.test(status()) && /M-VAVE/.test(tip()), "installer page: the port busy: who to close");
@@ -1989,7 +1999,7 @@ async function installerPage() {
 function siteRedirects() {
   const html = readFileSync(join(HERE, "404.html"), "utf8");
   const src = html.slice(html.indexOf("/*REDIRECT-BEGIN*/"), html.indexOf("/*REDIRECT-END*/"));
-  const go = vm.runInNewContext(src + "\njiantTarget");
+  const go = vm.runInNewContext(src + "\nabramsTarget");
   const cases = [
     ["/JIANT/installer/", "/JIANT/webapp/installer/"], ["/JIANT/installer", "/JIANT/webapp/installer/"],
     ["/JIANT/webapp/", "/JIANT/webapp/installer/"], ["/JIANT/webapp", "/JIANT/webapp/installer/"],
@@ -2000,6 +2010,9 @@ function siteRedirects() {
     ["/JIANT/emulator", "/JIANT/emu/"], ["/JIANT/emu/index.html:1:1", "/JIANT/emu/"], ["/JIANT/preview/", "/JIANT/preview/webapp/installer/"],
     ["/JIANT/preview/webapp/editor/z", "/JIANT/preview/webapp/editor/"], ["/JIANT/firmware/felucca-v0.6.40.fwsc", "/JIANT/webapp/installer/"],
     ["/JIANT/nothing-here", "/JIANT/"], ["/JIANT/webapp/installer/", null], ["/JIANT/", null],
+    ["/installer", "/webapp/installer/"], ["/abrams/editor", "/abrams/webapp/editor/"],
+    ["/ABRAMS/emu/", "/abrams/emu/"], ["/abrams/manual/index.html:1:1", "/abrams/manual/"],
+    ["/abrams/frecuencia.html", null], ["/abrams/", null], ["/", null],
   ];
   const bad = cases.filter(([from, to]) => go(from) !== to);
   ok(!bad.length, `site: 404.html sends old links where they meant${bad.length ? " (" + bad.map(([f]) => f + " -> " + go(f)).join(", ") + ")" : ""}`);

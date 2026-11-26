@@ -1,9 +1,19 @@
-# JIANT FM changelog
+# Abrams changelog
 
-Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
+Custom firmware for the M-VAVE FM-1. Abrams changes come first, followed by the
+release history of upstream JIANT FM by Juan Jiant.
 
 ## Abrams — unreleased
 
+- The website, emulator shell, device names, and diagnostics use Abrams
+  branding. Upstream JIANT materials and legacy discovery remain available.
+- The installer warns that a blank screen is normal during writing and that
+  the FM-1 must stay powered and connected until it restarts and the installer
+  reports completion.
+- The Android USB diagnostic is now **Abrams Probe**. New recordings go to
+  `Downloads/Abrams`; old recordings and the application ID are unchanged.
+  It recognizes both Abrams and JIANT devices, and the old APK URL remains
+  an alias of `app/abrams-probe.apk` on the Abrams Pages site.
 - The Abrams web editor groups the current firmware’s instrument and effect
   controls, exposes device settings and parameter locks, and marks inactive
   tracks without hiding their sounds or sequences. DR-808 and DR-909 per-lane
@@ -78,6 +88,8 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
   The highlighted row follows SELECT; the four knobs still edit only the active page.
 - `./build.sh --generate-only` prepares the native tests and browser emulator without
   the target toolchain. The emulator no longer expects a retired sample-bank file.
+
+## Upstream release history — JIANT FM
 
 **Release status**
 

@@ -5,6 +5,9 @@
 with the six rules, the held layers and the combos, read from the firmware's own chain tables (firmware/src/ui_lens.c
 CE_* / CG_* / CHAINS / NAV_DEF), so the map cannot drift from the firmware.
 
+The checked-in SVGs and PNGs are upstream JIANT FM reference snapshots, not Abrams maps.
+Regenerate those reference assets only from the matching upstream tree.
+
   python3 tools/gen_nav_map.py            docs/navigation-map.svg, .es.svg and their 2x PNGs
   python3 tools/gen_nav_map.py --svg      the SVGs only (no Chromium needed)
   python3 tools/gen_nav_map.py --check    exit 1 if the committed SVGs differ from what the firmware's chains give

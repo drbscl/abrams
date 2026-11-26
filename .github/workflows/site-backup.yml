@@ -3,7 +3,7 @@
 # A copy of the live site (https://juanjiant-bit.github.io/JIANT/) as an ordinary artifact, kept 90 days: every file
 # tools/fetch_live_site.py finds, checked, with the full list in the log. It deploys nothing. Run it before a publish
 # that has to start from the live site (the previous deploy's Pages artifact expired) to see what would be recovered.
-name: Back up the live site
+name: Back up the upstream JIANT Pages site
 on:
   workflow_dispatch:
   push:

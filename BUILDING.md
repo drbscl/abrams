@@ -1,4 +1,4 @@
-# Building JIANT
+# Building Abrams
 
 The build makes three files in `build/`:
 
@@ -110,12 +110,12 @@ does the same for the cost files.
 
 ## Install
 
-Use the web installer in Chrome or Edge:
-<https://juanjiant-bit.github.io/JIANT/webapp/installer/>. It installs the released package (the file names keep
-Felucca's, `felucca.bin` / `felucca.fwsc`: JIANT is built on it).
-Local builds print the UTC build timestamp, embed it in **MENU → ABOUT**, and
-save it beside the package as `build/felucca.fwsc.timestamp`. Set
-`SOURCE_DATE_EPOCH` to pin the timestamp for a reproducible build.
+To install an Abrams build, use the local web installer recipe below or the command-line installer.
+The [upstream JIANT installer](https://juanjiant-bit.github.io/JIANT/webapp/installer/) serves JIANT releases,
+not Abrams. Local firmware files keep the inherited names `felucca.bin` and `felucca.fwsc`.
+Local builds print the UTC build timestamp, embed it in **Settings → SYSTEM → ABOUT**, and
+save it beside the package as `build/felucca.fwsc.timestamp`. Set `SOURCE_DATE_EPOCH`
+to pin the timestamp for a reproducible build.
 
 From the command line (needs `pip3 install mido python-rtmidi`):
 
@@ -124,13 +124,15 @@ python3 tools/fm1_install.py build/felucca.fwsc
 python3 tools/fm1_install.py --info          # identity of the connected FM-1
 ```
 
-Or, to install your own build from the web installer, make a local copy of the site and open it from `localhost`
-(Web MIDI needs a secure context):
+### Local web tools
+
+To run the installer and editor for your own build, serve a local copy of the site
+from `localhost` (Web MIDI needs a secure context):
 
 ```
 python3 web/make_site.py build/felucca.fwsc dev /tmp/felucca-site
 cd /tmp/felucca-site && python3 -m http.server 8000
-# open http://localhost:8000/webapp/installer/
+# Open http://localhost:8000/webapp/installer/ or http://localhost:8000/webapp/editor/
 ```
 
 Installing firmware is at your own risk. If an install fails and the FM-1 no longer

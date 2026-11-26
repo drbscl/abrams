@@ -1,4 +1,4 @@
-name: JIANT tool branding
+name: Abrams tool branding
 on:
   push:
     branches: [codex/web-branding]
@@ -29,6 +29,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: jiant-tool-screenshots
+          name: abrams-tool-screenshots
           path: build/branding-screenshots/
           if-no-files-found: warn

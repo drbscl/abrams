@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: JIANT manual
+  - name: Abrams setup and controls
+    url: https://github.com/drbscl/abrams#abrams
+    about: Start with the Abrams README for controls, build and editor links.
+  - name: Upstream JIANT FM manual
     url: https://github.com/juanjiant-bit/JIANT/blob/main/docs/MANUAL.md
-    about: How JIANT works, page by page (español en docs/MANUAL.es.md).
+    about: JIANT FM reference, not an Abrams manual (español en docs/MANUAL.es.md).

@@ -134,8 +134,9 @@ questions: {
   q_tracks: { q: "为什么我只看到 4 条音轨？" }, q_engine: { q: "有哪些引擎？" }
 },
 page: { lang: "zh", nav_panel: "面板", nav_ref: "怎么做……？", nav_rec: "分步教程", nav_map: "地图", nav_new: "新功能", nav_emu: "模拟器",
-  kicker: "交互式手册 · 固件", h1a: "交互式", h1b: "手册",
+  kicker: "交互式手册 · JIANT FM", h1a: "交互式", h1b: "手册",
   lede: "一页看懂 JIANT 的全部：点击 FM-1 上的任意控件，查看它单独、按住和组合时的作用，并配有它所通向的真实屏幕画面。搜索任意命令，跟着分步教程操作，或在模拟器里现场试玩。",
+  scope: "这是 Juan Jiant 为上游项目 JIANT FM 编写的交互式手册。Abrams 的画面、功能和快捷操作可能与这里不同。", abrams: "Abrams 概览 →",
   p_eb: "面板", p_h2: "点击一个控件", p_in: "把鼠标移到或点击任意旋钮、按键或琴键。选择一个层，查看按住该按键时每个琴键的作用（就像固件里的 MAP）。",
   layer: "琴键上的层：", none: "无", pick: "选择一个控件…",
   alone: "单独", held: "按住", combos: "组合", layers_k: "在各个层中", screen: "屏幕", showlayer: "在琴键上显示这一层",

@@ -1,17 +1,18 @@
-name: Bug report
-description: Something in JIANT doesn't work as it should (one bug per issue)
+name: Abrams bug report
+description: Report an Abrams bug (one per issue)
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        One bug per issue. Ideas are welcome too: open a blank issue with "idea" in the title. This is JIANT (based on Felucca): report here, not to Felucca.
+        Open one issue per bug. For a feature request, open a blank issue with "idea" in the title.
+        Report Abrams bugs here, not to upstream JIANT or Felucca.
   - type: input
     id: version
     attributes:
-      label: JIANT version
-      description: Hold HOME > ABOUT on the FM-1
-      placeholder: "v0.6.84"
+      label: Abrams version or commit
+      description: Hold HOME, go to SYSTEM, and open ABOUT (KNOB 4 then OCT+)
+      placeholder: "Build version or short commit SHA"
     validations:
       required: true
   - type: input

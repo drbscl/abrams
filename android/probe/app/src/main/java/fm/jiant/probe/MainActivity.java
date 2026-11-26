@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
-// JIANT Probe: phase 0 of the stems app (android/probe/README.md). One screen that answers, on a given phone, the
-// questions the app depends on: does Android open the FM-1's eight USB channels (MENU > SYSTEM > USB > STEMS) at
+// Abrams Probe: a USB audio diagnostic (android/probe/README.md). One screen that answers, on a given phone, the
+// questions the app depends on: does Android open the FM-1's eight USB channels (USB AUDIO > STEMS) at
 // 44.1 kHz; can it open a USB microphone at the same time as the FM-1; can it play into the FM-1 (USB > IN+OUT); does
 // it see the FM-1's USB-MIDI. Everything it finds goes into a plain-text report to copy or share, and the 8-channel
-// test is saved as a WAV in Downloads/JIANT.
+// test is saved as a WAV in Downloads/Abrams.
 // (0.2) Android's audio framework hands an 8-channel USB input on as two channels on some phones (an S23 Ultra: T1 T2,
 // the rest zero), so test 2 now counts the channels that carry sound, 2b tries the other ways of opening the input, and
 // 5 reads the FM-1's stream itself (usbiso.c: usbfs isochronous reads on the USB permission the user grants).
@@ -63,6 +63,9 @@ import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
     private static final int RATE = 44100;
+    private static final String PROBE_NAME = "Abrams Probe";
+    private static final String WAV_DIR = "Abrams";
+    private static final String WAV_DISPLAY_PATH = "Descargas/" + WAV_DIR + "/";
     private static final int BG = 0xFF07070A, FG = 0xFFF4F1EA, DIM = 0xFF8B8697, ORANGE = 0xFFFF7A00, VIOLET = 0xFFB870FF;
 
     private TextView log;
@@ -92,13 +95,13 @@ public class MainActivity extends Activity {
         root.setPadding(pad, dp(28), pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("JIANT PROBE");
+        title.setText(PROBE_NAME.toUpperCase(Locale.ROOT));
         title.setTextColor(FG);
         title.setTextSize(24);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         root.addView(title);
         TextView sub = new TextView(this);
-        sub.setText("Fase 0 de la app de stems. Enchufá el FM-1 por USB-C, poné MENU › SYSTEM › USB › STEMS y tocá los botones en orden.");
+        sub.setText("Diagnóstico de audio USB. Enchufá el FM-1 por USB-C, elegí STEMS en los ajustes de audio USB y tocá los botones en orden.");
         sub.setTextColor(DIM);
         sub.setTextSize(14);
         sub.setPadding(0, dp(4), 0, dp(12));
@@ -131,7 +134,7 @@ public class MainActivity extends Activity {
         root.addView(sv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
 
-        say("JIANT Probe 0.4 · " + Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE
+        say(PROBE_NAME + " 0.4 · " + Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE
             + " (API " + Build.VERSION.SDK_INT + ")");
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 1);
@@ -175,14 +178,14 @@ public class MainActivity extends Activity {
 
     private void copyReport() {
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        cm.setPrimaryClip(ClipData.newPlainText("JIANT Probe", report.toString()));
+        cm.setPrimaryClip(ClipData.newPlainText(PROBE_NAME, report.toString()));
         say("(informe copiado)");
     }
 
     private void shareReport() {
         Intent i = new Intent(Intent.ACTION_SEND);
         i.setType("text/plain");
-        i.putExtra(Intent.EXTRA_SUBJECT, "JIANT Probe " + Build.MODEL);
+        i.putExtra(Intent.EXTRA_SUBJECT, PROBE_NAME + " " + Build.MODEL);
         i.putExtra(Intent.EXTRA_TEXT, report.toString());
         startActivity(Intent.createChooser(i, "Compartir informe"));
     }
@@ -213,7 +216,7 @@ public class MainActivity extends Activity {
 
     private static boolean isFm1(AudioDeviceInfo d) {
         String n = String.valueOf(d.getProductName()).toUpperCase(Locale.ROOT);
-        return isUsb(d) && (n.contains("JIANT") || n.contains("FM") || n.contains("FELUCCA"));
+        return isUsb(d) && (n.contains("ABRAMS") || n.contains("JIANT") || n.contains("FM") || n.contains("FELUCCA"));
     }
 
     private void describe(AudioDeviceInfo d) {
@@ -324,7 +327,7 @@ public class MainActivity extends Activity {
         int live = levels(all, got, n, true);
         say("Canales con señal: " + live + " de " + n + ".");
         String name = saveWav(all, got, n);
-        say(name != null ? "WAV guardado: Descargas/JIANT/" + name : "No pude guardar el WAV.");
+        say(name != null ? "WAV guardado: " + WAV_DISPLAY_PATH + name : "No pude guardar el WAV.");
         say(live >= 6 ? "RESULTADO: este teléfono pasa " + live + " canales con sonido por la API normal."
             : live > 0 ? "RESULTADO: Android abrió " + n + " canales pero solo " + live + " traen sonido (si sonaban más pistas,"
                          + " Android pasa solo los primeros). Probá 2b y 5."
@@ -400,7 +403,7 @@ public class MainActivity extends Activity {
             ContentValues cv = new ContentValues();
             cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
             cv.put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav");
-            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/JIANT");
+            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + WAV_DIR);
             Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
             if (u == null) return null;
             try (OutputStream o = getContentResolver().openOutputStream(u)) {
@@ -491,7 +494,7 @@ public class MainActivity extends Activity {
             }
         }
         say("Formato: " + ch + " canales, " + (sub * 8) + " bit.");
-        if (ch == 2) say("(2 canales: el FM-1 está en STEREO o IN+OUT. Para los stems: MENU › SYSTEM › USB › STEMS y reenchufá.)");
+        if (ch == 2) say("(2 canales: el FM-1 está en un modo estéreo. Elegí STEMS en los ajustes de audio USB y reenchufá.)");
         if (ch == 0 || sub != 2) { say("RESULTADO: no entiendo el formato."); conn.close(); return; }
         if (!conn.claimInterface(on, true)) { say("RESULTADO: no pude tomar la interfaz de audio."); conn.close(); return; }
         try {
@@ -514,7 +517,7 @@ public class MainActivity extends Activity {
             int live = levels(all, all.length, ch, true);
             say("Canales con señal: " + live + " de " + ch + ".");
             String name = saveWav(all, all.length, ch);
-            say(name != null ? "WAV guardado: Descargas/JIANT/" + name : "No pude guardar el WAV.");
+            say(name != null ? "WAV guardado: " + WAV_DISPLAY_PATH + name : "No pude guardar el WAV.");
             boolean steady = Math.abs(frames / el - RATE) < RATE * 0.02 && st[2] == 0;
             say(live >= 6 && steady ? "RESULTADO: el driver propio lee los " + ch + " canales completos y estables. Es el camino para la app."
                 : live >= 6 ? "RESULTADO: llegan los " + ch + " canales, pero el flujo no fue parejo (mirá frames/s y errores)."
@@ -557,7 +560,7 @@ public class MainActivity extends Activity {
         int live = levels(m, got[0], 1, true);
         say(String.format(Locale.ROOT, "  %.2f s de mic grabados a la vez.", got[0] / (double) RATE));
         String name = saveWav(m, got[0], 1);
-        say(name != null ? "WAV del mic: Descargas/JIANT/" + name : "No pude guardar el WAV del mic.");
+        say(name != null ? "WAV del mic: " + WAV_DISPLAY_PATH + name : "No pude guardar el WAV del mic.");
         say(live > 0 ? "RESULTADO: el mic del celu graba junto al FM-1: la app puede sumarlo como una pista más."
                      : "RESULTADO: el mic no trajo sonido mientras leía el FM-1.");
     }
@@ -614,7 +617,7 @@ public class MainActivity extends Activity {
 
     private void stemsIn() {
         say("\n== 7 · MIC AL FM-1 Y VUELTA (STEMS+IN)");
-        say("Para medir la latencia: FM-1 en MENU › SYSTEM › USB › STEMS+IN (firmware 0.8.0), sin auriculares, el celu a"
+        say("Para medir la latencia: FM-1 en STEMS+IN, sin auriculares, el celu a"
             + " unos 20 cm del parlante del FM-1 y un tema con batería sonando. El mic oye al FM-1 y la app mide cuánto tarda en volver."
             + " Bajale el LEVEL a la última pista activa (o muteala) para que el mic no acople por el parlante.");
         UsbManager um = (UsbManager) getSystemService(Context.USB_SERVICE);
@@ -626,7 +629,7 @@ public class MainActivity extends Activity {
             if (in != null) { dev = dv; break; }
         }
         if (dev == null) { say("No veo el FM-1 grabando por USB."); return; }
-        if (out == null) { say("RESULTADO: el FM-1 no tiene salida USB en este modo. Poné MENU › SYSTEM › USB › STEMS+IN y reenchufá."); return; }
+        if (out == null) { say("RESULTADO: el FM-1 no tiene salida USB en este modo. Elegí STEMS+IN en los ajustes de audio USB y reenchufá."); return; }
         UsbInterface inOn = (UsbInterface) in[0], inOff = (UsbInterface) in[1], outOn = (UsbInterface) out[0], outOff = (UsbInterface) out[1];
         UsbEndpoint ep = (UsbEndpoint) in[2], epo = (UsbEndpoint) out[2];
         if (!permit(um, dev)) { say("RESULTADO: sin permiso USB no puedo."); return; }
@@ -634,7 +637,7 @@ public class MainActivity extends Activity {
         if (conn == null) { say("RESULTADO: Android no me dejó abrir el dispositivo."); return; }
         int ch = ep.getMaxPacketSize() / (46 * 2);
         say("Entrada: " + ch + " canales (paquete " + ep.getMaxPacketSize() + " bytes); salida: EP 0x" + Integer.toHexString(epo.getAddress()));
-        if (ch != 10) { say("RESULTADO: espero 10 canales (STEMS+IN). ¿El FM-1 tiene el firmware 0.8.0 y está en STEMS+IN?"); conn.close(); return; }
+        if (ch != 10) { say("RESULTADO: espero 10 canales. ¿El FM-1 está en STEMS+IN?"); conn.close(); return; }
         AudioDeviceInfo micDev = null;
         for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_INPUTS))
             if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_MIC) { micDev = d; break; }
@@ -697,13 +700,13 @@ public class MainActivity extends Activity {
             say(String.format(Locale.ROOT, "LATENCIA: el sonido del FM-1 vuelve por el mic %d frames después = %.1f ms (confianza %.1f; > 3 es clara).",
                               L, L * 1000.0 / RATE, lg[1]));
             String name = saveWav(all, all.length, ch);
-            say(name != null ? "WAV 10 canales: Descargas/JIANT/" + name : "No pude guardar el WAV.");
+            say(name != null ? "WAV 10 canales: " + WAV_DISPLAY_PATH + name : "No pude guardar el WAV.");
             if (L > 0 && lg[1] > 3) {
                 short[] al = all.clone();                   /* the two mic channels moved earlier by the latency */
                 for (int i = 0; i < frames; i++)
                     for (int c = 8; c < 10; c++) al[i * ch + c] = i + L < frames ? all[(i + L) * ch + c] : 0;
                 String n2 = saveWav(al, al.length, ch);
-                say(n2 != null ? "WAV alineado (el mic corrido " + L + " frames): Descargas/JIANT/" + n2 : "");
+                say(n2 != null ? "WAV alineado (el mic corrido " + L + " frames): " + WAV_DISPLAY_PATH + n2 : "");
             }
             say(st[7] < RATE / 10 && st[2] == 0 && Math.abs(frames / el - RATE) < RATE * 0.02
                 ? "RESULTADO: ida y vuelta estable. Escuchá el WAV alineado: el mic tiene que caer justo con el tema."
@@ -758,7 +761,7 @@ public class MainActivity extends Activity {
         AudioDeviceInfo out = null, mic = null;
         for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) if (isUsb(d)) { out = d; break; }
         for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_INPUTS)) if (d.getType() == AudioDeviceInfo.TYPE_BUILTIN_MIC) { mic = d; break; }
-        if (out == null) { say("No veo una salida USB. Poné el FM-1 en MENU › SYSTEM › USB › IN+OUT y volvé a probar."); return; }
+        if (out == null) { say("No veo una salida USB. Elegí IN+OUT en los ajustes de audio USB del FM-1 y volvé a probar."); return; }
         say("Salida: " + out.getProductName() + "  ·  micrófono: " + (mic == null ? "el de siempre" : mic.getProductName()));
         AudioRecord r;
         try {
