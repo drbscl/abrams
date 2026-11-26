@@ -416,7 +416,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         break;
     }
     case ED_INFO:
-        ed_str("JIANT " FELUCCA_VERSION, 24);   /* (0.7.0: was "FELUCCA v..": the web tools take both) */
+        ed_str("Abrams " FELUCCA_VERSION, 24);
         ed_b(NENGINES);
         ed_b(P_COUNT);
         ed_b(G_COUNT);
@@ -437,7 +437,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(0x52); ed_b(1); ed_b(4);   /* RATCH: a step's ratchet (1..4 hits) after its chance */
         ed_b(0x4C); ed_b(1); ed_b(1);   /* 1.1 parameter locks: MOTION ops 5..7, the kinds after the records */
         ed_b(0x56); ed_b(1); ed_b(FM6_NBANK);   /* (JIANT 0.6.11, Felucca 1.4.1) FM6's voice bank: cmds 74..77, SLOT 9..40 */
-        ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
+        ed_b(0x4A); ed_b(1); ed_b(1);   /* Retain the legacy family tag for protocol and installer compatibility. */
         ed_b(0x4F); ed_b(1); ed_b(LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
         ed_b(AB_KIT_TAG); ed_b(1); ed_b(1);   /* Abrams kit trims: AB_KIT and the user preset tail */
         ed_b(0x54); ed_b(1); ed_b(1);   /* TRACK: the live track count follows the per-track records */

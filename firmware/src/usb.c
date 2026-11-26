@@ -302,7 +302,7 @@ static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
  * INIT_USBAUDIO_PRODUCT_NAME), written the first time it sees the device and never again: every FM-1 that had
  * Felucca (1209:0001, index 2) kept showing "Felucca" in Live / Windows after JIANT's rename. A new index is a new
  * GUID, so the host reads the name again. Index 2 is no longer answered. Rename the product again: move it again. */
-#define USB_STR_PRODUCT 4u
+#define USB_STR_PRODUCT 5u
 #ifndef FELUCCA_USB_PID
 #define FELUCCA_USB_PID 0x0001   /* the update loader is 0x0002 */
 #endif
@@ -487,9 +487,9 @@ static const uint8_t STR1[] = {22, 3, 'J', 0, 'u', 0, 'a', 0, 'n', 0, ' ', 0, 'J
 /* the product (USB_STR_PRODUCT): Windows names the MIDI port after it, macOS the device and its port; no interface
  * or jack has a name of its own (iInterface / iJack 0). 0.7.0..0.9.11: "JIANT FM" (index 2); Felucca: "Felucca" */
 #ifdef FELUCCA_LOADER
-static const uint8_t STR_PROD[] = {26, 3, 'J', 0, 'I', 0, 'A', 0, 'N', 0, 'T', 0, ' ', 0, 'U', 0, 'p', 0, 'd', 0, 'a', 0, 't', 0, 'e', 0};
+static const uint8_t STR_PROD[] = {28, 3, 'A', 0, 'b', 0, 'r', 0, 'a', 0, 'm', 0, 's', 0, ' ', 0, 'U', 0, 'p', 0, 'd', 0, 'a', 0, 't', 0, 'e', 0};
 #else
-static const uint8_t STR_PROD[] = {12, 3, 'J', 0, 'I', 0, 'A', 0, 'N', 0, 'T', 0};
+static const uint8_t STR_PROD[] = {14, 3, 'A', 0, 'b', 0, 'r', 0, 'a', 0, 'm', 0, 's', 0};
 #endif
 
 static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)

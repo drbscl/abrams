@@ -625,7 +625,8 @@ static int abrams_discovery(void)
     int bad = 0, kit = 0, live = 0, ok;
     reset();
     n = request(1, 0, 0);                                /* INFO */
-    if (!abrams_frame(n, 1) || !(end = memchr(host_wire + p, 0, n - 1u - p)) ||
+    if (!abrams_frame(n, 1) || n < 13u || memcmp(host_wire + p, "Abrams ", 7) ||
+        !(end = memchr(host_wire + p, 0, n - 1u - p)) ||
         (p = (uint32_t)(end - host_wire) + 1u) + 5u >= n)
         return check("INFO has its original header, version and counts", 0);
     engines = host_wire[p]; p += 5u;
