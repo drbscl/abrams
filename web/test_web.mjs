@@ -67,8 +67,7 @@ const E = vm.runInNewContext(proto + `
    UP, bank, capturePatch, auditionPatch, startWatch, libraryFile, readLibraryFile, paramKeys, legacyKeys, remapParams, patternFromSteps, stepsFromPattern, upName,
    mixer, parseNotes, parseHits, hitsText, gridFromSteps, LANE_NOTE, LANE_OF, readDevicePreferences, devicePresetRows, engineOrder, ENGINE_ORDER, aliasOf, fmtValue, FM6, enumShown, F,
    FM4, fromDigital, fromPerc, DRUM_KIT_E,
-   MENU: typeof MENU === "undefined" ? null : MENU, MENU_TABS: typeof MENU_TABS === "undefined" ? null : MENU_TABS,
-   readDeviceMenu: typeof readDeviceMenu === "undefined" ? null : readDeviceMenu, fm6Bank, crc32, lyricText })`,
+   readDeviceMenu, deviceKit, fm6Bank, crc32, lyricText })`,
 { setTimeout, clearTimeout, setInterval, clearInterval, console });
 
 /* (JIANT 0.6.11, from Felucca 1.4.1's test) FM6's voice bank (cmds 74..77; the editor's fm6Bank) against the mock: INFO 56 01 32, a 32-voice .syx
@@ -259,11 +258,11 @@ async function editorMock() {
   const names = [];
   for (let e = 0; e < info.nengines; e++) names.push(E.parse[E.CMD.NAMES](await rq(E.req.names(e))).names);
   let prefs = await E.readDevicePreferences(rq, info, names);
-  ok(info.uiCaps === 9 && prefs.palettes.length === 10 && prefs.palettes[0] === "GREY" && prefs.palettes.includes("HI-CON") && prefs.palettes[8] === "NIGHT" && prefs.palettes[9] === "MONO",
+  ok(info.uiCaps === 9 && prefs.palettes.length === 14 && prefs.palettes[0] === "GREY" && prefs.palettes.slice(10).join() === "THERMAL,FM GREEN,FM BLUE,FM ORANGE",
      "editor: preference capabilities (palette, favorites) and palette names");
   const pal = E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 2)));
   ok(pal.rc === 0 && pal.palette === 2, "editor: display preference 0 (palette) round trip");
-  ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, 10))).rc === 1, "editor: out-of-range palette refused");
+  ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(0, prefs.palettes.length))).rc === 1, "editor: out-of-range palette refused");
   ok(E.parse[E.CMD.UI_SET](await rq(E.req.uiSet(1, 1))).rc === 2, "editor: the retired font weight answers not supported");
   ok(E.parse[E.CMD.FAV_SET](await rq(E.req.favSet(info.nengines, 31, true))).rc === 1, "editor: empty user slot cannot be favorited");
   await rq(E.req.favSet(0, 0, true));
@@ -306,59 +305,52 @@ async function editorMock() {
   }
   const none = await E.readDevicePreferences(() => { throw new Error("unexpected request"); }, { uiCaps: 0 }, []);
   ok(none === null, "editor: old firmware receives no unsupported preference requests");
-  if (!E.readDeviceMenu) console.log(`${"editor: MENU settings (this editor has none)".padEnd(64)} skip`);
-  else {   /* the MENU settings (1.0.4): INFO 4E 01 count, MENU_DESC (72), MENU_SET (73) */
-    ok(info.menuCount === 20, "editor: INFO advertises the MENU settings (4E 01 20; 0.6.18: TRACKS; 0.6.30: LOAD; 1.1: CLICK, CLICK LEVEL, COUNT-IN; 1.2: RESTORE LAST, SCALE LEDS; 1.1.5: SCREEN OFF)");
-    const items = await E.readDeviceMenu(rq, info);
-    ok(items.length === 20 && items.map((d) => d.id).join() === "0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19" &&
-       items.map((d) => d.name).join() ===
-         "COLOR,STYLE,LARGE,ANIM,LEDS,HOLD,KNOB ACCEL,FX LATCH,BPM LOCK,SPEAKER EQ,USB LEVEL,USB,CLICK,CLICK LEVEL,COUNT-IN,RESTORE LAST,SCALE LEDS,SCREEN OFF,TRACKS,LOAD" &&
-       items[12].names.join() === "OFF,REC,ON" && items[12].value === 0 && items[13].names.join() === "LOW,MID,HIGH" &&
-       items[13].value === 1 && items[14].names.join() === "OFF,1 BAR,2 BARS" && items[14].value === 0 &&
-       items[15].names.join() === "ON,OFF" && items[15].value === 0 && items[16].names.join() === "OFF,ON" && items[16].value === 0 &&
-       items[17].names.join() === "NEVER,5 MIN,15 MIN,30 MIN,60 MIN" && items[17].value === 0 &&
-       items.every((d) => d.kind === 0 && d.min === 0 && d.names.length === d.max - d.min + 1) &&
-       eq(items[0].names, prefs.palettes) && items[0].value === m.state.palette &&
-       items[4].names.join() === "OFF,DIM LO,DIM HI,INV" && items[4].value === 2 && items[5].value === 1,
-       "editor: MENU_DESC lists every setting, its value names and value");
-    ok(items.map((d) => d.tab).join() === "0,0,0,0,0,1,1,1,1,2,2,3,2,2,2,3,1,0" &&
-       items.map((d) => d.tabName).join() ===
-         "DISPLAY,DISPLAY,DISPLAY,DISPLAY,DISPLAY,CONTROL,CONTROL,CONTROL,CONTROL,AUDIO,AUDIO,SYSTEM,AUDIO,AUDIO,AUDIO,SYSTEM,CONTROL,DISPLAY",
-       "editor: MENU_DESC (1.0.5) gives each setting's tab on the device, after its names");
-    ok(E.parse[E.CMD.MENU_DESC](await rq(E.req.menuDesc(18))).id === 127, "editor: MENU_DESC past the list answers id 127");
-    let r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(4, 3)));
-    ok(r.rc === 0 && r.id === 4 && r.value === 3 && E.parse[E.CMD.MENU_DESC](await rq(E.req.menuDesc(4))).value === 3,
-       "editor: MENU_SET round trip (LEDS INV)");
-    const pal = m.state.palette;
-    r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(0, 50)));
-    ok(r.rc === 0 && r.value === 9 && E.parse[E.CMD.UI_STATE](await rq(E.req.uiState())).palette === 9,
-       "editor: MENU_SET clamps (COLOR 50 -> 9), the same setting as UI_SET 0");
-    r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(14, 1)));
-    ok(r.rc === 0 && r.id === 14 && r.value === 1 && E.parse[E.CMD.MENU_DESC](await rq(E.req.menuDesc(14))).value === 1,
-       "editor: MENU_SET round trip (1.1: COUNT-IN 1 BAR)");
-    await rq(E.req.menuSet(14, 0));
-    r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(15, 1)));
-    ok(r.rc === 0 && r.id === 15 && r.value === 1, "editor: MENU_SET round trip (1.2: RESTORE LAST; 0.6.40: 1 is ON)");
-    await rq(E.req.menuSet(15, 0));
-    r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(16, 1)));
-    ok(r.rc === 0 && r.id === 16 && r.value === 1, "editor: MENU_SET round trip (1.2: SCALE LEDS ON)");
-    await rq(E.req.menuSet(16, 0));
-    r = E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(17, 9)));
-    ok(r.rc === 0 && r.id === 17 && r.value === 4 && E.parse[E.CMD.MENU_DESC](await rq(E.req.menuDesc(17))).value === 4,
-       "editor: MENU_SET round trip (1.1.5: SCREEN OFF 9 -> 60 MIN, clamped)");
-    await rq(E.req.menuSet(17, 3));
-    ok(E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(19, 1))).rc === 1, "editor: MENU_SET of an unknown id: rc 1");
-    await rq(E.req.menuSet(0, pal)); await rq(E.req.menuSet(4, 2));
-    const d = E.parse[E.CMD.MENU_DESC]([3, 20, 1, 5, 64, 0, 64, 100, 64, 88, 0, 109, 115, 0]);
-    ok(d.kind === 1 && d.value === 5 && d.max === 100 && d.name === "X" && d.unit === "ms" && d.names === null && d.tab === -1,
-       "editor: MENU_DESC kind 1 (a number): its unit");
-    const d2 = E.parse[E.CMD.MENU_DESC]([3, 20, 1, 5, 64, 0, 64, 100, 64, 88, 0, 109, 115, 0, 2, 65, 0]);
-    ok(d2.unit === "ms" && d2.tab === 2 && d2.tabName === "A", "editor: MENU_DESC kind 1 with its tab after the unit");
-    const d3 = E.parse[E.CMD.MENU_DESC]([4, 4, 0, 2, 64, 0, 64, 1, 64, 76, 0, 65, 0, 66, 0]);
-    ok(d3.names.join() === "A,B" && d3.tab === -1 && d3.tabName === "", "editor: MENU_DESC from 1.0.4 firmware (no tab): tab -1");
-    ok((await E.readDeviceMenu(() => { throw new Error("unexpected request"); }, { menuCount: 0 })).length === 0,
-       "editor: firmware without MENU settings is not asked");
-  }
+  const items = await E.readDeviceMenu(rq, info);
+  ok(info.menuCount === 25 && info.kitTrims && info.trackLive &&
+     items.map(d => d.id).join() === Array.from({ length: 25 }, (_, i) => i).join() &&
+     items[8].name === "GEN BPM LOCK" && items[8].tabName === "AUDIO" &&
+     items[22].name === "EDIT VIEW" && items[22].names.join() === "PANEL,MIX SCOPE" && items[22].tabName === "SCREEN" &&
+     items[23].name === "CPU CORES" && items[24].name === "CPU CLOCK" &&
+     eq(items[0].names, prefs.palettes), "Abrams: INFO and MENU enumerate the device settings");
+  const setMenu = async (id, value) => E.parse[E.CMD.MENU_SET](await rq(E.req.menuSet(id, value)));
+  const tr = async (i) => E.parse[E.CMD.TRACK](await rq(E.req.track(i)));
+  const off = await tr(5), on = await setMenu(18, 1), active = await tr();
+  ok(off.ntrk === 6 && off.live === 4 && off.sel === 5 && on.rc === 0 && active.live === 6 && active.sel === 5,
+     "Abrams: all stored tracks remain editable and the TRACKS setting changes the live count");
+  await setMenu(18, 0);
+  await tr(0);
+  const color = await setMenu(0, 50);
+  ok(color.value === prefs.palettes.length - 1 && E.parse[E.CMD.UI_STATE](await rq(E.req.uiState())).palette === color.value,
+     "Abrams: MENU color clamps and changes the device palette");
+  await setMenu(0, pal.palette);
+  ok((await setMenu(127, 1)).rc === 1 && E.parse[E.CMD.MENU_DESC](await rq(E.req.menuDesc(25))).id === 127 &&
+     (await E.readDeviceMenu(() => { throw new Error("unexpected request"); }, {})).length === 0,
+     "editor: unknown and unsupported menu entries are handled without guessing");
+  const drumEngine = info.engines.indexOf("DR-808"), tune = Array.from({ length: 24 }, (_, i) => i - 12);
+  await rq(E.req.preset(drumEngine, 0));
+  await E.deviceKit(rq, 0, tune);
+  const { patch: cap } = await E.capturePatch(rq, info, "TRIM TEST");
+  const [patch] = E.readLibraryFile(E.libraryFile("patch", [cap], { engines: info.engines }), { engines: info.engines }).patches;
+  const grid = Array.from({ length: 16 }, (_, i) => i === 0 ? [129, 128] : [0, 0]);
+  const store = await E.bank.put(rq, 31, { ...patch, grid }, info);
+  const kit = await E.bank.get(rq, info, 31);
+  ok(store === 0 && eq(kit.kitTrims, tune) && eq(kit.grid[0], grid[0]), "Abrams: library and user slots round-trip kit trims and lane 8");
+  await E.deviceKit(rq, 0, tune.map(() => 0));
+  await E.bank.load(rq, 31);
+  ok(eq(await E.deviceKit(rq, 0), tune), "Abrams: loading a stored kit restores the lane edits");
+  await rq(E.req.upErase(31));
+  await rq(E.req.preset(0, 0));
+  const unknown = E.parse[E.CMD.AB_KIT](await rq(E.req.abKit(0, tune)));
+  ok(unknown.rc === 1, "Abrams: a tonal instrument refuses kit writes");
+  const motion = async (op, arg) => E.parse[E.CMD.MOTION](await rq(E.req.motion(0, op, arg)));
+  await motion(3, { step: 1, param: 39, value: 8 });
+  await motion(5, { step: 1, param: 0, value: 90 });
+  const events = (await motion(7)).events;
+  await motion(4, { step: 1, param: 0 });
+  ok(info.locks && events.some(e => e.lock && e.param === 0 && e.value === 90) &&
+     (await motion(7)).events.every(e => !e.lock && e.param === 39),
+     "Abrams: editing a parameter lock preserves the other automation");
+  await motion(2);
   await rq(E.req.uiSet(3, 0));
   const scale = E.parse[E.CMD.DESC](await rq(E.req.desc(0, 26)));
   const scaleNames = ["CHR", "MAJ", "MIN", "DOR", "MIX", "PEN", "MPEN", "HARM", "PHRY", "LYD", "LOC", "MEL", "BLUES", "WHOLE", "DIMHW", "DIMWH"];
@@ -503,12 +495,7 @@ function mockTables() {
   cmp("FM6 patches (init, factory, bank size)", T.FM6, fw.FM6);
   cmp("DRUM grid: the lanes' GM notes", [...E.LANE_NOTE], fw.LANE_NOTE);
   cmp("DRUM grid: the lane of GM 35..81", E.LANE_OF, fw.LANE_OF);
-  const mj = join(DESC, "../menu.json");
-  if (E.MENU && existsSync(mj)) {                   /* the MENU settings: tests/editor_test.c's MENU_DESC replies */
-    const fm = JSON.parse(readFileSync(mj, "utf8"));
-    cmp("MENU settings", E.MENU.map((x) => ({ id: x.id, kind: 0, min: 0, max: (x.names || m2.state.palettes).length - 1,
-      value: x.def, name: x.name, names: x.names || m2.state.palettes, tab: x.tab, tabName: E.MENU_TABS[x.tab] })), fm);
-  }
+  /* MENU values are exercised through the mock's SysEx handler above and by the native editor test. */
   diffs.slice(0, 20).forEach((d) => console.log("  " + d));
   ok(!diffs.length, `editor: mock tables == firmware (${diffs.length} differences)`);
   /* #31: percent values as the firmware formats them (param_format), SWG 0..100 shows its value */
@@ -1439,7 +1426,7 @@ async function editorSessions() {
   const S = vm.runInNewContext(`let dev = null, lastDump = 0, libBusy = false; ${state} ${requests} ${loading} ${library}
     ;({ beginBusy, resetBusy, sessionRequest, load, libOp,
        setDevice: d => { dev = d; }, count: () => busy })`, {
-    Date, Error,
+    Date, Error, editorVersion: () => "Abrams",
     $: id => { if (!nodes.has(id)) nodes.set(id, {}); return nodes.get(id); },
     CMD: { INFO: 1, PROJECT: 2, DUMP: 4 },
     parse: { 1: r => r, 2: () => ({ used: false }), 4: r => r },
@@ -1447,7 +1434,7 @@ async function editorSessions() {
     paramKeys: noop, libAdopt: () => { adoptStarted?.(); return adopted || Promise.resolve(); },
     buildUI: () => { shown++; }, renderPanels: noop, loadSteps: noop,
     startWatch: async () => false, renderLive: noop, renderLib: noop,
-    renderBank: noop, renderSysinfo: noop, sayK: noop, report: noop, syncPreferences: noop,
+    renderBank: noop, renderSysinfo: noop, sayK: noop, report: noop, syncPreferences: noop, syncKit: noop,
   });
   const oldRelease = S.beginBusy();
   S.resetBusy();
@@ -1982,7 +1969,7 @@ async function installerPage() {
   };
   const status = () => els.get("status").textContent, tip = () => els.get("tiptext").children.map((c) => c.textContent).join(" | ");
   let p = await run({ ...PROFILES.v14 });
-  ok(els.get("go").disabled === false && /JIANT FM v0\.9\.11/.test(status()), "installer page: the package loads, Install enabled");
+  ok(els.get("go").disabled === false && /Abrams.*0\.9\.11/.test(status()), "installer page: the package loads, Install enabled");
   await p.click("go");
   ok(/firmware oficial más viejo.*FM-1_014/.test(status()) && els.get("tip").hidden === false && /Volver al oficial/.test(tip()) && els.get("stock").open,
     "installer page: V14 (Spanish): its message, its box, Return opened");

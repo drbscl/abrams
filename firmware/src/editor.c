@@ -19,7 +19,8 @@ enum { ED_INFO = 1, ED_GET, ED_SET, ED_DUMP, ED_DESC, ED_STEP_GET, ED_STEP_SET, 
        ED_TRACK_PARAM, ED_TRACK_CHANGED, ED_SONG,
        ED_UI_STATE, ED_UI_SET, ED_UI_PALETTES, ED_FAV_GET, ED_FAV_SET,
        ED_LYRIC,                                                                /* (JIANT 0.8.5) VOICE's lyric */
-       ED_MOTION = 64, ED_BACKUP_LIST, ED_BACKUP_GET, ED_BACKUP_PUT };                              /* v6: song chain */
+       ED_MOTION = 64, ED_BACKUP_LIST, ED_BACKUP_GET, ED_BACKUP_PUT,          /* v6: song chain */
+       ED_AB_KIT = 78 };
 
 static uint8_t ed_out[600];
 static uint32_t ed_n;
@@ -57,6 +58,13 @@ static void ed_send(void)
     ota_wire_send(ed_out, ed_n);
 }
 static int32_t ed_rv(const uint8_t *p) { return (int32_t)(p[0] | p[1] << 7) - 8192; }
+
+static void ed_ab_kit_reply(const ab_kit_t *kit)
+{
+    for (uint32_t l = 0; l < NLANE; l++)
+        for (uint32_t k = 0; k < AB_DRUM_N; k++)
+            ed_b((kit ? kit->delta[l][k] : 0) + AB_KIT_WIRE_BIAS);
+}
 
 /* 7-bit packing (the backup's PUT): groups of a msb byte, then up to 7 bytes */
 static uint32_t ed_unpack7(const uint8_t *a, uint32_t na, uint8_t *out, uint32_t max)
@@ -431,6 +439,8 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(0x56); ed_b(1); ed_b(FM6_NBANK);   /* (JIANT 0.6.11, Felucca 1.4.1) FM6's voice bank: cmds 74..77, SLOT 9..40 */
         ed_b(0x4A); ed_b(1); ed_b(1);   /* (JIANT 0.6.62) 'J': this is JIANT (the web installer writes over it, web/index_pkg.html) */
         ed_b(0x4F); ed_b(1); ed_b(LM_N);   /* (0.8.5) 'O': the DRUM-X octaves, a step's lane modes 0..6 after its ratchet */
+        ed_b(AB_KIT_TAG); ed_b(1); ed_b(1);   /* Abrams kit trims: AB_KIT and the user preset tail */
+        ed_b(0x54); ed_b(1); ed_b(1);   /* TRACK: the live track count follows the per-track records */
         ed_b(0x59); ed_b(1); ed_b(LYR_LEN - 1u);   /* (JIANT 0.8.5) 'Y': LYRIC (cmd 39), a track's lyric, at most 63 bytes */
         break;
     case ED_GET:
@@ -566,7 +576,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         break;
     }
     case ED_UP_GET: {                                      /* slot -> slot, used, engine, name, P_COUNT x v14, 16 x (note,
-                                                            * flags), (v5) kind [, 16 x hi] (upreset.c up_parse) */
+                                                            * flags), kind [, 16 x hi] [, AB_KIT_TAG, trims] */
         int16_t v[P_COUNT];
         char nm[13] = {0};
         const up_rec_t *r;
@@ -592,6 +602,12 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(u && up_grid(r));                  /* kind: 1 = a drum grid, then bit 7 of each step's */
         for (i = 0; u && up_grid(r) && i < 16u; i++)   /* hits (bit 0) and accents (bit 1) */
             ed_b((uint32_t)(r->note[i] >> 7) | (uint32_t)(r->flags[i] >> 7) << 1);
+        if (u && ab_kit_engine(r->engine)) {
+            ab_kit_t kit;
+            up_ab_unpack(r, &kit);
+            ed_b(AB_KIT_TAG);
+            ed_ab_kit_reply(&kit);
+        }
         break;
     }
     case ED_UP_PUT: {                                      /* slot, engine, name, values, pattern -> slot, rc */
@@ -663,7 +679,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
     case ED_PING:
         ed_b(0);
         break;
-    case ED_TRACK:                                         /* [track] -> selected, NTRK, per track: engine, preset, level, mute, armed */
+    case ED_TRACK:                                         /* [track] -> selected, NTRK, per-track records, live count */
         if (na >= 1u && a[0] < NTRK && a[0] != song.sel) {
             track_select(a[0]);
             if (ed_w.on)
@@ -678,6 +694,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             ed_b(trk[i].p[P_MUTE] != 0);
             ed_b((song.rec >> i) & 1u);
         }
+        ed_b(trk_live);
         break;
     case ED_TRACK_MIX: {                                   /* track [, level v14, mute] -> track, level, mute */
         track_t *t;
@@ -737,6 +754,29 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         ed_b(a[0]);
         ed_b(a[1]);
         ed_v(t->p[a[1]]);
+        break;
+    }
+    case ED_AB_KIT: {                                      /* track [, trims] -> track, rc [, trims] */
+        uint32_t k = na ? a[0] : 127u;
+        track_t *t = k < NTRK ? &trk[k] : 0;
+        int kit_engine = t && ab_kit_engine(ed_eng(t));
+        uint32_t rc = 1u;
+        if (t && na == 1u)
+            rc = 0u;
+        else if (kit_engine && na == 1u + AB_KIT_WIRE_BYTES) {
+            ab_kit_t kit;
+            if (ab_kit_wire_read(&kit, a + 1)) {
+                fm1_irq_off();                          /* a hit sees either the old or the new kit */
+                t->ab_kit = kit;
+                fm1_irq_on();
+                ui.force = 1;
+                rc = 0u;
+            }
+        }
+        ed_b(k);
+        ed_b(rc);
+        if (!rc)
+            ed_ab_kit_reply(kit_engine ? &t->ab_kit : 0);
         break;
     }
     case ED_LYRIC: {                                       /* (0.8.5) track [, ASCII .. 0] -> track, rc, the lyric */

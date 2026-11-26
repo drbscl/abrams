@@ -149,7 +149,7 @@ static int preferences(void)
     int bad = 0;
     uint8_t a[4] = {0, 7, 0, 0};
     reset();
-    uint32_t n = request(ED_INFO, a, 0), n0 = n - 6u;   /* (0.8.5: the 'O' tag, the DRUM lane modes, then 'Y' last, LYRIC) */
+    uint32_t n = request(ED_INFO, a, 0), n0 = n - 12u;   /* lane modes, two Abrams tags and LYRIC trail the legacy tags */
     bad += check("INFO explicitly tags display capabilities after SONG without changing command 33",
         ED_SONG == 33 && ED_UI_STATE == 34 && ED_FAV_SET == 38 &&
         host_wire[n0 - 37] == CHAIN_ROWS && host_wire[n0 - 36] == 0x55 &&
@@ -166,7 +166,7 @@ static int preferences(void)
         host_wire[n0 - 10] == 0x4C && host_wire[n0 - 9] == 1 && host_wire[n0 - 8] == 1 &&   /* 1.1 parameter locks */
         host_wire[n0 - 7] == 0x56 && host_wire[n0 - 6] == 1 && host_wire[n0 - 5] == 32 &&   /* (0.6.11) FM6 voice bank */
         host_wire[n0 - 4] == 0x4A && host_wire[n0 - 3] == 1 && host_wire[n0 - 2] == 1 &&   /* (0.6.62) JIANT: the installer */
-        host_wire[n - 7] == 0x4F && host_wire[n - 6] == 1 && host_wire[n - 5] == LM_N &&   /* (0.8.5) DRUM lane modes */
+        host_wire[n - 13] == 0x4F && host_wire[n - 12] == 1 && host_wire[n - 11] == LM_N &&
         host_wire[n - 4] == 0x59 && host_wire[n - 3] == 1 && host_wire[n - 2] == LYR_LEN - 1u);   /* (0.8.5) LYRIC, 63 */
     request(ED_UI_SET, a, 2);
     bad += check("UI_SET updates the actual palette and reports RAM-only saving",
@@ -606,6 +606,189 @@ static int user_preset_roundtrip(void)
     return bad;
 }
 
+static int abrams_frame(uint32_t n, uint8_t cmd)
+{
+    return n >= 6u && !memcmp(host_wire, "\xF0\x7D\x46\x4C", 4) &&
+           host_wire[4] == cmd && host_wire[n - 1u] == 0xF7;
+}
+
+static int abrams_status(uint32_t n, uint8_t cmd, uint8_t target, uint8_t rc)
+{
+    return n == 8u && abrams_frame(n, cmd) && host_wire[5] == target && host_wire[6] == rc;
+}
+
+static int abrams_discovery(void)
+{
+    uint8_t prefix[2 + 6 * NTRK], old_live = trk_live;
+    uint32_t n, p = 5, engines;
+    const uint8_t *end;
+    int bad = 0, kit = 0, live = 0, ok;
+    reset();
+    n = request(1, 0, 0);                                /* INFO */
+    if (!abrams_frame(n, 1) || !(end = memchr(host_wire + p, 0, n - 1u - p)) ||
+        (p = (uint32_t)(end - host_wire) + 1u) + 5u >= n)
+        return check("INFO has its original header, version and counts", 0);
+    engines = host_wire[p]; p += 5u;
+    for (uint32_t i = 0; i < engines; i++) {
+        end = memchr(host_wire + p, 0, n - 1u - p);
+        if (!end)
+            return check("INFO has a complete engine name list", 0);
+        p = (uint32_t)(end - host_wire) + 1u;
+    }
+    /* Through the octave tag: twelve triples and two extra bytes (motion and FM6). LYRIC stays last
+     * because older editors find it at the end rather than walking the tags. */
+    if (p + 43u >= n)
+        return check("INFO has its original track, chain and capability trailer", 0);
+    ok = host_wire[p] == NTRK && host_wire[p + 1u] == CHAIN_ROWS &&
+         !memcmp(host_wire + p + 34u, "\x4A\x01\x01", 3) &&
+         !memcmp(host_wire + p + 37u, "\x4F\x01\x07", 3) &&
+         !memcmp(host_wire + n - 4u, "\x59\x01\x3F", 3);
+    bad += check("INFO keeps the original track/chain counts and JIANT/LYRIC tags", ok);
+    for (p += 40u; p + 3u <= n - 4u; p += 3u) {
+        kit |= !memcmp(host_wire + p, "\x41\x01\x01", 3);
+        live |= !memcmp(host_wire + p, "\x54\x01\x01", 3);
+    }
+    bad += check("INFO adds the Abrams kit-trim and live-track-count tags before LYRIC", kit && live && p == n - 4u);
+
+    trk_live = 4;
+    n = request(27, 0, 0);                               /* TRACK */
+    ok = abrams_frame(n, 27) && n == 7u + sizeof prefix &&
+         host_wire[5] == 0 && host_wire[6] == NTRK && host_wire[5 + sizeof prefix] == 4;
+    memcpy(prefix, host_wire + 5, sizeof prefix);
+    trk_live = 6;
+    n = request(27, 0, 0);
+    trk_live = old_live;
+    bad += check("TRACK appends the 4/6 live count without changing its six track records",
+                 ok && abrams_frame(n, 27) && n == 7u + sizeof prefix &&
+                 !memcmp(host_wire + 5, prefix, sizeof prefix) && host_wire[5 + sizeof prefix] == 6);
+    return bad;
+}
+
+/* Eight lanes, tune/decay/tone, offset by 31. Distinguish every position as well as both extrema. */
+static const uint8_t abrams_trims[24] = {
+    0, 62, 31, 1, 54, 12, 41, 9, 36, 39, 16, 30,
+    21, 15, 50, 43, 18, 56, 10, 59, 32, 45, 3, 38
+};
+
+static int abrams_kit_reply(uint32_t n, uint8_t track)
+{
+    return n == 32u && abrams_frame(n, 78) && host_wire[5] == track && !host_wire[6] &&
+           !memcmp(host_wire + 7, abrams_trims, sizeof abrams_trims);
+}
+
+static int abrams_kit_protocol(void)
+{
+    uint8_t a[26] = {2, 0}, target = 2;
+    ab_kit_t before[NTRK];
+    uint32_t n;
+    int bad = 0, ok;
+    reset();
+    trk[0].engine = trk[0].eng_req = 17;                   /* DR-808 on the selected track */
+    trk[1].engine = trk[1].eng_req = 10;                   /* DRUM-X is not an Abrams kit */
+    trk[2].engine = trk[2].eng_req = 18;                   /* DR-909 on the target track */
+    trk[0].ab_kit.delta[0][0] = 7;
+    trk[1].ab_kit.delta[0][0] = -7;
+    memcpy(a + 1, abrams_trims, sizeof abrams_trims);
+    n = request(78, a, 25);
+    ok = abrams_kit_reply(n, target) && song.sel == 0 &&
+         trk[0].ab_kit.delta[0][0] == 7;
+    for (uint32_t l = 0; l < 8u; l++)
+        for (uint32_t k = 0; k < 3u; k++)
+            ok &= trk[target].ab_kit.delta[l][k] == (int)abrams_trims[l * 3u + k] - 31;
+    bad += check("cmd 78 writes lane-major trims -31..+31 to a nonselected DR-909", ok);
+    bad += check("cmd 78 reads every trim from that track without selecting it",
+                 abrams_kit_reply(request(78, &target, 1), target) && song.sel == 0);
+
+    for (uint32_t t = 0; t < NTRK; t++)
+        before[t] = trk[t].ab_kit;
+    memset(a + 1, 31, sizeof a - 1u);
+    a[24] = 63;                                           /* invalid last trim, after 23 different valid bytes */
+    ok = abrams_status(request(78, a, 25), 78, target, 1);
+    a[24] = 31;
+    ok &= abrams_status(request(78, a, 24), 78, target, 1);
+    ok &= abrams_status(request(78, a, 26), 78, target, 1);
+    a[0] = NTRK;
+    ok &= abrams_status(request(78, a, 25), 78, a[0], 1);
+    a[0] = 1;
+    ok &= abrams_status(request(78, a, 25), 78, a[0], 1);
+    bad += check("cmd 78 rejects out-of-range trims/tracks, wrong lengths and non-kit writes", ok);
+    ok = song.sel == 0;
+    for (uint32_t t = 0; t < NTRK; t++)
+        ok &= !memcmp(&before[t], &trk[t].ab_kit, sizeof before[t]);
+    bad += check("rejected kit writes leave every track's trims and selection unchanged", ok);
+    return bad;
+}
+
+static int abrams_up_get(const uint8_t *a, uint32_t pattern, uint32_t tail, uint32_t end, const uint8_t *trims)
+{
+    uint32_t n = request(17, a, 1);                       /* UP_GET: one more prefix byte (used) than UP_PUT */
+    return n == 7u + end && abrams_frame(n, 17) &&
+           host_wire[5] == a[0] && host_wire[6] == 1 && host_wire[7] == a[1] &&
+           !memcmp(host_wire + 8, a + 2, sizeof "KIT") &&
+           !memcmp(host_wire + 6 + pattern, a + pattern, tail + 1u - pattern) &&
+           !memcmp(host_wire + 7 + tail, trims, sizeof abrams_trims);
+}
+
+static int abrams_preset_protocol(void)
+{
+    enum { PATTERN = 2 + sizeof "KIT" + 2 * P_COUNT, LEGACY = PATTERN + 32 };
+    uint8_t a[LEGACY + 1 + 16 + 1 + 24], neutral[24], selected = 0;
+    int bad = 0, ok;
+    reset();
+    memset(neutral, 31, sizeof neutral);
+    for (uint32_t grid = 0; grid <= 1u; grid++) {
+        uint32_t tail = LEGACY + 1u + 16u * grid, end = tail + 1u + sizeof abrams_trims;
+        a[0] = (uint8_t)(3u + grid);
+        a[1] = (uint8_t)(17u + grid);                     /* DR-808 with notes, DR-909 with a grid */
+        memcpy(a + 2, "KIT", sizeof "KIT");
+        for (uint32_t i = 0; i < P_COUNT; i++) {
+            uint32_t v = (uint32_t)(8192 + param_desc_of(a[1], i)->def);
+            a[2 + sizeof "KIT" + 2u * i] = v & 127u;
+            a[3 + sizeof "KIT" + 2u * i] = v >> 7;
+        }
+        for (uint32_t i = 0; i < 16u; i++) {
+            a[PATTERN + 2u * i] = grid ? (uint8_t)(1u << (i % 7u)) : (i & 1u ? 0u : (uint8_t)(48u + i));
+            a[PATTERN + 2u * i + 1u] = i & 1u ? 0u : (grid ? a[PATTERN + 2u * i] : 1u);
+            if (grid)
+                a[LEGACY + 1u + i] = i % 3u == 0 ? 3u : i % 3u == 1 ? 1u : 0u;
+        }
+        a[LEGACY] = (uint8_t)grid;                         /* explicit kind, even with no grid */
+        a[tail] = 0x41;
+        memcpy(a + tail + 1u, abrams_trims, sizeof abrams_trims);
+        ok = abrams_status(request(18, a, end), 18, a[0], 2); /* RAM-only: UP_PUT reports not saved */
+        ok &= abrams_up_get(a, PATTERN, tail, end, abrams_trims);
+        bad += check(grid ? "UP_PUT/GET round-trip kit trims and lane-8 hits/accents" :
+                            "UP_PUT/GET round-trip kit trims with explicit kind 0 and no grid", ok);
+        memset(&trk[0].ab_kit, 0, sizeof trk[0].ab_kit);
+        ok = abrams_status(request(20, a, 1), 20, a[0], 0);
+        ok &= abrams_kit_reply(request(78, &selected, 1), selected);
+        bad += check(grid ? "UP_LOAD installs the grid kit's trims" : "UP_LOAD installs the note kit's trims", ok);
+
+        a[2] = 'X'; a[end - 1u] = 63;
+        ok = abrams_status(request(18, a, end), 18, a[0], 1);
+        ok &= abrams_status(request(18, a, end - 1u), 18, a[0], 1);
+        a[2] = 'K';
+        ok &= abrams_up_get(a, PATTERN, tail, end, abrams_trims);
+        bad += check(grid ? "malformed grid kit trim tails leave the preset unchanged" :
+                            "malformed no-grid kit trim tails leave the preset unchanged", ok);
+
+        a[2] = 'L';
+        ok = abrams_status(request(18, a, grid ? tail : LEGACY), 18, a[0], 2);
+        ok &= abrams_up_get(a, PATTERN, tail, end, neutral);
+        bad += check(grid ? "legacy grid UP_PUT keeps lane-8 bits and replaces trims with neutral" :
+                            "legacy UP_PUT without a tail still replaces the preset", ok);
+        if (!grid) {
+            a[2] = 'N';
+            memset(a + LEGACY + 1u, 3, 16);                /* legacy kind 0 with ignored highs */
+            ok = abrams_status(request(18, a, LEGACY + 17u), 18, a[0], 2);
+            a[tail] = 0x41;
+            ok &= abrams_up_get(a, PATTERN, tail, end, neutral);
+            bad += check("legacy kind 0 UP_PUT ignores its sixteen high bytes", ok);
+        }
+    }
+    return bad;
+}
+
 /* the frames of cmd in host_wire: how many, and the args of the last (into *args) */
 static uint32_t wire_frames(uint32_t cmd, const uint8_t **args)
 {
@@ -1030,7 +1213,7 @@ int main(void)
 {
     int bad = preferences() + motion_locks() + framing() + uart_recovery() + steps() + stop_failures() + song_protocol() + malformed_saves() +
               fm6_patches() + user_preset_roundtrip() + live_sync() + usb_burst() + menu_protocol() + drum_kit_retired() +
-              lyric_protocol();
+              lyric_protocol() + abrams_discovery() + abrams_kit_protocol() + abrams_preset_protocol();
     printf("%s\n", bad ? "EDITOR TEST FAILED" : "editor test passed");
     return bad != 0;
 }

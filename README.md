@@ -10,6 +10,18 @@ use **GLO → SYSTEM → TRACKS → 6** to enable tracks 5 and 6.
 See [Building](BUILDING.md#browser-emulator) to run this fork's emulator and
 [the baseline procedure](docs/CLASSIC_BASELINE.md) for physical-device validation.
 
+### Abrams web editor
+
+Open `webapp/editor/` on the Abrams installer site in a browser with Web MIDI.
+The editor recognizes existing FM-1 MIDI port names. **Sound** edits the
+selected engine, including per-lane trims on DR-808 and DR-909. **Sequencer**
+edits drum lanes, step modes and parameter locks. **Settings** reads the FM-1's
+available settings directly. Tracks marked **OFF** are still editable; set
+**Settings → Audio → Tracks** to **6** to enable playback.
+
+Legacy patch and library JSON files still import. For complete patterns and
+automation, use a project backup rather than a user preset.
+
 ### Abrams settings
 
 Hold **HOME** to open Settings. **SELECT** moves between pages, **ALGORITHM** jumps

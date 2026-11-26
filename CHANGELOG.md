@@ -4,6 +4,10 @@ Custom firmware for the M-VAVE FM-1 by Juan Jiant. Newest version first.
 
 ## Abrams — unreleased
 
+- The Abrams web editor groups the current firmware’s instrument and effect
+  controls, exposes device settings and parameter locks, and marks inactive
+  tracks without hiding their sounds or sequences. DR-808 and DR-909 per-lane
+  tune, decay and tone travel with patch files, the library and device presets.
 - Fresh settings use the neutral `GREY` palette. Select `FM GREEN`, `FM BLUE` or `FM ORANGE`
   under **MENU > SCREEN > COLOR**; they are inspired by the [retail FM-1 variants](https://tankpedal.com/en-shop/products/m-vave-fm-1-synthesizer-digital-keyboards-voice-out-keyboard-synthesizer-speaking-out-independently-128-factory-presets-27-key-built-in-sound-module-6).
   The legacy thermal palette is now labelled `THERMAL`; saved palette IDs are unchanged.

@@ -192,6 +192,7 @@
     </div>
     <p class="dim" id="ctlhelp" data-t="ctlHelp"></p>
     <div class="groups" id="groups"></div>
+    <div class="group" id="kit-trims" hidden></div>
     <div class="group" id="lyricbox" hidden><h3 data-t="lyricT"></h3>
       <p class="dim" data-t="lyricHelp"></p>
       <p class="bar"><label><span data-t="lyricLang"></span> <select id="lyrlang"></select></label>
@@ -240,6 +241,7 @@
       <h2 data-t="motion"></h2>
       <p class="bar"><label><input id="motion-on" type="checkbox"> <span data-t="motionOn"></span></label>
         <button id="motion-clear" data-t="motionClear"></button><span id="motion-count" class="dim"></span></p>
+      <div id="motion-add" hidden></div>
       <table id="motion-rows"></table>
     </div>
   </section>
@@ -328,6 +330,7 @@
 
   <section class="panel" id="p-settings" data-tab="settings" data-dev hidden>
     <div class="groups" id="setgroups"></div>
+    <div class="groups" id="device-menu" hidden></div>
     <div class="group" id="device-display" hidden style="margin-top:12px">
       <h2 data-t="deviceDisplay"></h2>
       <p class="dim" data-t="deviceDisplayHelp"></p>
@@ -339,8 +342,8 @@
     </div>
   </section>
 
-  <p class="kofi" style="margin-top:24px;border-left:3px solid #ec6e50;padding:4px 0 4px 12px">If you resonate with my work, consider supporting me on <a href="https://ko-fi.com/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Ko-fi</a> (in Argentina: <a href="https://cafecito.app/juanjiant" target="_blank" rel="noopener" style="color:inherit;font-weight:600">Cafecito</a>). Thanks for all the good energy, hope you enjoy this little beast 🫶✨🎹</p>
-  <footer>Abrams is based on <a href="https://juanjiant-bit.github.io/JIANT/">JIANT FM</a> by Juan Jiant. GPL-3.0.<br>
+  <footer>Abrams is based on <a href="https://github.com/juanjiant-bit/JIANT">JIANT</a> by Juan Ignacio Antonucci. GPL-3.0.
+    <a href="../../firmware/THIRD_PARTY.md">Third-party credits</a>.<br>
     <span data-t="foot"></span> M-VAVE and FM-1 are trademarks of their respective owners.<br>
     <a href="FUKIAI-LICENSE.txt" data-t="iconsCredit"></a></footer>
 </main>
@@ -357,6 +360,7 @@ const CMD = { INFO: 1, GET: 2, SET: 3, DUMP: 4, DESC: 5, STEP_GET: 6, STEP_SET: 
   UI_STATE: 34, UI_SET: 35, UI_PALETTES: 36, FAV_GET: 37, FAV_SET: 38, LYRIC: 39,
   MOTION: 64, BACKUP_LIST: 65, BACKUP_GET: 66, BACKUP_PUT: 67,
   FM6_GET: 68, FM6_PUT: 69, FM6_LIST: 70, FM6_ERASE: 71,
+  MENU_DESC: 72, MENU_SET: 73, AB_KIT: 78,
   FM6B_BEGIN: 74, FM6B_WRITE: 75, FM6B_END: 76, FM6B_LIST: 77,   /* (JIANT 0.6.11, Felucca 1.4.1) FM6's voice bank */
 };
 /* frames the device sends on its own (while WATCH is on); never replies */
@@ -388,6 +392,18 @@ const LANES = ["KICK", "SNARE", "CLAP", "HATCL", "HATOP", "TOM", "RIM", "BELL"];
 const LANE_NOTE = [36, 38, 39, 42, 46, 45, 37, 56];
 const LANE_OF = "00612153535455757773777675555555773366336665577";
 const LANE_ALIAS = { CONGA: 5, CLAVE: 6, CYM: 7, BD: 0, SD: 1, CP: 2, CH: 3, OH: 4 };
+const KIT_N = 24, KIT_TAG = 0x41;
+const isAbramsKit = (name) => /^(?:DR|TR)-(?:808|909)$/.test(name);
+const kitValid = (v) => Array.isArray(v) && v.length === KIT_N && v.every(x => Number.isInteger(x) && x >= -31 && x <= 31);
+const kitDecode = (b) => {
+  const trim = b.map(x => x - 31);
+  if (!kitValid(trim)) throw new Error("Invalid kit trims");
+  return trim;
+};
+const ENGINE_ALIASES = new Map([["JUNO-106", "J106"], ["PROPHET-5", "PR5"], ["TB-303", "BL-303"]]);
+const engineName = (name) => ENGINE_ALIASES.get(name) ?? name;
+const editorVersion = (info) => info.kitTrims || info.engines.some(isAbramsKit) ?
+  info.version.replace(/^JIANT\b/i, "Abrams") : info.version;
 const drumLane = (n) => +LANE_OF[(n >= 35 && n <= 81 ? n : 36 + ((n + 120 - 36) % 12)) - 35];
 /* the lanes a step strikes (its hits, its notes on their lanes) and which are accented (step_lanes / step_accents) */
 const stepLanes = (s) => (s.time !== 0 ? 0 : s.notes.slice(0, s.n).reduce((m, n) => m | (1 << drumLane(n)), s.hit | 0));
@@ -433,7 +449,7 @@ const parse = {
     const o = { version: r.s(), nengines: r.b(), pcount: r.b(), gcount: r.b(), nstep: r.b(), pe0: r.b(), engines: [] };
     for (let i = 0; i < o.nengines; i++) {
       const name = r.s();
-      o.engines.push(name === "JUNO-106" ? "J106" : name === "PROPHET-5" ? "PR5" : name);
+      o.engines.push(engineName(name));
     }
     o.chainRows = 0;
     o.ntrk = r.i < a.length ? r.b() : 0;             /* v3: tracks (0 = older firmware, one instrument) */
@@ -467,6 +483,14 @@ const parse = {
     }
     /* (JIANT 0.8.5) 'Y' 1 n, the last tag: LYRIC (cmd 39), a track's lyric of at most n bytes; 0 = none */
     const ty = trailer.length - 3;
+    o.menuCount = 0; o.kitTrims = false; o.trackLive = false; o.locks = false;
+    if (o.motionMax) for (let i = 8; i + 2 < trailer.length; i += trailer[i] === 0x46 ? 4 : 3) {
+      if (trailer[i + 1] !== 1) continue;
+      if (trailer[i] === 0x4E) o.menuCount = trailer[i + 2];
+      if (trailer[i] === KIT_TAG) o.kitTrims = trailer[i + 2] === 1;
+      if (trailer[i] === 0x54) o.trackLive = trailer[i + 2] === 1;
+      if (trailer[i] === 0x4C) o.locks = trailer[i + 2] === 1;
+    }
     o.lyric = ty >= 0 && trailer[ty] === 0x59 && trailer[ty + 1] === 1 ? trailer[ty + 2] : 0;
     return o;
   },
@@ -478,6 +502,22 @@ const parse = {
   },
   [CMD.UI_SET](a) { const r = new Reader(a); return { rc: r.b(), id: r.b(), value: r.b(), ...parse[CMD.UI_STATE](a.slice(3)) }; },
   [CMD.UI_PALETTES](a) { const r = new Reader(a), n = r.b(); return Array.from({ length: n }, () => r.s()); },
+  [CMD.MENU_DESC](a) {
+    const r = new Reader(a), index = r.b(), id = r.b();
+    if (id === 127) return { index, id };
+    const o = { index, id, kind: r.b(), value: r.v(), min: r.v(), max: r.v(), name: r.s() };
+    if (o.max < o.min || (o.kind === 0 && o.max - o.min >= 128)) throw new Error("Invalid menu range");
+    o.names = o.kind === 0 ? Array.from({ length: o.max - o.min + 1 }, () => r.s()) : null;
+    o.unit = o.kind === 1 ? r.s() : "";
+    o.tab = r.i < a.length ? r.b() : -1;
+    o.tabName = r.i < a.length ? r.s() : "";
+    return o;
+  },
+  [CMD.MENU_SET](a) { const r = new Reader(a); return { rc: r.b(), id: r.b(), value: r.v() }; },
+  [CMD.AB_KIT](a) {
+    if (a.length < 2 || (a[1] === 0 && a.length !== 2 + KIT_N)) throw new Error("Invalid kit reply");
+    return { track: a[0], rc: a[1], trims: a[1] ? null : kitDecode(a.slice(2)) };
+  },
   [CMD.FAV_GET](a) {
     const r = new Reader(a), rc = r.b(); if (rc) return { rc };
     const o = { rc, engine: r.b(), start: r.v(), count: r.b() };
@@ -519,8 +559,9 @@ const parse = {
   },
   [CMD.MOTION](a) {
     const r = new Reader(a), o = { track: r.b(), rc: r.b(), on: !!r.b(), count: r.b(), max: r.b(), events: [] };
-    if (o.count > o.max || o.max !== 64 || a.length !== 5 + o.count * 4) throw new Error("Invalid motion reply");
+    if (o.count > o.max || o.max !== 64 || ![5 + o.count * 4, 5 + o.count * 5].includes(a.length)) throw new Error("Invalid motion reply");
     for (let i = 0; i < o.count; i++) o.events.push({ step: r.b(), param: r.b(), value: r.v() });
+    if (r.i < a.length) for (const e of o.events) e.lock = r.b() === 1;
     return o;
   },
   [CMD.NAMES](a) {
@@ -549,6 +590,10 @@ const parse = {
       o.grid = o.pattern.map(([h, c]) => { const x = r.b(), hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit]; });
       o.pattern = null;
     }
+    if (info.kitTrims && o.used && isAbramsKit(info.engines[o.engine]) && r.i < a.length) {
+      if (r.b() !== KIT_TAG) throw new Error("Invalid kit preset extension");
+      o.kitTrims = kitDecode(a.slice(r.i));
+    }
     return o;
   },
   [CMD.UP_PUT](a) { const r = new Reader(a); return { slot: r.b(), rc: r.b() }; },
@@ -565,6 +610,7 @@ const parse = {
     const r = new Reader(a);
     const o = { sel: r.b(), ntrk: r.b(), tracks: [] };
     for (let i = 0; i < o.ntrk; i++) o.tracks.push({ engine: r.b(), preset: r.b(), level: r.v(), mute: r.b(), armed: r.b() });
+    if (a.length === r.i + 1 && a[r.i] > 0 && a[r.i] <= o.ntrk) o.live = a[r.i];
     return o;
   },
   [CMD.TRACK_MIX](a) { const r = new Reader(a); return { track: r.b(), level: r.v(), mute: r.b() }; },
@@ -619,6 +665,12 @@ const req = {
   favSet: (engine, preset, on) => [CMD.FAV_SET, [engine, ...v14enc(preset), on ? 1 : 0]],
   lyric: (track, text) => [CMD.LYRIC, text == null ? [track] : [track, ...strEnc(lyricText(text))]],   /* (0.8.5) */
   info: () => [CMD.INFO, []],
+  menuDesc: (index) => [CMD.MENU_DESC, [index]],
+  menuSet: (id, value) => [CMD.MENU_SET, [id, ...v14enc(value)]],
+  abKit: (track, trims) => {
+    if (trims != null && !kitValid(trims)) throw new Error("Invalid kit trims");
+    return [CMD.AB_KIT, [track, ...(trims ? trims.map(x => x + 31) : [])]];
+  },
   get: (scope, id) => [CMD.GET, [scope, id]],
   set: (scope, id, v) => [CMD.SET, [scope, id, ...v14enc(v)]],
   dump: () => [CMD.DUMP, []],
@@ -641,9 +693,14 @@ const req = {
     return [CMD.SONG, op === 1 ? [op, rows.length, ...rows.flatMap((r) => [r.slot, r.repeat])] : [op]];
   },
   motion: (track, op = 0, arg = {}) => {
-    if (!Number.isInteger(track) || track < 0 || track > 5 || ![0, 1, 2, 3, 4].includes(op)) throw new Error("Invalid motion request");
-    return [CMD.MOTION, [track, ...(op === 0 ? [] : op === 1 ? [op, arg.on ? 1 : 0] : op === 2 ? [op] :
-      [op, arg.step & 63, arg.param & 127, ...(op === 3 ? v14enc(arg.value) : [])])]];
+    if (!Number.isInteger(track) || track < 0 || track > 5 || ![0, 1, 2, 3, 4, 5, 6, 7].includes(op)) throw new Error("Invalid motion request");
+    const a = [track];
+    if (op) a.push(op);
+    if (op === 1) a.push(arg.on ? 1 : 0);
+    if (op >= 3 && op <= 6) a.push(op === 6 ? arg.step ?? 127 : arg.step & 63);
+    if (op === 3 || op === 4 || op === 5) a.push(arg.param & 127);
+    if (op === 3 || op === 5) a.push(...v14enc(arg.value));
+    return [CMD.MOTION, a];
   },
   names: (e) => [CMD.NAMES, [e & 0x7F]],
   upList: (start, count) => [CMD.UP_LIST, [start & 0x7F, Math.max(1, Math.min(UP.LIST_MAX, count | 0))]],
@@ -653,7 +710,8 @@ const req = {
     ...(pt.grid
       ? [...Array.from({ length: UP.PAT }, (_, i) => hitsEnc(...(pt.grid[i] || [0, 0])).slice(0, 2)).flat(), 1,
          ...Array.from({ length: UP.PAT }, (_, i) => hitsEnc(...(pt.grid[i] || [0, 0]))[2])]
-      : Array.from({ length: UP.PAT }, (_, i) => { const x = (pt.pattern || [])[i] || [0, 0]; return [x[0] & 0x7F, x[1] & 7]; }).flat())]],
+      : Array.from({ length: UP.PAT }, (_, i) => { const x = (pt.pattern || [])[i] || [0, 0]; return [x[0] & 0x7F, x[1] & 31]; }).flat()),
+    ...(kitValid(pt.kitTrims) ? [...(pt.grid ? [] : [0]), KIT_TAG, ...pt.kitTrims.map(x => x + 31)] : [])]],
   upStore: (s, name) => [CMD.UP_STORE, [s & 0x7F, ...strEnc(name ? upName(name) : "")]],   /* "": the device names it ("ANALOG 07") */
   upLoad: (s) => [CMD.UP_LOAD, [s & 0x7F]],
   upErase: (s) => [CMD.UP_ERASE, [s & 0x7F]],
@@ -685,6 +743,8 @@ const req = {
 function replyMatches(cmd, args, a) {
   switch (cmd) {
     case CMD.MOTION: return a[0] === args[0];
+    case CMD.MENU_DESC: case CMD.AB_KIT: return a[0] === args[0];
+    case CMD.MENU_SET: return a[1] === args[0];
     case CMD.BACKUP_GET: return a[0] === args[0] && a.slice(2, 7).every((v, i) => v === args[i + 1]);
     case CMD.BACKUP_PUT: return a[0] === args[0] && a[1] === args[1];
     case CMD.UI_SET: return a[1] === args[0] && a[2] === args[1];
@@ -787,7 +847,7 @@ class Link {
 
 /* the names an FM-1 shows under (the installer's fm1ota.js PORT_RE: JIANT, Felucca, Skiff, the stock firmware's, the
    USB composite's, and the generic names Windows gives a USB MIDI device whose name it cached or never read) */
-const editorPort = (p) => /felucca|jiant|skiff|fm[ _-]*1|m[ _-]*vave|cuvave|composite|sinco|usb[ _-]*midi|usb audio/i.test(p.name || "") && p.state !== "disconnected";
+const editorPort = (p) => /abrams|felucca|jiant|skiff|fm[ _-]*1|m[ _-]*vave|cuvave|composite|sinco|usb[ _-]*midi|usb audio/i.test(p.name || "") && p.state !== "disconnected";
 /* (2026-10-30) never asked: software ports and other makers' synths a user is likely to have plugged in */
 const notEditorPort = (p) => /wavetable|iac driver|midi through|loopmidi|loopbe|virtual|rtpmidi|network|bluetooth/i.test(p.name || "");
 let seenPorts = "";
@@ -814,7 +874,7 @@ async function openEditorMidi(access, hooks = {}, selected = {}) {
       if (output.open) await output.open();
       input.onmidimessage = e => link.receive(e.data);
       const info = parse[CMD.INFO](await link.request(req.info(), { timeout: 800, retries: 2, quiet: true }));
-      if (!/^(?:JIANT|FELUCCA)\b/i.test(info.version || "")) throw new Error("Not a JIANT editor device");
+      if (!/^(?:ABRAMS|JIANT|FELUCCA)\b/i.test(info.version || "")) throw new Error("Not a compatible FM-1 editor device");
       return {input, output, link, info};
     } catch (e) {
       last = e; link.close(); input.onmidimessage = null;
@@ -989,6 +1049,7 @@ function cleanPatch(pt) {
     created: pt.created || now, modified: pt.modified || pt.created || now,
   };
   if (Number.isInteger(pt.slot)) o.slot = pt.slot;
+  if (kitValid(pt.kitTrims)) o.kitTrims = pt.kitTrims.slice();
   if (Array.isArray(pt.fm6) && pt.fm6.length === FM6.PACKED) o.fm6 = pt.fm6.map((x) => (x | 0) & 127);   /* (a converted */
   if (Array.isArray(pt.fm4)) o.fm4 = pt.fm4.map((v) => (Number.isFinite(v) ? Math.round(v) : null));    /* DIGITAL sound) */
   return o;
@@ -1005,6 +1066,7 @@ function libraryFile(kind, patches, ctx) {
       const o = { name: c.name, engine: c.engine, engineName: c.engineName || (ctx.engines || [])[c.engine] || "",
         params: c.p, pattern: c.pattern, tags: c.tags, created: c.created, modified: c.modified };
       if (c.grid) o.grid = c.grid;
+      if (c.kitTrims) o.kitTrims = c.kitTrims;
       if (c.fm6) { o.fm6 = c.fm6; if (c.fm4) o.fm4 = c.fm4; }   /* an FM6 sound's own patch (a DIGITAL sound converted: and
                                                          the DIGITAL values) */
       if (Number.isInteger(x.slot)) o.slot = x.slot;
@@ -1021,11 +1083,11 @@ function readLibraryFile(obj, ctx) {
   const perc = (pt, pe0) => (pt && fromPerc(pt, ctx.engines, pe0)) || pt;
   const fm4 = (pt, nm, pe0) => (nm === "DIGITAL" && noFm4 ? fromDigital(pt, ctx.engines, pe0) : perc(pt, pe0));
   const engIndex = (name, idx, fileEngines) => {
-    const nm = name || (fileEngines || [])[idx];
+    const original = name || (fileEngines || [])[idx], nm = engineName(original);
     if (ctx.engines && ctx.engines.length) {
       if (nm === "SAMPLE" && ctx.engines.indexOf(nm) < 0) return 4;   /* (JIANT: retired; its PERC sounds still become DRUM) */
       if (nm) {
-        const exact = ctx.engines.indexOf(nm);
+        const exact = ctx.engines.findIndex(n => engineName(n) === nm);
         if (exact >= 0) return exact;
         if (/^(TR|DR)-(808|909)$/.test(nm))
           return ctx.engines.indexOf((nm.startsWith("TR") ? "DR" : "TR") + nm.slice(2));
@@ -1043,7 +1105,9 @@ function readLibraryFile(obj, ctx) {
     const p = ctx.keys && ctx.pe0 && obj.p.length !== ctx.keys.length ? tailParams(obj.p, ctx.keys.length, ctx.pe0)
       : obj.p.slice(0, ctx.keys ? ctx.keys.length : obj.p.length);
     const pt = fm4({ name: obj.presetName || obj.engineName || "PATCH", engine: e, engineName: obj.engineName, p,
-      pattern: Array.isArray(obj.steps) ? patternFromSteps(obj.steps) : null, tags: ["file"] }, obj.engineName,
+      pattern: Array.isArray(obj.steps) ? patternFromSteps(obj.steps) : null,
+      grid: Array.isArray(obj.steps) && isDrumEngine(obj.engineName) ? gridFromSteps(obj.steps) : null,
+      kitTrims: obj.kitTrims, tags: ["file"] }, obj.engineName,
       ctx.keys && ctx.pe0 ? ctx.pe0 : p.length - 8);
     return pt ? { patches: [cleanPatch(pt)], skipped: 0, keys: null } : { patches: [], skipped: 1, keys: null };
   }
@@ -1072,6 +1136,20 @@ function readLibraryFile(obj, ctx) {
 /* device side; rq(r, opt) -> reply args (Link.request), info from INFO */
 const FLASH_OPT = { timeout: 2500, retries: 0 };
 const presetPatches = (info) => !!(info && info.fm6 && info.fm6.caps & 2);   /* user presets carry FM6 patches (1.0.3) */
+async function deviceKit(rq, track, trims) {
+  const r = parse[CMD.AB_KIT](await rq(req.abKit(track, trims)));
+  if (r.rc) throw new Error(`Kit trims rejected (${r.rc})`);
+  return r.trims;
+}
+async function readDeviceMenu(rq, info) {
+  const rows = [];
+  for (let i = 0; i < info.menuCount; i++) {
+    const row = parse[CMD.MENU_DESC](await rq(req.menuDesc(i)));
+    if (row.id === 127) break;
+    rows.push(row);
+  }
+  return rows;
+}
 /* zlib's CRC-32 (the voice bank's END: of the records written, in index order) */
 function crc32(bytes, c = 0xFFFFFFFF) {
   for (const x of bytes) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); }
@@ -1124,7 +1202,8 @@ const bank = {
   },
   /* -> rc (0 ok); with info, an FM6 sound's patch (pt.fm6) goes with it */
   async put(rq, slot, pt, info) {
-    const rc = parse[CMD.UP_PUT](await rq(req.upPut(slot, pt), FLASH_OPT)).rc;
+    if (pt.kitTrims && !info?.kitTrims && pt.kitTrims.some(Boolean)) throw new Error("This firmware does not support kit trims");
+    const rc = parse[CMD.UP_PUT](await rq(req.upPut(slot, info?.kitTrims ? pt : { ...pt, kitTrims: null }), FLASH_OPT)).rc;
     if (rc || !pt.fm6 || !presetPatches(info) || info.engines[pt.engine] !== "FM6") return rc;
     return parse[CMD.FM6_PUT](await rq(req.fm6Put(FM6.TARGET.USER, slot, pt.fm6), FLASH_OPT)).rc;
   },
@@ -1147,8 +1226,10 @@ async function capturePatch(rq, info, name) {
     const g = parse[CMD.FM6_GET](await rq(req.fm6Get(FM6.TARGET.TRACK, sel)));
     if (!g.rc) fm6 = g.packed;
   }
+  const kitTrims = info.kitTrims && isAbramsKit(info.engines[dump.engine]) ?
+    await deviceKit(rq, parse[CMD.TRACK](await rq(req.track())).sel) : null;
   return { patch: cleanPatch({ name, engine: dump.engine, engineName: info.engines[dump.engine], p: dump.p, pattern: patternFromSteps(steps),
-    grid: drum ? gridFromSteps(steps) : null, fm6 }), dump, steps };
+    grid: drum ? gridFromSteps(steps) : null, fm6, kitTrims }), dump, steps };
 }
 
 /* the track's own parameters, which no sound load changes (ui.c param_kept): LEVEL, the ARP and ARP 2 pages,
@@ -1164,6 +1245,7 @@ const trackOwn = (i, pe0) => TRACK_OWN.has(i) || (pe0 >= 83 && P_SHIFT.includes(
    there = undo) and treats the SETs right after G_ENGSEL as part of this load (EDITOR_PROTOCOL.md "undo").
    opt: {gEng: G_ENGSEL id, progress(i, n)} */
 async function auditionPatch(rq, info, pt, opt = {}) {
+  if (pt.kitTrims?.some(Boolean) && !info.kitTrims) throw new Error("This firmware does not support kit trims");
   await rq(req.set(1, opt.gEng ?? 20, pt.engine));
   const dump = parse[CMD.DUMP](await rq(req.dump()), info);
   const n = Math.min(info.pcount, pt.p.length);
@@ -1175,6 +1257,7 @@ async function auditionPatch(rq, info, pt, opt = {}) {
   }
   if (pt.fm6 && info.fm6)                         /* a converted DIGITAL sound: its own FM6 patch on the track */
     await rq(req.fm6Put(FM6.TARGET.TRACK, opt.track ?? 0, pt.fm6));
+  if (pt.kitTrims && info.kitTrims) await deviceKit(rq, opt.track ?? 0, pt.kitTrims);
   return {};
 }
 
@@ -1780,7 +1863,23 @@ function makeMockDevice(opt = {}) {
   const enumOrig = (d, v) => d.fmt === F.ENUM && d.names ? aliasOf(d.names, v - d.min) + d.min : v;   /* params.c enum_orig */
   /* tracks (firmware v3): four synth parts (1.0), six (JIANT 0.6); engine / preset / p / step below are the selected track's */
   const NTRK = 6;
+  const extended = !opt.legacy && !opt.v3 && !opt.v5 && !opt.noAbrams;
+  const menuTabs = ["SCREEN", "AUDIO", "MIDI", "USB", "SYSTEM"];
+  const menu = [
+    ["COLOR", null, 0, 0], ["STYLE", "FLAT|LINE", 0, 0], ["LARGE", "OFF|ON", 0, 0],
+    ["ANIMATION", "ON|OFF", 0, 0], ["LED GLOW", "OFF|LOW|HIGH|INVERT", 2, 0],
+    ["HOLD TIME", "0.3 s|0.4 s|0.5 s|0.6 s", 1, 4], ["KNOB SPEEDUP", "ON|OFF", 0, 4],
+    ["FX LATCH", "OFF|ON", 0, 4], ["GEN BPM LOCK", "OFF|ON", 0, 1], ["SPEAKER EQ", "FLAT|LOWCUT|BASS+", 0, 1],
+    ["USB LEVEL", "MASTER|FIXED|-6 dB|-12 dB|-18 dB|-24 dB", 0, 3],
+    ["USB AUDIO", "CONSOLE|STEREO|STEMS|IN+OUT|STEMS+IN", 0, 3],
+    ["CLICK", "OFF|REC|ON", 0, 1], ["CLICK LEVEL", "LOW|MID|HIGH", 1, 1], ["COUNT-IN", "OFF|1 BAR|2 BARS", 0, 1],
+    ["RESTORE LAST", "OFF|ON", 0, 4], ["SCALE LEDS", "OFF|ON", 0, 0], ["SCREEN SLEEP", "NEVER|5 MIN|15 MIN|30 MIN|60 MIN", 0, 0],
+    ["TRACKS", "4|6", 0, 1], ["LOAD", "ECO|LITE|FULL", 2, 1], ["MIDI OUT", "KEYS|CLOCK|ALL|OFF", 0, 2],
+    ["SKIN", "AIR|COLORS|HUD", 0, 0], ["EDIT VIEW", "PANEL|MIX SCOPE", 0, 0],
+    ["CPU CORES", "1 CORE|2 CORES", 1, 4], ["CPU CLOCK", "360 MHZ|320 MHZ", 0, 4],
+  ].map(([name, options, value, tab]) => ({ name, names: options?.split("|"), value, tab }));
   const newTrack = () => ({ engine: 0, preset: 0, fm6: FM6.INIT_PK.slice(),
+    kitTrims: new Array(KIT_N).fill(0),
     p: TP.map((d) => d.def).concat(new Array(8).fill(0)),
     motion: {on: true, events: []},
     step: Array.from({ length: NSTEP }, () => ({ chance: 100, ratchet: 1, n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0 })) });
@@ -1792,7 +1891,8 @@ function makeMockDevice(opt = {}) {
     uiCaps: opt.legacy || opt.v3 || opt.v5 ? 0 : opt.uiCaps ?? 9,
     palette: 0, font: 0, monitor: 0, filter: 0, bankSig: 0,
     vbank: { valid: false, name: "", voices: new Array(32).fill(null) }, vtx: null,   /* (0.6.11) FM6's voice bank */
-    palettes: ["GREY", "GREEN", "AMBER", "ICE", "VIOLET", "ROSE", "PAPER", "HI-CON", "NIGHT", "MONO"],
+    palettes: ["GREY", "GREEN", "AMBER", "ICE", "VIOLET", "ROSE", "PAPER", "HI-CON", "NIGHT", "MONO",
+      "THERMAL", "FM GREEN", "FM BLUE", "FM ORANGE"],
     favorites: Array.from({ length: ENG.length + 1 }, () => []),
     watch: false, v4: false, lastReq: 0,
   };
@@ -1823,6 +1923,7 @@ function makeMockDevice(opt = {}) {
     pi = aliasOf(e.presets.map((x) => x.name), pi % e.presets.length);
     const pr = e.presets[pi];
     st.preset = pi;
+    st.tracks[st.sel].kitTrims.fill(0);
     for (let i = 0; i < 8; i++) st.p[P_E0 + i] = pr.e[i];
     [1, 2, 3, 4].forEach((id, k) => { st.p[id] = pr.env[k]; });
     st.p[5] = pr.fenv;
@@ -1877,8 +1978,9 @@ function makeMockDevice(opt = {}) {
                                                      track: its patch, up_fm6.c) */
     const grid = isDrum() ? gridFromSteps(st.step) : null;
     const fm6 = st.engine === FM6_E ? st.tracks[st.sel].fm6.slice() : null;
-    return patternUsed(grid) ? { engine: st.engine, name, p: st.p.slice(), pattern: null, grid, fm6 }
-      : { engine: st.engine, name, p: st.p.slice(), pattern: patternFromSteps(st.step), grid: null, fm6 };
+    const kitTrims = extended && isAbramsKit(ENG[st.engine].name) ? st.tracks[st.sel].kitTrims.slice() : null;
+    return patternUsed(grid) ? { engine: st.engine, name, p: st.p.slice(), pattern: null, grid, fm6, kitTrims }
+      : { engine: st.engine, name, p: st.p.slice(), pattern: patternFromSteps(st.step), grid: null, fm6, kitTrims };
   };
   const ratchetOn = () => !!syncCaps() && !opt.noRatchet;   /* (INFO 52 01 04, after the sync tag) */
   const lanesOn = () => ratchetOn() && !opt.noLanes;   /* (0.8.5, INFO 4F 01 07, after the voice bank) */
@@ -1919,6 +2021,7 @@ function makeMockDevice(opt = {}) {
     if (opt.v3 && cmd >= CMD.TRACK_PARAM) return null;
     if (opt.v5 && cmd >= CMD.SONG) return null;
     if (!st.uiCaps && cmd >= CMD.UI_STATE) return null;
+    if (!extended && [CMD.AB_KIT, CMD.MENU_DESC, CMD.MENU_SET].includes(cmd)) return null;
     const uiState = () => {
       const sig = JSON.stringify(st.favorites).split("").reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, st.filter);
       [st.uiCaps, st.palette, st.uiCaps & 2 ? st.font : 127, st.uiCaps & 4 ? st.monitor : 127, st.uiCaps & 8 ? st.filter : 127].forEach(b);
@@ -1946,6 +2049,7 @@ function makeMockDevice(opt = {}) {
           for (let i = 0; i < UP.PAT; i++) { const x = u ? u.pattern[i] : [0, 0]; b(x[0]); b(x[1]); }
           b(0);
         }
+        if (u?.kitTrims) { b(KIT_TAG); u.kitTrims.forEach(x => b(x + 31)); }
         break;
       }
       case CMD.UP_PUT: {
@@ -1954,21 +2058,29 @@ function makeMockDevice(opt = {}) {
         let rc = 0;
         try {
           const slot = r.b(), engine = r.b(), name = r.s(), p = [], raw = [];
-          let pattern = null, grid = null;
+          let pattern = null, grid = null, kitTrims = null;
           for (let i = 0; i < P_COUNT; i++) p.push(r.v());
           for (let i = 0; i < UP.PAT; i++) raw.push([r.b(), r.b()]);
-          const tail = a.length - r.i;
-          if (tail !== 0 && (tail !== 1 + UP.PAT || a[r.i] > 1)) throw new Error("bad preset extension");
-          if (tail && a[r.i] === 1) {              /* kind 1: a complete drum grid */
-            r.b();
-            grid = raw.map(([h, c]) => { const x = r.b(), hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit]; });
-          } else pattern = raw.map(([n, f]) => patNorm(n, f));
+          if (r.i < a.length) {
+            const kind = r.b();
+            if (kind > 1 || (kind === 0 && r.i === a.length)) throw new Error("bad preset extension");
+            if (kind === 1) grid = raw.map(([h, c]) => {
+              const x = r.b(), hit = h | (x & 1) << 7; return [hit, (c | (x & 2) << 6) & hit];
+            });
+            else if (a.length - r.i === UP.PAT) r.i += UP.PAT;  /* legacy kind 0 padded tail */
+            if (r.i < a.length) {
+              if (!extended || !isAbramsKit(ENG[engine]?.name) || r.b() !== KIT_TAG) throw new Error("bad preset extension");
+              kitTrims = kitDecode(a.slice(r.i));
+            }
+          }
+          if (!grid) pattern = raw.map(([n, f]) => patNorm(n, f));
+          if (!kitTrims && extended && isAbramsKit(ENG[engine]?.name)) kitTrims = new Array(KIT_N).fill(0);
           if (slot >= NB || engine >= ENG.length || !name.length || name.length > UP.NAME_MAX || /[^\x20-\x7E]/.test(name)) rc = 1;
           else {
             const saved = st.engine;                /* values clamped to the ranges of that engine */
             const pc = fromPerc({ engine, p }, ENG.map((x) => x.name), P_E0);   /* SAMPLE PERC: DRUM (upreset.c up_migrate) */
             st.engine = pc ? pc.engine : engine;
-            st.bank[slot] = { engine: st.engine, name, p: (pc ? pc.p : p).map((x, i) => { const d = desc(0, i); return clamp(x, d.min, d.max); }), pattern, grid };
+            st.bank[slot] = { engine: st.engine, name, p: (pc ? pc.p : p).map((x, i) => { const d = desc(0, i); return clamp(x, d.min, d.max); }), pattern, grid, kitTrims };
             st.engine = saved;
           }
         } catch (e) { rc = 1; }
@@ -1992,6 +2104,7 @@ function makeMockDevice(opt = {}) {
           if (u.engine === 1) fm4Apply(p);          /* a DIGITAL record (kept as it is): FM6 */
           else if (ENG[u.engine] === gone) { st.p = p; setEngine(0); }
           else { st.engine = u.engine; st.preset = 0; st.p = p; }
+          st.tracks[st.sel].kitTrims = u.kitTrims?.slice() ?? new Array(KIT_N).fill(0);
           if (u.engine === FM6_E) {                 /* its own patch (up_fm6.c upf_track_load); none: SLOT's factory / init */
             const t = st.tracks[st.sel], s = p[P_E0 + 7];
             t.fm6 = (u.fm6 || (s < FM6_OWN ? FM6.FACTORY_PK[s] : FM6.INIT_PK)).slice();
@@ -2017,6 +2130,32 @@ function makeMockDevice(opt = {}) {
         break;
       case CMD.UI_STATE: uiState(); break;
       case CMD.UI_PALETTES: b(st.palettes.length); st.palettes.forEach(s); break;
+      case CMD.MENU_DESC: {
+        const id = a[0], item = menu[id];
+        b(id); b(item ? id : 127);
+        if (!item) break;
+        const names = item.names ?? st.palettes;
+        b(0); v(id === 0 ? st.palette : item.value); v(0); v(names.length - 1);
+        s(item.name); names.forEach(s); b(item.tab); s(menuTabs[item.tab]);
+        break;
+      }
+      case CMD.MENU_SET: {
+        const id = a[0], item = menu[id], asked = v14dec(a[1], a[2]);
+        const value = item ? clamp(asked, 0, (item.names ?? st.palettes).length - 1) : asked;
+        if (item) { item.value = value; if (id === 0) st.palette = value; }
+        b(!item ? 1 : opt.noFlash ? 3 : opt.deferSettings ? 4 : 0); b(id); v(value);
+        break;
+      }
+      case CMD.AB_KIT: {
+        const track = st.tracks[a[0]], kit = track && isAbramsKit(ENG[track.engine].name);
+        const rc = !track || (a.length !== 1 && (!kit || a.length !== KIT_N + 1 || a.slice(1).some(x => x > 62))) ? 1 : 0;
+        b(a[0]); b(rc);
+        if (!rc) {
+          if (a.length > 1) track.kitTrims = kitDecode(a.slice(1));
+          (kit ? track.kitTrims : new Array(KIT_N).fill(0)).forEach(x => b(x + 31));
+        }
+        break;
+      }
       case CMD.UI_SET: {
         const id = a[0], val = a[1], key = ["palette", "font", "monitor", "filter"][id];
         const rc = a.length !== 2 || !key ? 1 : !(st.uiCaps & 1 << id) ? 2 : val >= (id === 0 ? st.palettes.length : id === 2 ? 3 : 2) ? 1 : 0;
@@ -2041,14 +2180,16 @@ function makeMockDevice(opt = {}) {
         if (a.length > 1 && st.chainPlaying) rc = 3;
         else if (a[1] === 1) m.on = !!a[2];
         else if (a[1] === 2) m.events = [];
-        else if (a[1] === 3 || a[1] === 4) {
+        else if (a[1] === 6) m.events = m.events.filter(e => !e.lock || (a[2] !== 127 && e.step !== a[2]));
+        else if (a[1] === 3 || a[1] === 4 || a[1] === 5) {
           const at = m.events.findIndex(e => e.step === a[2] && e.param === a[3]);
           if (a[1] === 4) { if (at >= 0) m.events.splice(at, 1); }
           else if (at < 0 && st.tracks.reduce((n,t) => n + t.motion.events.length, 0) >= 64) rc = 2;
-          else { const e = {step:a[2],param:a[3],value:v14dec(a[4],a[5])}; if (at >= 0) m.events[at] = e; else m.events.push(e); }
+          else { const e = {step:a[2],param:a[3],value:v14dec(a[4],a[5]),lock:a[1] === 5}; if (at >= 0) m.events[at] = e; else m.events.push(e); m.on = true; }
         }
         [a[0],rc,+m.on,m.events.length,64].forEach(b);
         m.events.forEach(e => {b(e.step);b(e.param);v(e.value);});
+        if ([5, 6, 7].includes(a[1])) m.events.forEach(e => b(+!!e.lock));
         break;
       }
       case CMD.INFO:
@@ -2061,6 +2202,7 @@ function makeMockDevice(opt = {}) {
             if (syncCaps()) { b(0x53); b(1); b(syncCaps()); if (!opt.noFm6) { b(0x50); b(1); b(3); } if (ratchetOn()) { b(0x52); b(1); b(4); }
               if (!opt.noFm6 && !opt.noVbank && ratchetOn()) { b(0x56); b(1); b(32); }
               if (lanesOn()) { b(0x4F); b(1); b(7); } } }   /* (FM6 v2: no bank, preset patches; 0.6.11: the voice bank; 0.8.5: the lanes' modes) */
+          if (st.uiCaps && extended) [0x4E, 1, menu.length, 0x4C, 1, 1, KIT_TAG, 1, 1, 0x54, 1, 1].forEach(b);
           if (st.uiCaps && !opt.noLyric) { b(0x59); b(1); b(63); }   /* (0.8.5) LYRIC, the last tag */
         }
         break;
@@ -2097,6 +2239,7 @@ function makeMockDevice(opt = {}) {
         if (a.length >= 1 && a[0] < NTRK) st.sel = a[0];
         b(st.sel); b(NTRK);
         st.tracks.forEach((t, i) => { b(t.engine); b(t.preset); v(t.p[0]); b(t.p[40] ? 1 : 0); b((st.rec >> i) & 1); });
+        if (extended && st.uiCaps) b(menu[18].value ? 6 : 4);
         break;
       case CMD.TRACK_MIX: {
         if (a.length < 1 || a[0] >= NTRK) return null;
@@ -2278,11 +2421,11 @@ function makeMockDevice(opt = {}) {
     return frame(cmd, out);
   }
 
-  /* a WebMIDI-like access object: one input and one output named "Felucca" */
-  const input = { id: "mock-in", name: "JIANT", type: "input", state: "connected", onmidimessage: null };
+  /* A Web MIDI-like access object with one matching input and output. */
+  const input = { id: "mock-in", name: extended ? "Abrams" : "JIANT", type: "input", state: "connected", onmidimessage: null };
   let busy = false;
   const output = {
-    id: "mock-out", name: "JIANT", type: "output", state: "connected",
+    id: "mock-out", name: input.name, type: "output", state: "connected",
     send(data) {
       const f = unframe(data);
       if (!f) { console.error("mock: refused a frame that is not F0 7D 46 4C ... F7", data); return; }
@@ -2523,7 +2666,7 @@ const TEXT = {
     fm6OtherMaker: "別のメーカーの SysEx です", fm6Universal: "音色ではない汎用 SysEx です",
     fm6Factories: "ファクトリー音色",
     fm6NeedDevice: "FM-1 を接続すると 6-OP FM の音色を編集してトラックへ送れます。",
-    fm6NoFw: "このファームウェアには 6-OP FM（FM6）がありません。Felucca 1.0 以降に更新すると使えます。",
+    fm6NoFw: "このファームウェアには 6-OP FM（FM6）がありません。Abrams に更新すると使えます。",
     motion: "オートメーション", motionOn: "再生", motionClear: "オートメーションを消去", motionConfirm: "選択トラックのオートメーションを消しますか？", chance: "確率 %", ratchet: "ラチェット", motionStep: "ステップ", motionParam: "パラメーター", motionValue: "値",
     backupTitle: "全体バックアップ", backupExport: "バックアップ保存", backupImport: "バックアップ復元", backupHelp: "現在の曲・A〜D・音色バンク・設定を、このパソコンへ保存。", backupOld: "全体バックアップには対応版への更新が必要です。", backupConfirm: "全体バックアップを復元しますか？ 現在の曲と保存データを置き換えます。USBを抜かないでください。", backupWorking: "バックアップ処理中 ", backupDone: "バックアップを保存しました", backupRestored: "全体バックアップを復元しました",
     deviceDisplay: "本体の画面",
@@ -2559,9 +2702,9 @@ const TEXT = {
     foot: "Chrome か Edge で使えます。", iconsCredit: "アイコン: Fukiai（MIT）Hügelton Instruments",
     nomidi: "このブラウザでは使えません。Chrome か Edge で開いてください。",
     denied: "MIDI（SysEx）の使用が許可されませんでした。",
-    nodevice: "JIANT が見つかりません。USB で接続して、もう一度押してください。", portsSeen: "見えている MIDI ポート:", portsNone: "MIDI ポートがありません。データ用ケーブルか、MENU > USB が CONSOLE か確認してください",
+    nodevice: "対応する FM-1 が見つかりません。USB で接続して、もう一度押してください。", portsSeen: "見えている MIDI ポート:", portsNone: "MIDI ポートがありません。データ用ケーブルを確認してください",
     connecting: "接続中", reading: "読み込み中 ", steploading: "ステップを読み込み中 ",
-    ready: "接続しました", disconnected: "切断されました", lost: "JIANT が外されました", instbusy: "別のタブでインストーラーが書き込み中です。終わってから接続してください。",
+    ready: "接続しました", disconnected: "切断されました", lost: "FM-1 が外されました", instbusy: "別のタブでインストーラーが書き込み中です。終わってから接続してください。",
     noreply: "応答がありません", error: "エラー: ", busy: "処理中",
     applying: "書き込み中 ", applied: "読み込みました", badfile: "ファイルを読み込めません: ",
     savedSlot: "保存しました: スロット ", loadedSlot: "読み込みました: スロット ", emptySlot: "空のスロットです: ",
@@ -2596,7 +2739,7 @@ const TEXT = {
     putDone: "本体に書き込みました: スロット ", storedSlot: "本体に保存しました: スロット ", erasedSlot: "消去しました: スロット ",
     loadedUser: "音色を読み込みました（シーケンスはそのまま。パターンは本体の SEQ > PHRASES から。SAVE 長押しで元に戻せます）: ", reloaded: "本体で音色が変わったので読み直しました", readingBank: "スロットを読み込み中",
     badEngine: "このファームウェアにないエンジンです: ", flashFail: "書き込みに失敗しました（rc {rc}）",
-    installer: "JIANT インストーラー",
+    installer: "Abrams インストーラー",
     tabSeq: "シーケンサー", tabTracks: "トラック", tabSettings: "設定",
     needDevice: "FM-1 を接続すると編集できます。",
     bankConnect: "FM-1 を接続すると本体のユーザープリセットも扱えます。", bankNone: "このファームウェアにはユーザープリセットがありません。",
@@ -2627,7 +2770,7 @@ const TEXT = {
     fm6OtherMaker: "SysEx from another manufacturer", fm6Universal: "Universal SysEx, not voice data",
     fm6Factories: "Factory patch",
     fm6NeedDevice: "Connect the FM-1 to edit 6-OP FM voices and send them to a track.",
-    fm6NoFw: "This firmware has no 6-OP FM (FM6). Update to Felucca 1.0 or later to use it.",
+    fm6NoFw: "This firmware has no 6-OP FM (FM6). Update to Abrams to use it.",
     motion: "Automation", motionOn: "Play automation", motionClear: "Clear automation", motionConfirm: "Clear this track's automation?", chance: "Chance %", ratchet: "Ratchet", motionStep: "Step", motionParam: "Parameter", motionValue: "Value",
     backupTitle: "Complete backup", backupExport: "Save backup", backupImport: "Restore backup", backupHelp: "Save the current music, A–D, sound banks and settings to this computer.", backupOld: "Complete backups need firmware with archive support.", backupConfirm: "Restore this complete backup? Current music and saved data will be replaced. Keep USB connected.", backupWorking: "Backing up / restoring ", backupDone: "Backup saved", backupRestored: "Complete backup restored",
     deviceDisplay: "Device display",
@@ -2663,9 +2806,9 @@ const TEXT = {
     foot: "Works in Chrome or Edge.", iconsCredit: "Icons: Fukiai (MIT), Hügelton Instruments",
     nomidi: "This browser cannot do it. Open the page in Chrome or Edge.",
     denied: "MIDI (SysEx) access was not allowed.",
-    nodevice: "JIANT not found. Connect it by USB and press Connect again.", portsSeen: "MIDI ports seen:", portsNone: "no MIDI port at all: check the cable carries data and MENU > USB is CONSOLE",
+    nodevice: "No compatible FM-1 found. Connect it by USB and press Connect again.", portsSeen: "MIDI ports seen:", portsNone: "No MIDI port found. Check that the USB cable carries data.",
     connecting: "Connecting", reading: "Reading ", steploading: "Reading steps ",
-    ready: "Connected", disconnected: "Disconnected", lost: "JIANT was unplugged", instbusy: "The installer is writing in another tab: connect when it has finished.",
+    ready: "Connected", disconnected: "Disconnected", lost: "FM-1 was unplugged", instbusy: "The installer is writing in another tab: connect when it has finished.",
     noreply: "No reply from the device", error: "Error: ", busy: "Busy",
     applying: "Writing ", applied: "Loaded", badfile: "Cannot read the file: ",
     savedSlot: "Saved to slot ", loadedSlot: "Loaded slot ", emptySlot: "Empty slot: ",
@@ -2700,7 +2843,7 @@ const TEXT = {
     putDone: "Written to the device: slot ", storedSlot: "Stored on the device: slot ", erasedSlot: "Erased slot ",
     loadedUser: "Sound loaded (the sequence stays; its pattern is on the device under SEQ > PHRASES; hold SAVE to undo): ", reloaded: "The sound changed on the device: read again", readingBank: "Reading the slots",
     badEngine: "This firmware has no such engine: ", flashFail: "Write failed (rc {rc})",
-    installer: "JIANT installer",
+    installer: "Abrams installer",
     tabSeq: "Sequencer", tabTracks: "Tracks", tabSettings: "Settings",
     needDevice: "Connect the FM-1 to edit.",
     bankConnect: "Connect the FM-1 to see its user presets too.", bankNone: "This firmware has no user presets.",
@@ -2752,6 +2895,7 @@ function showTab(name) {
   if (location.hash !== "#" + name) history.replaceState(null, "", location.pathname + location.search + "#" + name);
   renderPanels();
   if (name === "tracks" && prev !== "tracks" && hasTracks() && dev.dump) op(readMixer);
+  if (name === "settings" && prev !== name && dev?.dump) refreshSettings(dev);
   if (name === "fm6" && prev !== "fm6" && dev && dev.dump && dev.info.fm6 && !fm6Listing) op(fm6Refresh);
 }
 function renderPanels() {
@@ -2838,7 +2982,7 @@ const EXPECT = { pcount: 91, gcount: 27, pe0: 83 };
 /* the same layout without the chord keys (P_COUNT 89, P_E0 81), the FM operator ENVs too (69, 61) or the matrix
    (firmware 1.0: 57, 49) */
 const knownLayout = (info) => [EXPECT.gcount, 32, 36, 37, 66, 67, 69, 71].includes(info.gcount) &&   /* (JIANT FUNB: 5, 9, then 10 more globals; 0.6.3: the SLICER's 29) */
-  [[120, 112], [99, 91], [91, 83], [89, 81], [69, 61], [57, 49]].some(([c, e]) => info.pcount === c && info.pe0 === e);
+  [[123, 115], [120, 112], [99, 91], [91, 83], [89, 81], [69, 61], [57, 49]].some(([c, e]) => info.pcount === c && info.pe0 === e);
 const P = { LEVEL: 0, SLEN: 29 };
 const LAYOUT = (pe0) => [
   { t: "ENV", pages: [["ENV", 0, [1, 2, 3, 4]], ["ENV DEST", 0, [5, 6, 7, 8]]] },
@@ -2852,10 +2996,11 @@ const LAYOUT = (pe0) => [
                                                     FELUCCA_FM4=1 firmware only: DIGITAL retired, its engine is "-") */
     ...[0, 1, 2, 3].map((k) => [`OP${k + 1}`, 0, [61 + 5 * k, 62 + 5 * k, 63 + 5 * k, 64 + 5 * k]]),
     ["OP LVL", 0, [65, 70, 75, 80]]] }] : []),
-  { t: "VOICE", pages: [["LEVEL", 0, [0]], ["VOICE", 0, [37, 38, 41, 42]]] },   /* (JIANT 0.4: no VOICE 2: PAN on MIXER, MUTE there and GLO) */
+  { t: "VOICE", pages: [["LEVEL", 0, [0]], ["VOICE", 0, pe0 === 115 ? [37, 38, 41, 42, 43, 44] : [37, 38, 41, 42]]] },
+  ...(pe0 === 115 ? [{ t: "FILTER", pages: [["FILTER", 0, [112, 113, 114]]] }] : []),
   { t: "FX", pages: [["FX", 0, [33, 34, 35, 36]], ["MASTER", 1, [21, 25, 26, 13]], ...(dev && dev.gdesc && dev.gdesc[17] && dev.gdesc[17].label === "DJ FILT" ? [["DJ FILTER", 1, [17]]] : []),   /* (0.9.1, as the device names it) */ ...(pe0 >= 112 ? [["DIST", 0, [33, 91, 92]]] : []), ...(dev && dev.info && dev.info.gcount >= 66 ? [["AUTO PAN", 0, [45, 46, 48, 47]], ["SLICER", 1, [37, 38, 39, 40]], ["SL BUS", 1, [41, 42, 43, 44]],
       ["SL BUS 2", 1, [45, 46, 47]], ["SL PITCH", 1, [48, 49]], ...[0, 1, 2, 3].map((k) => [`PITCH ${4 * k + 1}-${4 * k + 4}`, 1,
-      [50 + 4 * k, 51 + 4 * k, 52 + 4 * k, 53 + 4 * k]])] : [["SLICER", 0, [45, 46, 47, 48]]]),   /* (0.6.3: one, on a bus) */
+      [50 + 4 * k, 51 + 4 * k, 52 + 4 * k, 53 + 4 * k]]), ...(pe0 === 115 ? [["SL RES", 1, [69, 70]]] : [])] : [["SLICER", 0, [45, 46, 47, 48]]]),
     ["DLY", 1, [4, 5, 6, 7]], ...(pe0 >= 112 ? [["DLY 2", 1, [28, 34, 35, ...(dev && dev.info && dev.info.gcount >= 67 ? [66] : [])]],
     ...(dev && dev.info && dev.info.gcount >= 69 ? [["DLY 3", 1, [67, 68]]] : [])] : []), ["REVERB", 1, pe0 >= 112 ? [24, 8, 9, 31] : [24, 8, 9]],
     ...(pe0 >= 112 ? [["REVERB 2", 1, [29, 30, 32, 33]]] : []), ["CHORUS", 1, pe0 >= 112 ? [10, 11, 27] : [10, 11]]] },   /* G_RTYPE 24: ROOM SPRING SHIMR RESO CLOUD; MASTER: CLIP PNCH DUCK REL; (0.6.9) AUTOPAN: DPTH RATE SYNC WAVE, CHORUS: STER (27) */
@@ -2882,7 +3027,7 @@ function renderMidiPorts() {
   $("midiportcounts").textContent = `${t("midiInput")}: ${[...access.inputs.values()].filter(p=>p.state!=="disconnected").length} · ${t("midiOutput")}: ${[...access.outputs.values()].filter(p=>p.state!=="disconnected").length}`;
   for (const [id, ports] of [["midiinput",access.inputs],["midioutput",access.outputs]]) {
     const box=$(id), value=box.value;
-    box.replaceChildren(el("option",{value:"",text:"Auto (JIANT / FM1)"}), ...[...ports.values()].filter(p=>p.state!=="disconnected").map(p=>el("option",{value:p.id,text:p.name || p.id})));
+    box.replaceChildren(el("option",{value:"",text:"Auto (Abrams / FM-1)"}), ...[...ports.values()].filter(p=>p.state!=="disconnected").map(p=>el("option",{value:p.id,text:p.name || p.id})));
     if ([...box.options].some(o=>o.value===value)) box.value=value;
   }
 }
@@ -2960,6 +3105,7 @@ function disconnect(reasonKey = "disconnected") {
   renderLive();
   renderLib();
   renderBank();
+  renderDeviceMenu(null);
   renderPreferences(true);
   $("version").textContent = "";
   setLabel($("connect"), t("connect"));
@@ -3000,7 +3146,7 @@ async function load(d) {
   try {
     /* the first frame after opening the port can be lost: a few tries */
     d.info = d.info || parse[CMD.INFO](await sessionRequest(d, req.info(), { timeout: 800, retries: 3 }));
-    $("version").textContent = d.info.version;
+    $("version").textContent = editorVersion(d.info);
     const total = d.info.pcount + d.info.gcount;
     for (let i = 0; i < d.info.pcount; i++) { sayK("reading", `${i + 1}/${total}`); d.pdesc[i] = await getDescOrNull(0, i, d); }
     for (let i = 0; i < d.info.gcount; i++) { sayK("reading", `${d.info.pcount + i + 1}/${total}`); d.gdesc[i] = await getDescOrNull(1, i, d); }
@@ -3034,6 +3180,7 @@ async function load(d) {
       catch (e) { if (e.message === "closed") throw e; d.bank = null; }
     }
     await syncPreferences(d);
+    await syncKit(d);
     renderLive();
     renderLib();
     renderBank();
@@ -3088,7 +3235,11 @@ function renderTrackbar() {
     box.replaceChildren(...Array.from({ length: ntrk }, (_, i) => el("button", { type: "button", "data-i": i,
       onclick: () => selectTrack(i) }, String(i + 1))));
   }
-  for (const b of box.children) b.setAttribute("aria-pressed", +b.dataset.i === (dev.sel || 0) ? "true" : "false");
+  for (const b of box.children) {
+    const i = +b.dataset.i, off = i >= (dev.mix?.live ?? ntrk);
+    b.setAttribute("aria-pressed", i === (dev.sel || 0) ? "true" : "false");
+    b.textContent = `${i + 1}${off ? " · OFF" : ""}`;
+  }
 }
 function selectTrack(i) {
   if (!dev || !hasTracks() || i === dev.sel) return;
@@ -3104,7 +3255,7 @@ function renderSysinfo() {
   if (!dev || !dev.info) { box.replaceChildren(); return; }
   const i = dev.info;
   const rows = [
-    ["firmware", i.version], ["sync", t(dev.watch ? "live" : "polling")], ["enginesL", i.engines.join(", ")],
+    ["firmware", editorVersion(i)], ["sync", t(dev.watch ? "live" : "polling")], ["enginesL", i.engines.filter(n => n !== "-").join(", ")],
     ["tracksN", i.ntrk ? String(i.ntrk) : "1"], ["stepsN", String(i.nstep)],
     ["userBank", dev.bank ? String(dev.bank.total) : t("none")],
   ];
@@ -3363,6 +3514,7 @@ async function afterSoundChange(msg = "ready", d = dev) {
   refreshAll();
   await loadSteps(d);                                /* (a sound load keeps them; read anyway after a RELOAD) */
   if (hasTracks()) await readMixer(d);               /* the sound names and the selected strip */
+  await syncKit(d);
   await lyricRead(d);                                /* (0.8.5) a VOICE track's lyric */
   sayK(msg);
 }
@@ -3466,9 +3618,9 @@ $("backup-export").addEventListener("click", () => op(async () => {
   if (!(d?.info?.backupCaps & 1)) return;
   const { captureBackup } = await backupModule();
   assertSession(d);
-  const file = await captureBackup((r, o) => sessionRequest(d, r, o), d.info.version, backupProgress);
+  const file = await captureBackup((r, o) => sessionRequest(d, r, o), editorVersion(d.info), backupProgress);
   assertSession(d);
-  download(`JIANT-backup-${new Date().toISOString().slice(0, 10)}.json`, file);
+  download(`Abrams-backup-${new Date().toISOString().slice(0, 10)}.json`, file);
   sayK("backupDone");
 }));
 $("backup-import").addEventListener("click", () => { if (dev?.info?.backupCaps & 2) $("backup-file").click(); });
@@ -3489,9 +3641,43 @@ async function readMotion(d = dev) {
   assertSession(d);
   if (!d.info.motionMax) { $("motion-panel").hidden = true; return; }
   const selected = d.sel ?? 0;
-  const m = parse[CMD.MOTION](await sessionRequest(d, req.motion(selected)));
+  const m = parse[CMD.MOTION](await sessionRequest(d, req.motion(selected, d.info.locks ? 7 : 0)));
   if (m.rc || m.track !== selected) throw new Error("Invalid motion state");
   d.motion = m; renderMotion();
+  renderLockForm(d, selected);
+}
+async function writeMotion(d, track, op, arg) {
+  assertSession(d);
+  if (track !== (d.sel ?? 0)) return;
+  const r = parse[CMD.MOTION](await sessionRequest(d, req.motion(track, op, arg)));
+  if (r.rc) throw new Error("Automation or parameter lock edit refused");
+  await readMotion(d);
+}
+function renderLockForm(d, track) {
+  const box = $("motion-add");
+  box.hidden = !d.info.locks;
+  if (box.hidden) return;
+  const ds = d.pdesc.map((desc, i) => ({ desc, i })).filter(({desc, i}) => visible(desc) &&
+    (i <= 8 || i >= 13 && i <= 16 || i >= 33 && i <= 36 || [38, 39, 44, 92, 95, 113, 114].includes(i) ||
+    i >= 61 && i <= 90 || i >= 96 && i <= 111 || i >= d.info.pe0));
+  const sig = JSON.stringify([d.dump.engine, track, lang, ds.map(({desc, i}) => [desc.label, i, desc.min, desc.max])]);
+  if (box.dataset.lock === sig || !ds.length) return;
+  box.dataset.lock = sig;
+  const step = el("input", { type: "number", min: 1, max: d.info.nstep, value: 1, required: true, "aria-label": t("motionStep") });
+  const param = el("select", { "aria-label": t("motionParam") }, ...ds.map(({desc, i}) => el("option", {text:`${desc.label} (${i})`,value:i})));
+  const value = el("input", { type: "number", required: true, "aria-label": t("motionValue") });
+  const range = () => {
+    const i = Number(param.value), p = d.pdesc[i];
+    value.min = Math.max(-64, p.min); value.max = Math.min(127, p.max); value.value = d.dump.p[i];
+  };
+  range();
+  param.addEventListener("change", range);
+  box.replaceChildren(el("form", {class:"bar", onsubmit: ev => {
+    ev.preventDefault();
+    if (d !== dev) return;
+    op(() => writeMotion(d, track, 5, {step:+step.value - 1, param:+param.value, value:+value.value}));
+  }}, el("label", {}, t("motionStep"), step), param, value,
+  el("button", { type:"submit", text:lang === "ja" ? "パラメーターロックを追加" : "Set parameter lock" })));
 }
 function renderMotion() {
   const d = dev, m = d?.motion;
@@ -3504,31 +3690,27 @@ function renderMotion() {
   if (rows.contains(document.activeElement)) return;
   rows.replaceChildren(el("tr", {}, ...["motionStep", "motionParam", "motionValue"].map(k => el("th", {text:t(k)})), el("th")),
     ...m.events.map(e => {
-      const desc = e.param === 127 ? d.gdesc[17] : d.pdesc[e.param], label = desc?.label || `P${e.param}`;   /* (0.9.1: 127 the DJ FILTER's) */
+      const desc = e.param === 127 ? d.gdesc[17] : d.pdesc[e.param], label = (desc?.label || `P${e.param}`) + (e.lock ? " · LOCK" : "");
       const value = el("input", {type:"number",min:desc?.min ?? -8192,max:desc?.max ?? 8191,value:e.value,"aria-label":`${e.step + 1} ${label}`});
       value.addEventListener("change", () => op(async () => {
         assertSession(d);
-        const r = parse[CMD.MOTION](await sessionRequest(d, req.motion(m.track, 3, {...e,value:+value.value})));
-        if (r.rc) throw new Error("Automation edit refused"); d.motion = r; renderMotion();
+        await writeMotion(d, m.track, e.lock ? 5 : 3, {...e, value:+value.value});
       }));
       return el("tr", {}, el("td", {text:e.step + 1}), el("td", {text:label}), el("td", {}, value),
         el("td", {}, el("button", {text:t("remove"),onclick:() => op(async () => {
-          const r = parse[CMD.MOTION](await sessionRequest(d, req.motion(m.track, 4, e)));
-          if (r.rc) throw new Error("Automation edit refused"); d.motion = r; renderMotion();
+          await writeMotion(d, m.track, 4, e);
         })})));
     }));
 }
 $("motion-on").addEventListener("change", () => op(async () => {
   const d = dev, track = d?.sel ?? 0;
   if (!d?.info?.motionMax) return;
-  const r = parse[CMD.MOTION](await sessionRequest(d, req.motion(track, 1, {on:$("motion-on").checked})));
-  if (r.rc) throw new Error("Automation edit refused"); d.motion = r; renderMotion();
+  await writeMotion(d, track, 1, {on:$("motion-on").checked});
 }));
 $("motion-clear").addEventListener("click", () => op(async () => {
   const d = dev;
   if (!d?.info?.motionMax || !confirm(t("motionConfirm"))) return;
-  const r = parse[CMD.MOTION](await sessionRequest(d, req.motion(d.sel ?? 0, 2)));
-  if (r.rc) throw new Error("Automation edit refused"); d.motion = r; renderMotion();
+  await writeMotion(d, d.sel ?? 0, 2);
 }));
 setInterval(async () => {
   const d = dev;
@@ -3706,7 +3888,8 @@ async function readMixer(d = dev) {
     if (mixTouched("pan", i)) x.pan = o.pan;
   });
   d.mix = m;
-  if (m.sel !== d.sel && !panning) { d.sel = m.sel; needReload = true; }   /* selected on the device, push missed */
+  if (m.sel !== d.sel && !panning) { d.sel = m.sel; needReload = true; }
+  renderTrackbar();
   renderMixer();
 }
 
@@ -3779,7 +3962,7 @@ function updateStrip(i) {
   c.strip.classList.toggle("sel", sel);
   c.num.setAttribute("aria-pressed", sel ? "true" : "false");
   const nm = trackName(x);
-  c.snd.textContent = nm;
+  c.snd.textContent = i >= (dev.mix.live ?? dev.mix.ntrk) ? `${nm} · OFF` : nm;
   c.snd.title = nm;
   if (!mixTouched("lv", i)) c.fader.value = String(x.level);
   const [lt, lu] = fmtValue(c.lvDesc, x.level);
@@ -3986,6 +4169,7 @@ setInterval(async () => {
     d.dump = dump;
     if (engineChanged) await rereadEngineDesc();
     if (hasTracks()) await readMixer();             /* the strips (other tracks push nothing) */
+    if (tab === "sound" && !$("kit-trims").contains(document.activeElement)) await syncKit(d);
     if (soundChanged) { updateBrowser(); await loadSteps(); sayK("ready"); return; }
     if (dump.p[pSlen()] !== oldLen) { $("steptables").dataset.len = ""; renderSteps(); }
     if (d.watch) return;                            /* steps come as STEP_CHANGED */
@@ -4003,7 +4187,93 @@ setInterval(async () => {
 }, 400);
 
 /* ------------------------------------------------ device preferences --- */
+async function syncKit(d) {
+  const box = $("kit-trims"), engine = d.info.engines[d.dump.engine], track = d.sel ?? 0;
+  if (!d.info.kitTrims || !isAbramsKit(engine)) { box.hidden = true; box.dataset.kit = ""; return; }
+  const rq = (r, o) => sessionRequest(d, r, o);
+  const values = await deviceKit(rq, track);
+  const sig = JSON.stringify([track, engine, lang, values]);
+  if (box.dataset.kit !== sig) {
+    box.dataset.kit = sig;
+    const labels = ["Tune (50¢)", "Decay (4 steps)", "Tone (4 steps)"];
+    const table = el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: lang === "ja" ? "ドラム" : "Drum" }),
+      ...labels.map(text => el("th", { text })))));
+    const body = el("tbody");
+    for (let lane = 0; lane < LANES.length; lane++) {
+      const row = el("tr", {}, el("th", { text: LANES[lane], scope: "row" }));
+      labels.forEach((label, k) => {
+        const idx = 3 * lane + k, input = el("input", { type: "number", min: -31, max: 31, step: 1, value: values[idx],
+          "aria-label": `${LANES[lane]} ${label}` });
+        input.addEventListener("change", async () => {
+          const val = Number(input.value);
+          if (!input.validity.valid || input.value === "") { input.value = values[idx]; return; }
+          while (busy && d === dev) await sleep(20);
+          if (d !== dev || track !== d.sel || engine !== d.info.engines[d.dump.engine]) {
+            input.value = values[idx]; return;
+          }
+          op(async () => {
+            try {
+              const next = await deviceKit(rq, track);
+              next[idx] = val;
+              await deviceKit(rq, track, next);
+              await syncKit(d);
+            } catch (e) { input.value = values[idx]; throw e; }
+          });
+        });
+        row.append(el("td", {}, input));
+      });
+      body.append(row);
+    }
+    table.append(body);
+    box.replaceChildren(el("h2", { text: `${engine} · ${lang === "ja" ? "ドラム調整" : "Drum trims"}` }), table);
+  }
+  box.hidden = false;
+}
+
+function renderDeviceMenu(d) {
+  const box = $("device-menu"), rows = d?.menu ?? [];
+  box.hidden = !rows.length;
+  const sig = JSON.stringify(rows);
+  if (box.dataset.values === sig) return;
+  box.dataset.values = sig;
+  const groups = new Map();
+  for (const row of [...rows].sort((a, b) => a.tab - b.tab)) {
+    const title = row.tabName || "Device settings";
+    if (!groups.has(title)) groups.set(title, el("div", { class: "group" }, el("h2", { text: title })));
+    const input = row.names ? el("select", {}, ...row.names.map((text, i) => el("option", { value: row.min + i, text }))) :
+      el("input", { type: "number", min: row.min, max: row.max, step: 1 });
+    input.value = row.value;
+    input.addEventListener("change", async () => {
+      if (!input.validity.valid || input.value === "") { input.value = row.value; return; }
+      const value = Number(input.value);
+      while (busy && d === dev) await sleep(20);
+      if (d !== dev) return;
+      op(async () => {
+        try {
+          const result = parse[CMD.MENU_SET](await sessionRequest(d, req.menuSet(row.id, value), FLASH_OPT));
+          if ([0, 3, 4].includes(result.rc)) d.menu.find(item => item.id === row.id).value = result.value;
+          renderDeviceMenu(d);
+          if (input.isConnected) input.value = row.value;
+          if (row.id === 18 && hasTracks()) await readMixer(d);
+          preferenceResult(result.rc);
+        } catch (e) { input.value = row.value; throw e; }
+      });
+    });
+    groups.get(title).append(el("label", { class: "bar" }, el("span", { text: row.name }), input,
+      ...(row.unit ? [el("span", { text: row.unit })] : [])));
+  }
+  box.replaceChildren(...groups.values());
+}
+async function refreshSettings(d) {
+  while (busy && d === dev && tab === "settings") await sleep(20);
+  if (d === dev && tab === "settings") await op(() => syncPreferences(d));
+}
 async function syncPreferences(d) {
+  if (d?.info.menuCount && (!d.menu || tab === "settings")) {
+    const rows = await readDeviceMenu((r, o) => sessionRequest(d, r, o), d.info);
+    if (JSON.stringify(rows) !== JSON.stringify(d.menu)) d.menu = rows;
+  }
+  renderDeviceMenu(d);
   if (!d || !d.info || !d.info.uiCaps) { renderPreferences(); return; }
   const preferences = await readDevicePreferences((r, o) => sessionRequest(d, r, o), d.info, d.names, d.preferences);
   if (dev !== d) return;
@@ -4040,7 +4310,7 @@ async function changeFavorite(row) {
 }
 function renderPreferences(force = false) {
   const d = dev, p = d && d.preferences;
-  $("device-display").hidden = !p || !(p.state.caps & 7);
+  $("device-display").hidden = !p || !(p.state.caps & 7) || (!!d.menu?.some(row => row.id === 0) && !(p.state.caps & 6));
   $("device-presets").hidden = !p || !(p.state.caps & 8);
   if (!p) { renderPreferences.sig = null; return; }
   const sig = JSON.stringify([p.state, p.palettes, lang, d.dump && d.dump.engine]);
@@ -4053,7 +4323,7 @@ function renderPreferences(force = false) {
   ];
   const controls = [];
   for (const [id, key, options, value] of defs) {
-    if (!(p.state.caps & (1 << id))) continue;
+    if (!(p.state.caps & (1 << id)) || (id === 0 && d.menu?.some(row => row.id === 0))) continue;
     const select = el("select", { "aria-label": t(key) });
     select.replaceChildren(...options.map((text, i) => el("option", { value: i, text })));
     select.value = value;
@@ -4088,13 +4358,18 @@ setInterval(() => {
 
 /* ------------------------------------------------------------ files --- */
 $("savefile").addEventListener("click", () => {
-  if (!dev) return;
-  const engine = dev.dump.engine, preset = dev.dump.preset;
-  const data = { format: "felucca-patch", version: 1, firmware: dev.info.version,
-    engineName: dev.info.engines[engine], presetName: (dev.names[engine] || [])[preset],
-    engine, preset, p: dev.dump.p.slice(), g: dev.dump.g.slice(),
-    steps: dev.steps.map((s) => ({ n: s.n, notes: s.notes.slice(), time: s.time, flags: s.flags, vel: s.vel })) };
-  download(`felucca-${fileSlug(data.engineName || "patch")}-${fileSlug(data.presetName || preset)}.json`, data);
+  const d = dev;
+  if (!d || busy) return;
+  op(async () => {
+    const engine = d.dump.engine, preset = d.dump.preset;
+    const data = { format: "felucca-patch", version: 1, firmware: editorVersion(d.info),
+      engineName: d.info.engines[engine], presetName: (d.names[engine] || [])[preset],
+      engine, preset, p: d.dump.p.slice(), g: d.dump.g.slice(), paramLabels: d.keys, pE0: d.info.pe0,
+      steps: d.steps.map(s => ({ ...s, notes: s.notes.slice() })) };
+    if (d.info.kitTrims && isAbramsKit(data.engineName))
+      data.kitTrims = await deviceKit((r, o) => sessionRequest(d, r, o), d.sel ?? 0);
+    download(`abrams-${fileSlug(data.engineName || "patch")}-${fileSlug(data.presetName || preset)}.json`, data);
+  });
 });
 $("loadfile").addEventListener("click", () => { $("file").value = ""; $("file").click(); });
 $("file").addEventListener("change", async () => {
@@ -4106,7 +4381,11 @@ $("file").addEventListener("change", async () => {
     data = JSON.parse(await f.text());
     assertSession(session);
     if (!Number.isInteger(data.engine) || !Number.isInteger(data.preset) || !Array.isArray(data.p)) throw new Error("engine / preset / p");
+    const named = data.engineName && dev.info.engines.indexOf(engineName(data.engineName));
+    if (Number.isInteger(named) && named >= 0) data.engine = named;
     if (data.engine < 0 || data.engine >= dev.info.nengines) throw new Error("engine " + data.engine);
+    if (data.kitTrims != null && (!kitValid(data.kitTrims) || !dev.info.kitTrims || !isAbramsKit(dev.info.engines[data.engine])))
+      throw new Error("Unsupported or invalid drum trims");
   } catch (e) { if (e.message !== "closed") sayK("badfile", e.message); return; }
   const releaseBusy = beginBusy();
   try {
@@ -4114,26 +4393,31 @@ $("file").addEventListener("change", async () => {
     await rq(req.preset(data.engine, data.preset));
     dev.dump = await getDump();
     await rereadEngineDesc();
-    const n = Math.min(data.p.length, dev.info.pcount);
+    const values = remapParams(data.p, data.paramLabels, session.keys, session.info.pe0);
+    const n = Math.min(values.length, session.info.pcount);
     for (let i = 0; i < n; i++) {
       const d = dev.pdesc[i];
-      if (!visible(d) || !Number.isFinite(data.p[i])) continue;
+      if (!visible(d) || !Number.isFinite(values[i])) continue;
       if (i % 8 === 0) sayK("applying", `${i}/${n}`);
-      await rq(req.set(0, i, data.p[i]));
+      await rq(req.set(0, i, values[i]));
     }
+    if (data.kitTrims) await deviceKit(rq, dev.sel ?? 0, data.kitTrims);
     if (Array.isArray(data.steps)) {
       const m = Math.min(data.steps.length, dev.info.nstep);
       for (let i = 0; i < m; i++) {
         const s = data.steps[i] || {};
         if (i % 8 === 0) sayK("applying", `steps ${i}/${m}`);
         dev.steps[i] = parse[CMD.STEP_SET](await rq(req.stepSet(i, {
-          n: s.n | 0, notes: Array.isArray(s.notes) ? s.notes : [0, 0, 0, 0], time: s.time ?? 2, flags: s.flags | 0, vel: s.vel | 0 })));
+          n: s.n | 0, notes: Array.isArray(s.notes) ? s.notes : [0, 0, 0, 0], time: s.time ?? 2, flags: s.flags | 0, vel: s.vel | 0,
+          hit: s.hit, acc: s.acc, chance: session.info.chance ? s.chance : null,
+          ratchet: session.info.ratchet ? s.ratchet : null, lanes: session.info.laneModes ? s.lanes : null })));
       }
     }
     dev.dump = await getDump();
     updateBrowser();
     $("steptables").dataset.len = "";
     refreshAll();
+    await syncKit(session);
     sayK("applied");
   } catch (err) { report(err); } finally { releaseBusy(); }
 });
@@ -4220,11 +4504,11 @@ async function libAdopt(d) {
   const relayout = (libMeta.keys && !sameKeys(libMeta.keys, keys)) || (libMeta.engines && !sameKeys(libMeta.engines, engines));
   const noFm4 = (engines || [])[1] === "-";
   for (const p of lib) {
-    const name = p.engineName || (libMeta.engines || [])[p.engine];
+    const name = engineName(p.engineName || (libMeta.engines || [])[p.engine]);
     const digital = noFm4 && !p.fm6 && (name === "DIGITAL" || ((!name || name === "-") && p.engine === 1));
     const pe0 = () => (keys && p.p.length === keys.length ? d.info.pe0 : p.p.length - 8);   /* (E1..E8: the last 8) */
     const perc = !digital && !!fromPerc({ ...p, engineName: name }, engines, p.p.length - 8);
-    if (!relayout && !digital && !perc) continue;
+    if (!relayout && !digital && !perc && name === p.engineName) continue;
     if (relayout) p.p = remapParams(p.p, libMeta.keys, keys);
     const pt = digital ? fromDigital(p, engines, pe0()) : perc ? fromPerc({ ...p, engineName: name }, engines, pe0()) : null;
     if (pt) Object.assign(p, cleanPatch(pt));
@@ -4470,9 +4754,9 @@ const fileSlug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").repl
 const today = () => new Date().toISOString().slice(0, 10);
 $("libexp1").addEventListener("click", () => {
   const p = lib.find((x) => x.id === libSel);
-  if (p) download(`felucca-patch-${fileSlug(p.name)}.json`, libraryFile("patch", [p], libCtx()));
+  if (p) download(`abrams-patch-${fileSlug(p.name)}.json`, libraryFile("patch", [p], libCtx()));
 });
-$("libexport").addEventListener("click", () => download(`felucca-library-${today()}.json`, libraryFile("library", lib, libCtx())));
+$("libexport").addEventListener("click", () => download(`abrams-library-${today()}.json`, libraryFile("library", lib, libCtx())));
 $("libimport").addEventListener("click", () => { $("libfile").value = ""; $("libfile").click(); });
 $("libfile").addEventListener("change", async () => {
   let n = 0, skipped = 0;
@@ -4526,7 +4810,7 @@ function bankGet(slot) {
     const u = await bank.get(rqf, dev.info, slot);
     if (!u.used) { sayK("emptySlot", slotName(slot)); return; }
     const pt = { name: u.name, engine: u.engine, engineName: dev.info.engines[u.engine], p: u.p, pattern: u.pattern, grid: u.grid, tags: ["device"],
-      fm6: u.fm6 };
+      fm6: u.fm6, kitTrims: u.kitTrims };
     await libAdd([reservedFm4(dev.info.engines, u.engine) ? fromDigital(pt, dev.info.engines, dev.info.pe0) : pt]);
     sayK("copiedLib", u.name);
   });
@@ -4554,10 +4838,10 @@ $("bkexport").addEventListener("click", () => libOp(async (d, rqf) => {
     if (!x.used) continue;
     sayK("readingBank", ` ${slotName(x.slot)}`);
     const u = await bank.get(rqf, dev.info, x.slot);
-    if (u.used) out.push({ name: u.name, engine: u.engine, p: u.p, pattern: u.pattern, grid: u.grid, slot: x.slot, fm6: u.fm6,
+    if (u.used) out.push({ name: u.name, engine: u.engine, p: u.p, pattern: u.pattern, grid: u.grid, slot: x.slot, fm6: u.fm6, kitTrims: u.kitTrims,
       engineName: reservedFm4(dev.info.engines, u.engine) ? "DIGITAL" : dev.info.engines[u.engine] });   /* (DIGITAL's values) */
   }
-  download(`felucca-bank-${today()}.json`, libraryFile("bank", out, libCtx()));
+  download(`abrams-bank-${today()}.json`, libraryFile("bank", out, libCtx()));
   sayK("ready");
 }));
 

@@ -1,4 +1,4 @@
-# Felucca editor protocol (SysEx over USB-MIDI)
+# Abrams editor protocol (SysEx over USB-MIDI)
 
 The firmware side is `firmware/src/editor.c`. Commands 1-10, track selection, dumps, step reads
 and parameter writes (27, 29, 30, 31) were checked on hardware. `tests/editor_test.c` also exercises the real C
@@ -1140,3 +1140,27 @@ through the device's dictionary (~2100 words; a word it lacks by rough letter ru
 into plain ones (stress is not marked in singing) and ñ into "ny" before sending. A set takes effect at once (RAM: no
 flash write, also while playing): the track's lyric starts over at its next note. Saved with the project (FUNC's
 `L` `Y` block per track that has one; a project without it loads with none) and in the backup's runtime object (id 0).
+
+## Abrams drum trims and live track count
+
+INFO advertises `41 01 01` for kit trims and `54 01 01` for the live
+track count. Both precede the final LYRIC tag. The TRACK reply appends a
+live count (4 or 6) after the six existing track records. A disabled
+track is still selectable and editable; the live count controls playback.
+
+| Command | Request args | Reply args |
+| --- | --- | --- |
+| 78 AB_KIT | track (read), or track followed by 24 trim bytes (write) | track, rc, then 24 trim bytes on success |
+
+The 24 bytes are eight drum lanes in sequencer order, each containing tune,
+decay, then tone. Encode a signed trim in `−31…31` as `trim + 31`. A tune
+unit is 50 cents; decay and tone units offset the corresponding kit control
+by four before clamping. Reads on non-kit engines return neutral values;
+invalid tracks, non-kit writes and invalid payloads return `rc=1` without
+changing any trim. A write changes RAM; project and user preset saves
+persist the trims using the existing storage layout.
+
+On DR-808 and DR-909, UP_GET appends `41` and the 24 trim bytes after its
+kind byte and, for kind 1, its 16 drum-grid high-bit bytes. UP_PUT accepts
+the same extension at that location. A legacy write without trims still
+works and stores neutral trims.

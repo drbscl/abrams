@@ -97,6 +97,23 @@ static void up_ab_unpack(const up_rec_t *r, ab_kit_t *kit)
             bits >>= 6; n -= 6;
         }
 }
+
+#define AB_KIT_TAG 0x41u
+#define AB_KIT_WIRE_BYTES (NLANE * AB_DRUM_N)
+#define AB_KIT_WIRE_BIAS 31
+_Static_assert(AB_KIT_WIRE_BYTES == 24u, "Abrams kit wire layout");
+
+/* Decode the editor's lane-major tune, decay, tone bytes into a staged kit. */
+static int ab_kit_wire_read(ab_kit_t *kit, const uint8_t *p)
+{
+    for (uint32_t l = 0; l < NLANE; l++)
+        for (uint32_t k = 0; k < AB_DRUM_N; k++, p++) {
+            if (*p > 2u * AB_KIT_WIRE_BIAS)
+                return 0;
+            kit->delta[l][k] = (int8_t)((int32_t)*p - AB_KIT_WIRE_BIAS);
+        }
+    return 1;
+}
 static up_bank_t up_bank[UP_SLOTS / UP_PER_BANK] __attribute__((section(".pool")));   /* (0.9.0: the pool, was .bss: main
                                                    * loop only, 6 KiB of the RAM region back) */
 
@@ -226,12 +243,15 @@ static int up_pat_empty(const up_rec_t *r)
     return 1;
 }
 
-/* UP_PUT arguments: slot, engine, name, P_COUNT x v14, 16 x (note, flags) [, kind, 16 x hi] -> *r (values not
- * yet clamped); 0 ok, 1 bad arguments. *slot gets the slot byte when there is one. kind 1 (and its 16 bytes):
- * a drum grid, the pairs the low 7 bits of each step's hits and accents, hi bit 0 / 1 their bit 7 (lane 8) */
+/* UP_PUT arguments: slot, engine, name, P_COUNT x v14, 16 x (note, flags)
+ * [, kind [, 16 x hi] [, AB_KIT_TAG, AB_KIT_WIRE_BYTES x trim]] -> *r (values not yet clamped).
+ * Kind 1 makes the pairs the low 7 bits of each step's hits and accents, hi bit 0 / 1 their lane 8.
+ * Returns 0 ok, 1 bad arguments. *slot gets the slot byte when there is one. */
 static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
 {
     uint32_t i, n, k, end;
+    uint32_t grid = 0, trim_at = 0;
+    ab_kit_t kit;
     if (na < 3u)
         return 1;
     *slot = a[0];
@@ -239,9 +259,20 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
         ;
     k = 3u + n;                                  /* after the name's 0 */
     end = k + 2u * P_COUNT + 32u;
-    if (a[0] >= UP_SLOTS || a[1] >= NENGINES || 2u + n >= na || !up_name_ok(a + 2, n) ||
-        (na != end && (na != end + 17u || a[end] > 1u)))
+    if (a[0] >= UP_SLOTS || a[1] >= NENGINES || 2u + n >= na || !up_name_ok(a + 2, n) || na < end)
         return 1;
+    if (na > end) {
+        if (a[end] > 1u)
+            return 1;
+        grid = a[end];
+        /* Legacy kind 0 had 16 ignored highs. A trim marker there starts the new tail. */
+        if (na != end + 17u || (!grid && a[end + 1u] == AB_KIT_TAG)) {
+            trim_at = end + 1u + (grid ? 16u : 0u);
+            if (na != trim_at + 1u + AB_KIT_WIRE_BYTES || a[trim_at] != AB_KIT_TAG ||
+                !ab_kit_engine(a[1]) || !ab_kit_wire_read(&kit, a + trim_at + 1u))
+                return 1;
+        }
+    }
     up_rec_t staged, *target = r;
     r = &staged;
     memset(r, 0, sizeof *r);
@@ -250,6 +281,8 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
     r->engine = a[1];
     r->np = P_COUNT;
     r->packed[UP_FM_AT] = UP_V04_MARK;
+    if (trim_at)
+        up_ab_pack(r, &kit);
     for (i = 0; i < n; i++)
         r->name[i] = (char)a[2 + i];
     for (i = 0; i < P_COUNT; i++, k += 2u)
@@ -258,7 +291,7 @@ static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_t *slot)
             if (value < -64 || value > 127) return 1;
             up_set_value(r, i, (int16_t)value);
         }
-    if (na >= k + 33u + 16u && a[k + 32u] == 1u) {    /* a drum grid */
+    if (grid) {
         r->ver = UP_VER_GRID;
         for (i = 0; i < 16u; i++) {
             uint32_t hi = a[k + 33u + i];
