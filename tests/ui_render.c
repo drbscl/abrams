@@ -1777,18 +1777,25 @@ static void draw(int s)
         return;
     }
     if (s == S_SPLASH) {
-        uint32_t x, y, ink = 0, outside = 0;
+        uint32_t x, y, logo = 0, version = 0, outside = 0, right = 0, version_right = 0;
+        uint32_t soft = 0;
         draw_splash();
         for (y = 0; y < 240u; y++)
-            for (x = 0; x < 240u; x++)
-                if (host_screen[y * 240u + x] != host_screen[0]) {
-                    if (x >= 15u && x < 225u && y >= 100u && y < 140u)
-                        ink++;
-                    else
-                        outside++;
-                }
-        if (ink < 2400u || outside) {
-            if (rep) fprintf(rep, "FIND %-26s splash ink %u px, outside wordmark %u px\n", cur_name, ink, outside);
+            for (x = 0; x < 240u; x++) {
+                uint16_t p = host_screen[y * 240u + x];
+                if (p == host_screen[0]) continue;
+                if (x >= 15u && x < 225u && y >= 96u && y < 131u) {
+                    logo++;
+                    soft += p != swap16(T_TEXT);
+                    if (x > right) right = x;
+                } else if (x >= 15u && x < 225u && y >= 139u && y < 157u) {
+                    version++;
+                    if (x > version_right) version_right = x;
+                } else outside++;
+            }
+        if (logo < 2400u || soft < 100u || !version || version_right > right + 1u || right > version_right + 1u || outside) {
+            if (rep) fprintf(rep, "FIND %-26s splash: logo %u, shaded %u, version %u, outside %u, right %u/%u\n",
+                             cur_name, logo, soft, version, outside, right, version_right);
             nfind++;
         }
         return;

@@ -23,8 +23,9 @@ release history of upstream JIANT FM by Juan Jiant.
   The legacy thermal palette is now labelled `THERMAL`; saved palette IDs are unchanged.
 - HOME's **TRACKS** tab shows each track's instrument, level meter and mute/clip
   status; **CONTROL** shows the selected sound and macro routes. **GEN** is unchanged.
-  Boot shows a static, slanted `ABRAMS` bitmap wordmark, without an
-  LED sweep. The emulator and About use Abrams branding; source credits remain available.
+  Boot shows a static, anti-aliased, slanted `ABRAMS` wordmark with the
+  firmware version below its right edge. The emulator and About use Abrams
+  branding; source credits remain available.
   FM6 shows an algorithm diagram with operator meters and a live envelope cursor.
 - Preset headers use the track number and a short engine label, e.g. `1. 303 SQUELCH`.
 - The DR-808, DR-909, BL-303, J106, and PR5 editors use original

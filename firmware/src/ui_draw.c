@@ -1810,32 +1810,76 @@ static void draw_columns(void)
 }
 
 
-/* Original bitmap letters: wide, beveled and slanted like a '90s synth panel. */
+/* Redrawn from the original seven-row initials: block strokes, clipped corners,
+ * and a continuous italic shear. Four subscanlines give each RGB565 pixel coverage. */
 #define SPL_HOLD 400u
+enum { SPL_HEIGHT = 35, SPL_ADV = 33, SPL_SHEAR = 12, SPL_CELL = 28 + SPL_SHEAR };
+static void splash_letter(uint32_t x0, const int8_t (*points)[2], uint32_t n, const uint16_t *ink)
+{
+    for (uint32_t y = 0; y < SPL_HEIGHT; y++) {
+        uint8_t cover[SPL_CELL] = {0};
+        for (int32_t sy = (int32_t)y * 16 + 2; sy < (int32_t)y * 16 + 16; sy += 4) {
+            int16_t cuts[8];
+            uint32_t count = 0;
+            int32_t shear = (16 * SPL_HEIGHT - sy) * SPL_SHEAR / SPL_HEIGHT;
+            /* Each closed contour repeats its first point; {-1,0} separates counters. */
+            for (uint32_t i = 1; i < n; i++) {
+                int32_t ya = points[i-1][1] * 16, yb = points[i][1] * 16;
+                int32_t xa = points[i-1][0], xb = points[i][0];
+                if (xa < 0 || xb < 0 || ((sy < ya) == (sy < yb)))
+                    continue;
+                int32_t x = xa * 16 + (sy - ya) * (xb - xa) * 16 / (yb - ya) + shear;
+                uint32_t j = count++;
+                while (j && cuts[j-1] > x) { cuts[j] = cuts[j-1]; j--; }
+                cuts[j] = (int16_t)x;
+            }
+            for (uint32_t j = 0; j + 1u < count; j += 2u) {
+                int32_t left = cuts[j], right = cuts[j+1];
+                while (left < right) {
+                    int32_t px = left / 16, end = (px + 1) * 16;
+                    if (end > right) end = right;
+                    cover[px] += (uint8_t)(end - left);
+                    left = end;
+                }
+            }
+        }
+        for (uint32_t x = 0; x < SPL_CELL; x++)
+            if (cover[x]) cv_px[y * 240u + x0 + x] = ink[(cover[x] * 15u + 32u) / 64u];
+    }
+}
+
 static void draw_splash(void)
 {
-    static const uint8_t word[][7] = {
-        {0x3e, 0x63, 0x63, 0x7f, 0x63, 0x63, 0x63},   /* A */
-        {0x7e, 0x63, 0x63, 0x7e, 0x63, 0x63, 0x7e},   /* B */
-        {0x7e, 0x63, 0x63, 0x7e, 0x6c, 0x66, 0x63},   /* R */
-        {0x3e, 0x63, 0x63, 0x7f, 0x63, 0x63, 0x63},   /* A */
-        {0x63, 0x77, 0x7f, 0x6b, 0x63, 0x63, 0x63},   /* M */
-        {0x3f, 0x60, 0x60, 0x3e, 0x03, 0x03, 0x7e},   /* S */
+    static const int8_t a[][2] = {
+        {0,5},{5,0},{23,0},{28,5},{28,35},{20,35},{20,21},{8,21},{8,35},{0,35},{0,5},
+        {-1,0},{8,14},{8,9},{10,7},{18,7},{20,9},{20,14},{8,14}
+    }, b[][2] = {
+        {0,0},{23,0},{28,5},{28,13},{24,17},{28,21},{28,30},{23,35},{0,35},{0,0},
+        {-1,0},{8,7},{18,7},{20,9},{20,12},{18,14},{8,14},{8,7},
+        {-1,0},{8,21},{18,21},{20,23},{20,26},{18,28},{8,28},{8,21}
+    }, r[][2] = {
+        {0,0},{23,0},{28,5},{28,15},{23,20},{19,20},{28,35},{19,35},{11,21},{8,21},{8,35},{0,35},{0,0},
+        {-1,0},{8,7},{18,7},{20,9},{20,12},{18,14},{8,14},{8,7}
+    }, m[][2] = {
+        {0,0},{7,0},{14,12},{21,0},{28,0},{28,35},{20,35},{20,14},{14,25},{8,14},{8,35},{0,35},{0,0}
+    }, s[][2] = {
+        {5,0},{28,0},{28,7},{10,7},{8,9},{8,12},{10,14},{23,14},{28,19},{28,30},
+        {23,35},{0,35},{0,28},{18,28},{20,26},{20,23},{18,21},{5,21},{0,16},{0,5},{5,0}
     };
-    enum { SX = 4, SY = 5, ADV = 33, HEIGHT = 7 * SY, WIDTH = 5 * ADV + 7 * SX + 12 };
-    uint32_t row, i, col;
+    enum { X = (240 - 5 * SPL_ADV - SPL_CELL) / 2, RIGHT = X + 5 * SPL_ADV + SPL_CELL, Y = 96 };
+    int32_t bounds[4];
     lcd_fill(0, 0, 240, 240, T_BG);
-    cv_begin(240, HEIGHT, T_BG);
-    for (row = 0; row < 7u; row++) {
-        for (i = 0; i < NELEM(word); i++) {
-            uint32_t bits = word[i][row];
-            int32_t x = (240 - WIDTH) / 2 + (int32_t)i * ADV + 12 - (int32_t)row * 2;
-            for (col = 0; col < 7u; col++)
-                if (bits & (0x40u >> col))
-                    cv_rect(x + (int32_t)col * SX, (int32_t)row * SY, SX, SY, T_TEXT);
-        }
-    }
-    cv_blit(0, (240 - HEIGHT) / 2);
+    cv_begin(240, SPL_HEIGHT + 8 + AF_S.h, T_BG);
+    const uint16_t *ink = ramp(T_TEXT, T_BG);
+    splash_letter(X, a, NELEM(a), ink);
+    splash_letter(X + SPL_ADV, b, NELEM(b), ink);
+    splash_letter(X + 2 * SPL_ADV, r, NELEM(r), ink);
+    splash_letter(X + 3 * SPL_ADV, a, NELEM(a), ink);
+    splash_letter(X + 4 * SPL_ADV, m, NELEM(m), ink);
+    splash_letter(X + 5 * SPL_ADV, s, NELEM(s), ink);
+    text_ink(&AF_S, FELUCCA_VERSION, bounds);
+    cv_text(RIGHT - bounds[2], SPL_HEIGHT + 8, &AF_S, FELUCCA_VERSION, T_TEXT);
+    cv_blit(0, Y);
     lcd_sync();
 }
 
