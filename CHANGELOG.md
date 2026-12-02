@@ -13,6 +13,8 @@ release history of upstream JIANT FM by Juan Jiant.
 - The installer warns that a blank screen is normal during writing and that
   the FM-1 must stay powered and connected until it restarts and the installer
   reports completion.
+- The installer keeps upstream branding in the credits and leaves legacy
+  firmware detection and recovery unchanged.
 - The Android USB diagnostic is now **Abrams Probe**. New recordings go to
   `Downloads/Abrams`; old recordings and the application ID are unchanged.
   It recognizes both Abrams and JIANT devices, and the old APK URL remains

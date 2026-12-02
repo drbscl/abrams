@@ -94,10 +94,9 @@
   </div>
   <p class="small" id="channel"></p>
   <p><a href="../editor/" style="color:inherit" data-t="editor"></a></p>
-  <p>Upstream JIANT manual:
-    <a href="https://github.com/juanjiant-bit/JIANT/blob/main/docs/MANUAL.md" target="_blank" rel="noopener" style="color:inherit">English</a> ·
-    <a href="https://github.com/juanjiant-bit/JIANT/blob/main/docs/MANUAL.es.md" target="_blank" rel="noopener" style="color:inherit">Español</a></p>
-  <p class="small">Abrams is based on <a href="https://github.com/juanjiant-bit/JIANT">JIANT</a> by Juan Ignacio Antonucci.</p>
+  <p class="small">Abrams is based on <a href="https://github.com/juanjiant-bit/JIANT">JIANT</a> by Juan Ignacio Antonucci.
+    Upstream manual: <a href="https://github.com/juanjiant-bit/JIANT/blob/main/docs/MANUAL.md" target="_blank" rel="noopener">English</a> ·
+    <a href="https://github.com/juanjiant-bit/JIANT/blob/main/docs/MANUAL.es.md" target="_blank" rel="noopener">Español</a>.</p>
   <section id="engine-credits" class="small" aria-label="Engine references">
     <p>Abrams’ original instrument models used these projects as behavioral references:</p>
     <ul>
@@ -127,7 +126,7 @@ const TEXT = {
     firstTitle: "他のカスタムファームウェアから入れる場合は、先に公式V15へ戻してください",
     darkText: "インストール後に画面が暗い・何も表示されず、PC が FM-1 を認識しない場合：電源を切らずに、USB データケーブルで PC に直接つなぎ、デバイス一覧に WL80UBOOT (4C4A:8057) があるか確認してください。あれば同じボタンでもう一度インストールできます。何も見えない場合は COPY REPORT と、以前のファームウェア・インストールしたバージョンを添えて連絡してください。",
     firstStock: "先に公式ファームウェアへ戻す",
-    firstOk: "書き込み前にファームウェアを確認します。対象は公式 V16・V15、Abrams、対応する旧 JIANT です。",
+    firstOk: "書き込み前に、インストール済みのファームウェアを確認します。",
     checking: "FM-1 のファームウェアを確認中…",
     oldstock: "この FM-1 には古い公式ファームウェアが入っています。書き込みませんでした。下のボタンで先に公式V15に更新してから（公式ファームウェアではバックアップは不要です）、もう一度インストールしてください。検出: ",
     officialConfirm: "この FM-1 は公式ファームウェアです。公式V15に更新します（このページでは公式ファームウェアの曲はバックアップできません）。続けますか？",
@@ -171,14 +170,14 @@ const TEXT = {
     samples: "Abrams has no user samples. Installing it removes Felucca’s user samples (USR1–3). Keep your original WAV files.",
     install: "Install",
     firstTitle: "Coming from another custom firmware? Return to official first",
-    firstText: "Installing Abrams directly over another custom firmware can leave the FM-1 unable to start. Return to official firmware first using the button below. Official V16 and V15, Abrams, and compatible versions of upstream JIANT can be updated directly.",
+    firstText: "Installing Abrams over unsupported firmware can leave the FM-1 unable to start. You can install directly from official V16 or V15, Abrams, or compatible older firmware. If the installer blocks the update, use the button below to return to official firmware first.",
     darkText: "If after installing the screen stays dark or blank and the computer does not see the FM-1: plug it straight into the computer with a USB data cable and check the device list for WL80UBOOT (4C4A:8057). If it is there, press the same Install button again: it can be written again. If nothing shows, write to us with COPY REPORT, the firmware it had before and the version you installed.",
     firstStock: "Return to official first",
     firstOk: "The installer checks what is running before it writes.",
     checking: "Checking the FM-1's firmware…",
     oldstock: "This FM-1 runs an older official firmware: nothing was written. Update it to official V15 first with the button below (no backup is needed from an official firmware), then press Install again. Found: ",
     officialConfirm: "This FM-1 runs official firmware: it is updated to official V15 (this page cannot back up an official firmware's songs). Continue?",
-    otherfw: "This FM-1 is not running official V16 or V15, Abrams, or compatible JIANT firmware. Nothing was written. Return to official firmware first. Found: ",
+    otherfw: "The installed firmware does not support a direct Abrams update. Nothing was written. Return to official V16 or V15 first. Found: ",
     editor: "Editor (after installing: edit sounds and sequences from the computer)",
     verLabel: "Version:", verOld: "You can go back to an earlier version too (newest on top). Projects saved by a newer version may not open right in an older one: back them up with the editor first.", latest: "latest", manual: "Manual:",
     direct: "Connect the USB cable directly to the computer. No probe or Transporter is needed.",
@@ -250,7 +249,7 @@ Object.assign(TEXT.en, {
   bktimeout: "The FM-1 stopped answering. ",
   saved: "Backup saved (your Downloads folder): ",
   stockZip: "That is the downloaded archive, not the firmware: unzip it first and select FM-1.fwsc inside. Selected: ",
-  stockCustom: "That is a custom firmware package (JIANT, Felucca, Skiff), not the official one: select M-VAVE's FM-1.fwsc of V16 or V15. Selected: ",
+  stockCustom: "That is a custom firmware package. Select M-VAVE's official V16 or V15 FM-1.fwsc. Selected: ",
   stockOtherVer: "That is another official version: this page needs V15 exactly. Selected: ",
   stockNotV15: "That file is not official V15's FM-1.fwsc (V15's is 699,956 bytes). Selected: ",
   stockModified: "The file has V15's size but not its contents (modified or damaged): download it again from M-VAVE. ",
@@ -320,7 +319,7 @@ Object.assign(TEXT.ja, {
   bktimeout: "FM-1 が応答しなくなりました。",
   saved: "バックアップを保存しました（ダウンロードフォルダ）: ",
   stockZip: "それはダウンロードした圧縮ファイルです。先に展開して中の FM-1.fwsc を選んでください。選択: ",
-  stockCustom: "それはカスタムファームウェア（JIANT、Felucca、Skiff）のファイルです。M-VAVE の V15 の FM-1.fwsc を選んでください。選択: ",
+  stockCustom: "それはカスタムファームウェアのファイルです。M-VAVE 公式の V15 の FM-1.fwsc を選んでください。選択: ",
   stockOtherVer: "それは別の公式バージョンです。このページには V15 が必要です。選択: ",
   stockNotV15: "そのファイルは公式V15の FM-1.fwsc ではありません（V15 は 699,956 バイト）。選択: ",
   stockModified: "V15 と同じサイズですが内容が違います（変更または破損）。M-VAVE からもう一度ダウンロードしてください。",
@@ -365,7 +364,7 @@ TEXT.es = {
   samples: "Abrams no admite samples de usuario. Al instalarlo se pierden los samples de usuario de Felucca (USR1–3). Guardá tus WAV originales.",
   install: "Instalar",
   firstTitle: "¿Venís de otro firmware custom? Primero volvé al oficial",
-  firstText: "Instalar Abrams directamente sobre otro firmware personalizado puede impedir que el FM-1 arranque. Primero volvé al firmware oficial con el botón de abajo. Se puede actualizar directamente desde el V16 o V15 oficial, Abrams o una versión compatible de JIANT.",
+  firstText: "Instalar Abrams sobre firmware incompatible puede impedir que el FM-1 arranque. Podés instalarlo directamente desde el V16 o V15 oficial, Abrams o firmware anterior compatible. Si el instalador bloquea la actualización, usá el botón de abajo para volver al firmware oficial.",
   darkText: "Si después de instalar la pantalla queda negra o en blanco y la computadora no ve el FM-1: conectalo directo a la computadora con un cable USB de datos y fijate si en la lista de dispositivos aparece WL80UBOOT (4C4A:8057). Si aparece, apretá el mismo botón de instalar otra vez: se puede volver a escribir. Si no aparece nada, escribinos con COPY REPORT, el firmware que tenía antes y la versión que instalaste.",
   firstStock: "Primero volver al oficial",
   firstOk: "El instalador verifica el firmware del FM-1 antes de escribir.",
@@ -424,7 +423,7 @@ TEXT.es = {
   bktimeout: "El FM-1 dejó de responder. ",
   saved: "Backup guardado (tu carpeta de Descargas): ",
   stockZip: "Ese es el archivo comprimido que bajaste, no el firmware: primero descomprimilo y elegí el FM-1.fwsc de adentro. Elegido: ",
-  stockCustom: "Ese es el paquete de un firmware custom (JIANT, Felucca, Skiff), no el oficial: elegí el FM-1.fwsc del V16 o del V15 de M-VAVE. Elegido: ",
+  stockCustom: "Ese paquete es de un firmware personalizado. Elegí el FM-1.fwsc oficial del V16 o V15 de M-VAVE. Elegido: ",
   stockOtherVer: "Esa es otra versión oficial: esta página necesita exactamente el V15. Elegido: ",
   stockNotV15: "Ese archivo no es el FM-1.fwsc del V16 o del V15 oficial (el del V15 pesa 699.956 bytes). Elegido: ",
   stockModified: "El archivo tiene el tamaño del V15 pero no su contenido (modificado o dañado): bajalo de nuevo de M-VAVE. ",
@@ -504,19 +503,19 @@ Object.assign(TEXT.es, {
   tip_stock: "En la página de descargas de M-VAVE, FM-1: bajá el firmware (V16).|Descomprimilo (clic derecho → Extraer todo).|Elegí el FM-1.fwsc de adentro (V16: 718.196 bytes; V15: 699.956).",
   stockOtherVer: "Esa es otra versión oficial: esta página toma exactamente el V16 o el V15. Elegido: ",
   oldstock: "Este FM-1 tiene un firmware oficial más viejo: no se escribió nada. Primero actualizalo al V16 (o V15) oficial con el botón de abajo (desde un firmware oficial no hace falta backup) y apretá Instalar otra vez. Encontrado: ",
-  otherfw: "El FM-1 no tiene el V16 o V15 oficial, Abrams ni una versión compatible de JIANT. No se escribió nada. Primero volvé al firmware oficial. Encontrado: ",
+  otherfw: "El firmware instalado no admite una actualización directa a Abrams. No se escribió nada. Primero volvé al V16 o V15 oficial. Encontrado: ",
   newstock: "Este FM-1 tiene un firmware oficial que este instalador todavía no conoce: no se escribió nada. Primero volvé al V16 o V15 oficial con el botón de abajo y después instalá otra vez. Encontrado: ",
   backupFailConfirm: "No se pudo completar el backup. Aceptar = seguir al firmware oficial SIN backup (se pierden los temas del FM-1). Cancelar = parar acá, no se escribe nada. Error: ",
 });
 Object.assign(TEXT.ja, {
   firstTitle: "他のカスタムファームウェアから入れる場合は、先に公式ファームウェアへ戻してください",
-  firstText: "他のカスタムファームウェアに Abrams を直接書き込むと、FM-1 が起動しなくなることがあります。下のボタンで先に公式ファームウェアに戻してください。公式 V16・V15、Abrams、および対応する旧 JIANT からは直接更新できます。",
+  firstText: "非対応のファームウェアに Abrams を上書きすると、FM-1 が起動しなくなることがあります。公式 V16・V15、Abrams、または対応する旧ファームウェアからは直接インストールできます。更新がブロックされた場合は、下のボタンで先に公式ファームウェアに戻してください。",
   back: "M-VAVE から公式 FM-1 V16（または V15）を取得し、未変更の FM-1.fwsc を選んでください。ファイルはこのブラウザ内で検証し、サーバーへ送りません。",
   stockWhere: "M-VAVE のダウンロードページで FM-1 のファームウェア（現在は V16）をダウンロードし、展開して FM-1.fwsc（V16: 718,196 バイト、V15: 699,956 バイト）を選んでください。公式ファームウェアは M-VAVE のもので再配布できないため、このページからはダウンロードできません。",
   tip_stock: "M-VAVE のダウンロードページの FM-1 から、ファームウェア（V16）をダウンロードします。|展開します（右クリック → すべて展開）。|中の FM-1.fwsc（V16: 718,196 バイト、V15: 699,956 バイト）を選びます。",
   stockOtherVer: "それは別の公式バージョンです。このページは V16 または V15 だけを受け付けます。選択: ",
-  stockCustom: "それはカスタムファームウェア（JIANT、Felucca、Skiff）のファイルです。M-VAVE の V16 または V15 の FM-1.fwsc を選んでください。選択: ",
-  otherfw: "FM-1 に公式 V16・V15、Abrams、対応する旧 JIANT のいずれも入っていません。何も書き込んでいません。先に公式ファームウェアに戻してください。検出: ",
+  stockCustom: "それはカスタムファームウェアのファイルです。M-VAVE 公式の V16 または V15 の FM-1.fwsc を選んでください。選択: ",
+  otherfw: "現在のファームウェアからは Abrams に直接更新できません。何も書き込んでいません。先に公式 V16 または V15 に戻してください。検出: ",
   backupFailConfirm: "バックアップを完了できませんでした。OK = バックアップなしで公式ファームウェアへ進む（FM-1 の曲は失われます）。キャンセル = ここで中止（何も書き込みません）。エラー: ",
 });
 for (const L of ["en", "es", "ja"])
