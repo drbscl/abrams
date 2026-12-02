@@ -902,7 +902,7 @@ static void trk_fade_out(track_t *t)
 }
 
 /* one control tick (CTL samples) of the amplitude envelope; returns Q15 */
-static int32_t env_tick(track_t *t, voice_t *v)
+static int32_t env_tick(track_t *t, voice_t *v, int gate_vca)
 {
     const int16_t *p = t->p;
     int32_t sus = (int32_t)p[P_SUS] << 17;              /* Q24 */
@@ -922,7 +922,7 @@ static int32_t env_tick(track_t *t, voice_t *v)
         break;
     case 3:
         v->env -= mulq16(v->env, ENV_EXP[clamp(p[P_REL] + v->henv, 0, 127)]);
-        if (v->env < (1 << 12)) {
+        if (gate_vca ? !v->s[5] : v->env < (1 << 12)) {
             v->env = 0;
             v->stage = 0;
             v->active = 0;
@@ -938,7 +938,7 @@ static int32_t env_tick(track_t *t, voice_t *v)
         static const uint8_t KFADE[6] = {239, 206, 171, 128, 69, 0};
         v->env = (int32_t)(((int64_t)v->env * KFADE[v->kfade < 6u ? v->kfade : 5u]) >> 8);
         v->kfade++;
-        if (v->kfade >= 6u || !v->env) {
+        if (v->kfade >= 6u || (!v->env && (!gate_vca || !v->s[5]))) {
             v->env = 0;
             v->stage = 0;
             v->active = 0;
@@ -1012,6 +1012,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     damt = e == &ENG_DRUM ? 0 : 127 - clamp(p[P_DRIFT], 0, 127);   /* (0.7.8) DRIFT, 127 stored = 0 % */
     if (damt)
         drift_clk[ti]++;
+    int gate_vca = e == &ENG_JUNO106 && p[P_J106_VCA] == 1;
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &t->v[i];
         vmod_t m;
@@ -1019,7 +1020,15 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (!v->active)
             continue;
         {
-            env = env_tick(t, v);
+            if (gate_vca) {
+                /* Independent VCA; the ADSR still sweeps the filter to zero sustain.
+                 * Ramp the gate across six control blocks to avoid clicks. */
+                int32_t full = v->vel * 258;
+                int32_t target = v->gate && v->stage != 4u ? full : 0;
+                int32_t step = (full + 5) / 6;
+                v->s[5] += clamp(target - v->s[5], -step, step);
+            }
+            env = env_tick(t, v, gate_vca);
             if (e->ownenv && v->active) {               /* the engine's envelopes (FM6): they end the voice */
                 if (e->done(t, v)) {
                     v->active = v->gate = 0;
@@ -1035,7 +1044,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             if (e->amp)                                 /* the engine's own amplitude curve */
                 env = e->amp(t, v, env);
             m.envq15 = e->ownenv ? 0 : env;
-            m.amp1 = e->ownenv ? env : mulq15(env, v->vel * 258);
+            m.amp1 = gate_vca ? v->s[5] : e->ownenv ? env : mulq15(env, v->vel * 258);
             if (p[P_LD_AMP])
                 m.amp1 = mulq15(m.amp1, 32767 - mulq15((lfo + 32768) >> 1, p[P_LD_AMP] * 258));
             if (fade)                                   /* linear to 0 over the fade */
@@ -1066,7 +1075,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             }
             v->pitch_cur += d > 0 ? (d < st ? d : st) : (-d < st ? d : -st);
         }
-        if (!env && !m.amp0 && v->stage == 2 && !e->sampled)
+        if (!(gate_vca ? m.amp1 : env) && !m.amp0 && v->stage == 2 && !e->sampled)
             continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
         pitch = v->pitch_cur + t->pfx_pit + tune + bend16 + ((lfo * p[P_LD_PIT] * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
         m.pitch16 = clamp(pitch, 0, 2047);

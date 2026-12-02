@@ -5,6 +5,9 @@ release history of upstream JIANT FM by Juan Jiant.
 
 ## Abrams — unreleased
 
+- J106 adds **GLASS LEAD**, a polyphonic saw/pulse deep-house lead with
+  stereo chorus and light delay and reverb, and **RUBBER BASS**, a mono garage
+  bass with manual pulse width, a snappy filter sweep, and a gated VCA.
 - The website, emulator shell, device names, and diagnostics use Abrams
   branding. Upstream JIANT materials and legacy discovery remain available.
 - The installer warns that a blank screen is normal during writing and that

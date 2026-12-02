@@ -1238,6 +1238,7 @@ async function capturePatch(rq, info, name) {
 const TRACK_OWN = new Set([0, 39, 40, ...Array.from({ length: 16 }, (_, i) => 17 + i), 45, 46, 47, 48]);
 const P_SHIFT = [81, 82];                          /* core.h P_SOFS, P_POFS (since P_COUNT 91, P_E0 83; the chord keys before JIANT) */
 const P_LANES = [83, 84, 85, 86, 87, 88, 89, 90];   /* core.h P_LN0..P_LN7: the DRUM lane levels (since P_COUNT 99, P_E0 91) */
+const P_J106_VCA = 72, P_J106_PWM = 80;
 const trackOwn = (i, pe0) => TRACK_OWN.has(i) || (pe0 >= 83 && P_SHIFT.includes(i));
 /* play a patch without writing flash, as UP_LOAD would load it: the sound only. SET the engine (G_ENGSEL:
    engine defaults and its first preset), then every instrument parameter that differs, except the track's
@@ -1813,7 +1814,9 @@ function makeMockDevice(opt = {}) {
         P("EURO SAW", [0,0,36,1,103,16,6,2], [1,69,106,57], 0, 4, 18, [2,0,21,29]),
         P("DUB CHORD", [2,36,16,2,49,52,13,1], [1,62,10,52], 0, 6, 42, [0,0,64,46]),
         P("RAVE HOOVER", [2,112,74,1,96,33,44,3], [4,70,117,56], 1, 4, 23, [18,0,13,24]),
-        P("CHORUS PAD", [1,95,0,3,101,14,18,2], [61,98,108,94], 0, 5, 11, [0,0,21,52])] },
+        P("CHORUS PAD", [1,95,0,3,101,14,18,2], [61,98,108,94], 0, 5, 11, [0,0,21,52]),
+        P("GLASS LEAD", [2,48,10,1,79,19,7,0], [5,77,108,60], 0, 6, 13, [0,67,11,19]),
+        {...P("RUBBER BASS", [1,38,38,0,34,38,0,0], [0,62,0,31], 1, 2, 34, [0,0,0,0]), junoManualGate: true}] },
     { name: "PR5", titles: ["OSC", "POLY MOD"], edit: [
         E("OSC A", ["SAW", "PULSE", "TRI", "SAW+PLS"], 0), E("OSC B", ["SAW", "PULSE", "TRI", "SAW+PLS"], 1),
         D("B TUNE", F.SEMI, -24, 24, 0), D("MIX", F.PCT, 0, 127, 56), D("CUT", F.CUTOFF, 0, 127, 63),
@@ -1900,7 +1903,10 @@ function makeMockDevice(opt = {}) {
     Object.defineProperty(st, k, { enumerable: false, get: () => st.tracks[st.sel][k], set: (v) => { st.tracks[st.sel][k] = v; } });
   }
   const watchMs = opt.watchMs || 3000;
-  const desc = (scope, id) => (scope === 0 && id < P_COUNT ? (id >= P_E0 ? ENG[st.engine].edit[id - P_E0] : TP[id])
+  const j106Vca = E("VCA", ["ENV", "GATE"], 0), j106Pwm = D("PWM MOD", F.PCT, 0, 127, 127);
+  const commonDesc = (id) => extended && ENG[st.engine].name === "J106"
+    ? id === P_J106_VCA ? j106Vca : id === P_J106_PWM ? j106Pwm : TP[id] : TP[id];
+  const desc = (scope, id) => (scope === 0 && id < P_COUNT ? (id >= P_E0 ? ENG[st.engine].edit[id - P_E0] : commonDesc(id))
     : scope === 1 && id < G_COUNT ? GP[id] : null);
   const EMPTY = { n: 0, notes: [0, 0, 0, 0], time: 2, flags: 0, vel: 0, hit: 0, acc: 0, chance: 100, ratchet: 1 };
   const isDrum = () => isDrumEngine(ENG[st.engine].name);
@@ -1933,6 +1939,10 @@ function makeMockDevice(opt = {}) {
     for (let i = P_SLCR + 4; i < P_E0; i++) if (!trackOwn(i, P_E0)) st.p[i] = TP[i].def;   /* a factory preset turns the
                                                      matrix off; the SLICER, the chord keys, the steps and the other track
                                                      settings stay (ui.c apply_preset_to) */
+    if (pr.junoManualGate) {
+      st.p[P_J106_VCA] = 1;
+      st.p[P_J106_PWM] = 0;
+    }
     if (st.engine === FM6_E) {                    /* eng_fm6.c fm6_track_loaded */
       const t = st.tracks[st.sel];
       t.own = null;
@@ -2991,6 +3001,7 @@ const LAYOUT = (pe0) => [
       [96 + 4 * k, 97 + 4 * k, 98 + 4 * k, 99 + 4 * k]])] : [])] },   /* (JIANT) the modulation sequence: LEN DIV SLEW, its 16 levels */
   ...(pe0 >= 61 ? [{ t: "MOD", mod: 49 }] : []),   /* the matrix: P_M1SRC 49 .. P_M4AMT 60, one row per slot */
   { t: "EDIT", engine: true, pages: [["EDIT 1", 0, [pe0, pe0 + 1, pe0 + 2, pe0 + 3]], ["EDIT 2", 0, [pe0 + 4, pe0 + 5, pe0 + 6, pe0 + 7]],
+    ...(pe0 === 115 && engName() === "J106" && dev?.pdesc[P_J106_VCA]?.label === "VCA" ? [["J106 MOD", 0, [P_J106_VCA, P_J106_PWM]]] : []),
     ...(pe0 >= 91 && isDrumEngine(engName()) ? [["LANES", 0, P_LANES.slice(0, 4)], ["LANES 2", 0, P_LANES.slice(4)]] : [])] },   /* lane levels 83..90 */
   ...(pe0 >= 81 && engName() === "DIGITAL" ? [{ t: "OP ENV", pages: [   /* P_FM1_ATK 61: ATK DEC SUS REL LVL per operator (a
                                                     FELUCCA_FM4=1 firmware only: DIGITAL retired, its engine is "-") */
@@ -3196,6 +3207,8 @@ async function rereadEngineDesc(d = dev) {
   const pe0 = d.info.pe0;
   const before = JSON.stringify(d.pdesc.slice(pe0));
   for (let i = 0; i < 8 && pe0 + i < d.info.pcount; i++) d.pdesc[pe0 + i] = await getDescOrNull(0, pe0 + i, d);
+  if (pe0 === 115 && d.built !== d.dump.engine)
+    for (const id of [P_J106_VCA, P_J106_PWM]) d.pdesc[id] = await getDescOrNull(0, id, d);
   if (d.built !== d.dump.engine || JSON.stringify(d.pdesc.slice(pe0)) !== before) buildGroups();
 }
 

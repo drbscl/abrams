@@ -576,6 +576,8 @@ static int page_visible(uint32_t i)
                !(FELUCCA_FM4 && trk_eng(TSEL) == ENGI_DIGITAL);
     if (PAGES[i].id[0] == P_ALLOC)                      /* (0.8.5) VOICE 2: not a kit's */
         return !trk_engp(TSEL)->oneshot && trk_eng(TSEL) != ENGI_TB303;
+    if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_J106_VCA)
+        return trk_eng(TSEL) == ENGI_JUNO106;
     if (PAGES[i].graph >= GR_FMOP && PAGES[i].graph <= GR_FMENV)   /* (0.6.10) OPERATOR, OP ENV, OPERATOR 2: FM6's */
         return trk_eng(TSEL) == ENGI_FM6;
     if (PAGES[i].fam == FAM_EDIT && PAGES[i].id[0] == P_WRDEP)   /* (0.7.8) ROTOR: WHEEL's */
@@ -1401,6 +1403,11 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     t->p[P_REL] = e->presets[pi].env[3];
     t->p[P_ED_FLT] = e->presets[pi].fenv;
     t->p[P_VOICE] = PR_MONO(&e->presets[pi]) ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
+    if (e == &ENG_JUNO106) {
+        uint8_t flags = e->presets[pi].juno_flags;
+        t->p[P_J106_VCA] = (flags & J106_GATE) != 0;
+        t->p[P_J106_PWM] = flags & J106_MANUAL_PWM ? 0 : 127;
+    }
     {   /* the sends */
         static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
         const preset_t *pr = &e->presets[pi];
@@ -1567,14 +1574,20 @@ static uint32_t preset_bank_at(uint32_t n, uint32_t *k, int midi)
     }
     n -= users;
     if (midi) {
-        if (n < NELEM(JUNO_PRESETS) - J106_GARAGE) {
+        /* Keep the existing J106 and PR5 program slots; newer additions follow both. */
+        if (n < J106_GLASS - J106_GARAGE) {
             *k = n + J106_GARAGE;
             return ENGI_JUNO106;
         }
-        n -= NELEM(JUNO_PRESETS) - J106_GARAGE;
+        n -= J106_GLASS - J106_GARAGE;
         if (n < NELEM(P5_PRESETS) - PR5_GARAGE) {
             *k = n + PR5_GARAGE;
             return ENGI_PROPHET5;
+        }
+        n -= NELEM(P5_PRESETS) - PR5_GARAGE;
+        if (n < NELEM(JUNO_PRESETS) - J106_GLASS) {
+            *k = n + J106_GLASS;
+            return ENGI_JUNO106;
         }
     }
     *k = UP_SLOTS;

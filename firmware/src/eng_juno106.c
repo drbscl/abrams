@@ -3,7 +3,7 @@
 static const char *const JUNO_DCO[] = {"SAW", "PULSE", "BOTH"};
 static const char *const JUNO_HPF[] = {"BASS", "FLAT", "LOW", "HIGH"};
 static const char *const JUNO_CHOR[] = {"OFF", "I", "II", "I+II"};
-enum { J106_GARAGE = 3, J106_SUB, J106_RAVE, J106_DETROIT, J106_EURO, J106_DUB, J106_HOOVER, J106_SHIMMER };
+enum { J106_GARAGE = 3, J106_SUB, J106_RAVE, J106_DETROIT, J106_EURO, J106_DUB, J106_HOOVER, J106_SHIMMER, J106_GLASS, J106_RUBBER };
 static const preset_t JUNO_PRESETS[] = {
     {"DCO STRINGS", {2, 47, 33, 1, 70, 23, 37, 1}, {48, 91, 110, 84}, 17, TAG(PAD), PAT(5)},
     {"PWM KEYS",    {1, 63,  8, 2, 89, 19, 29, 2}, {3, 83, 60, 59}, 22, TAG(KEYS), PAT(6)},
@@ -16,6 +16,9 @@ static const preset_t JUNO_PRESETS[] = {
     [J106_DUB]     = {"DUB CHORD",   {2,  36, 16, 2,  49, 52, 13, 1}, { 1, 62, 10, 52}, 42, TAG(KEYS),  FX(0, 0, 64, 46), PAT(6)},
     [J106_HOOVER]  = {"RAVE HOOVER", {2, 112, 74, 1,  96, 33, 44, 3}, { 4, 70,117, 56}, 23, 1|TAG(LEAD),FX(18,0, 13, 24), PAT(4)},
     [J106_SHIMMER] = {"CHORUS PAD",  {1,  95,  0, 3, 101, 14, 18, 2}, {61, 98,108, 94}, 11, TAG(PAD),   FX(0, 0, 21, 52), PAT(5)},
+    [J106_GLASS]   = {"GLASS LEAD",  {2,  48, 10, 1,  79, 19,  7, 0}, { 5, 77,108, 60}, 13, TAG(LEAD),  FX(0, 67,11, 19), PAT(6)},
+    [J106_RUBBER]  = {"RUBBER BASS", {1,  38, 38, 0,  34, 38,  0, 0}, { 0, 62,  0, 31}, 34, 1|TAG(BASS),FX(0, 0,  0,  0), PAT(2),
+                       .juno_flags = J106_GATE | J106_MANUAL_PWM},
 };
 
 static void juno_note_on(track_t *t, voice_t *v)
@@ -33,7 +36,10 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t wave = p[P_E0], base = p[P_E1], sub = p[P_E2] * 135;
     int32_t lfo = mulq15(t->lfo_val, t->lfo_fade), hpcoef = HPF[p[P_E3]];
     int32_t cut = (p[P_E4] << 8) + m->cutoff + (lfo * p[P_E6] >> 8) + (m->pitch16 - 960) * 3;
-    int32_t pulse = clamp(50 + base / 4 + ((lfo * base) >> 17), 19, 107);
+    int32_t pwm = (lfo * base) >> 17;
+    if (p[P_J106_PWM] != 127)
+        pwm = pwm * p[P_J106_PWM] / 127;
+    int32_t pulse = clamp(50 + base / 4 + pwm, 19, 107);
     uint32_t pw = (uint32_t)pulse << 25;
     tsvf_t f1, f2;
     tsvf_coef_k(&f1, cut, 6100);

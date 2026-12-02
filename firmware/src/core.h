@@ -106,6 +106,8 @@ enum {                          /* per-track parameters */
  * 0.6.92): retired in 0.9.18 (a project that set it plays each step's components on their steps) */
 #define P_DXIMG P_FM3_REL              /* (JIANT 0.6.48) a DRUM track's EDIT > IMAGE: one knob through the kit's pan maps
                                          * (eng_drum.c dx_img_pan; 0: every sound in the middle, as before) */
+#define P_J106_VCA P_FM3_DEC           /* J106 VCA: 0 = ENV, 1 = GATE (retired C.LEN slot) */
+#define P_J106_PWM P_FM4_LEVEL         /* J106 PWM depth: 127 = original modulation, 0 = manual */
 /* (JIANT 0.6.81) SCL > CHORD (seq.c chord_build), in DIGITAL's OP4 slots (0, every project and preset before it: OFF,
  * CLOSE, no strum) */
 #define P_CHRD P_FM4_ATK               /* OFF; in the scale: TRIAD 7TH ADD9 SUS2 SUS4; any key: MAJ MIN 7 MAJ7 MIN7 POWER */
@@ -330,9 +332,11 @@ typedef struct {
     uint8_t pat;                 /* suggested pattern (PATTERNS[pat - 1], 0 = none): only a hint. A sound load
                                   * never touches the steps; SEQ > PATTERNS loads a pattern (ui.c pat_load). The
                                   * arp is the track's too: a preset does not set it */
+    uint8_t juno_flags;
 } preset_t;
 #define FX(d, c, dl, r) .fx = {(d) + 1, (c) + 1, (dl) + 1, (r) + 1}
 #define PAT(n) .pat = (n)
+enum { J106_GATE = 1, J106_MANUAL_PWM = 2 };
 /* (JIANT 0.9.12, after Skiff by illuminus5) every factory preset's sound type, in the free bits of preset_t.mono (no
  * byte more; presets live in flash, nothing stored changes): PRESETS' LIST browses all engines' presets by it (ui.c
  * preset_in), the song generator keeps a bass's sounds off the other roles by it (gen.c gen_sound) */
