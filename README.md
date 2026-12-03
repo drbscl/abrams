@@ -9,8 +9,8 @@ Use **ALGORITHM** to choose a track, hold **EDIT** and turn **PRESETS** to jump 
 engines, then tap **EDIT** for the instrument panel. New units start in four-track mode;
 hold **HOME**, then go to **AUDIO → TRACKS → 6** to enable tracks 5 and 6.
 
-[Build Abrams](BUILDING.md) · [Run the browser emulator](BUILDING.md#browser-emulator) ·
-[Run the installer and editor locally](BUILDING.md#local-web-tools) · [Android USB probe](android/README.md) ·
+[Web flasher](https://drbscl.github.io/abrams/webapp/installer/) · [GitHub releases](https://github.com/drbscl/abrams/releases) ·
+[Build Abrams](BUILDING.md) · [Run the browser emulator](BUILDING.md#browser-emulator) · [Android USB probe](android/README.md) ·
 [Abrams changelog](CHANGELOG.md#abrams--unreleased) · [Contribute or report a bug](CONTRIBUTING.md)
 
 See [the baseline procedure](docs/CLASSIC_BASELINE.md) for the comparison build and on-device validation.

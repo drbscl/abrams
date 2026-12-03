@@ -110,7 +110,9 @@ does the same for the cost files.
 
 ## Install
 
-To install an Abrams build, use the local web installer recipe below or the command-line installer.
+To install a released Abrams build, use the [Abrams web flasher](https://drbscl.github.io/abrams/webapp/installer/).
+It serves the verified package attached to the latest stable [GitHub Release](https://github.com/drbscl/abrams/releases/latest).
+For a local build, use the local web installer recipe below or the command-line installer.
 The [upstream JIANT installer](https://juanjiant-bit.github.io/JIANT/webapp/installer/) serves JIANT releases,
 not Abrams. Local firmware files keep the inherited names `felucca.bin` and `felucca.fwsc`.
 Local builds print the UTC build timestamp, embed it in **Settings → SYSTEM → ABOUT**, and

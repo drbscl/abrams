@@ -4,7 +4,7 @@
 # installer (webapp/installer) and the editor (webapp/editor) need the package, built with JieLi's toolchain (downloaded).
 # Two installers: preview/webapp/installer follows web/PREVIEW when set (otherwise main); webapp/installer follows
 # the approved web/STABLE commit. web/EMULATOR independently freezes the browser-only SAMPLE source.
-name: Publish Abrams Pages
+name: Publish upstream full site
 on:
   push:
     branches: [main]
@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[private-preview]')
+    if: github.repository != 'drbscl/abrams' && (github.event_name != 'push' || !contains(github.event.head_commit.message, '[private-preview]'))
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
