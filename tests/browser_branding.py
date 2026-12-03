@@ -27,7 +27,8 @@ with sync_playwright() as p:
   if result['width']>width+1:
    print('OVERFLOW',page.evaluate('''() => [...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,10).map(e=>[e.tagName,e.id,e.className,e.getBoundingClientRect().right])'''))
   assert result['width']<=width+1,(name,result)
-  assert result['bg']=='rgb(5, 4, 9)',(name,result)
+  assert result['bg']=='rgb(14, 14, 14)',(name,result)
+  assert page.locator('.abrams-logo svg[aria-label="Abrams"]').is_visible()
   page.screenshot(path=str(shots/f'{name}-{width}.png'),full_page=True)
  page.goto('https://jiant.test/webapp/editor/index.html#projects')
  page.wait_for_function('!!window.__test')

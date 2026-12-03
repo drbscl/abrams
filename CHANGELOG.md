@@ -15,6 +15,8 @@ release history of upstream JIANT FM by Juan Jiant.
   reports completion.
 - The installer keeps upstream branding in the credits and leaves legacy
   firmware detection and recovery unchanged.
+- The web flasher, editor, and release homepage use the firmware's GREY
+  palette and the exact slanted boot logo.
 - The Android USB diagnostic is now **Abrams Probe**. New recordings go to
   `Downloads/Abrams`; old recordings and the application ID are unchanged.
   It recognizes both Abrams and JIANT devices, and the old APK URL remains

@@ -79,6 +79,27 @@ def earlier(prev, version, product):
     return out
 
 
+def boot_wordmark():
+    """Render the firmware's splash contours at web resolution."""
+    src = (HERE.parent / "firmware/src/ui_draw.c").read_text(encoding="utf-8")
+    geometry = re.search(r"SPL_HEIGHT = (\d+), SPL_ADV = (\d+), SPL_SHEAR = (\d+), SPL_CELL = (\d+) \+ SPL_SHEAR", src)
+    height, advance, shear, cell = map(int, geometry.groups())
+    splash = src.split("static void draw_splash(void)", 1)[1].split("enum { X", 1)[0]
+    letters = dict(re.findall(r"([abrms])\[\]\[2\] = \{(.*?)\n    \}", splash, re.S))
+    paths = {}
+    for letter, points in letters.items():
+        contours = re.sub(r"\s+", "", points).split("{-1,0}")
+        paths[letter] = " ".join(
+            "M" + "L".join(f"{x},{y}" for x, y in re.findall(r"\{(\d+),(\d+)\}", contour)) + "Z"
+            for contour in contours
+        )
+    glyphs = "".join(f'<path transform="translate({i * advance} 0)" d="{paths[c]}"/>'
+                     for i, c in enumerate("abrams"))
+    return (f'<svg role="img" aria-label="Abrams" viewBox="0 0 {5 * advance + cell + shear} {height}" '
+            f'xmlns="http://www.w3.org/2000/svg" fill="currentColor" fill-rule="evenodd">'
+            f'<g transform="matrix(1 0 {-shear / height} 1 {shear} 0)">{glyphs}</g></svg>')
+
+
 MANUAL_FILES = ("index.html", "manual.js", "data.js", "nav.js", "sw.js", "tour.js", "tour.es.js", "tour.en.js", "tour.pt.js", "tour.fr.js",
                 "tour.ja.js", "tour.zh.js")   # (the tutorial: tour.js and its words, one file a language)
 
@@ -163,7 +184,13 @@ def main(pkg, version, out, prev=None):
     for f in fw.glob("felucca-*.fwsc"):            # the current package and the earlier ones kept, nothing else
         f.unlink()
     brand = (HERE / "jiant-ui.css").read_text(encoding="utf-8")
-    (inst / "index.html").write_text(html.replace("/*JIANT_UI*/", brand), encoding="utf-8")
+    logo = boot_wordmark()
+
+    def style(page):
+        return page.replace("/*JIANT_UI*/", brand).replace(
+            '<span class="abrams-logo">ABRAMS</span>', f'<span class="abrams-logo">{logo}</span>')
+
+    (inst / "index.html").write_text(style(html), encoding="utf-8")
     allowed = {e["file"] for e in versions}
     if name in allowed:
         shutil.copy(pkg, fw / name)
@@ -184,7 +211,7 @@ def main(pkg, version, out, prev=None):
         encoding="utf-8")
     for doc in ("LICENSE", "LICENSING.md", "THIRD_PARTY.md"):
         shutil.copy(HERE.parent / doc, fw / doc)
-    editor = (HERE / "editor.html").read_text(encoding="utf-8").replace("/*JIANT_UI*/", brand)
+    editor = style((HERE / "editor.html").read_text(encoding="utf-8"))
     (ed / "index.html").write_text(editor, encoding="utf-8")
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt", "fm1backup.js"):
         if (HERE / f).exists():
@@ -194,9 +221,7 @@ def main(pkg, version, out, prev=None):
     shutil.copy(HERE / "btcheck.html", bt / "index.html")
     shutil.copy(HERE / "404.html", out / "404.html")
     (out / "index.html").write_text(
-        '<!doctype html><meta charset="utf-8"><title>Abrams installer</title>'
-        '<meta http-equiv="refresh" content="0; url=webapp/installer/">'
-        '<a href="webapp/installer/">Abrams installer</a>\n', encoding="utf-8")
+        style((HERE / "abrams-home.html").read_text(encoding="utf-8")), encoding="utf-8")
     print(f"site: {out}: webapp/installer ({len(html)} B), webapp/editor, firmware/{name} ({len(raw)} B, {product})"
           + (f", earlier: {' '.join(e['version'] for e, _ in old)}" if old else ""))
 

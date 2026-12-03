@@ -37,18 +37,20 @@
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Michroma&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Noto+Sans+JP:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600&amp;family=Noto+Sans+JP:wght@400;500&amp;display=swap">
 <style id="jiant-brand">/*JIANT_UI*/</style>
 </head>
 <body class="jiant-installer">
 <main>
-  <p id="beta-banner" hidden style="margin:0 0 20px;padding:14px;border:2px solid #ff8a00;color:#ff8a00;font:700 24px/1.2 monospace">BETA</p>
+  <p id="beta-banner" class="abrams-warning" hidden>BETA</p>
   <nav class="lang" id="lang" aria-label="Language"><button data-lang="es" lang="es">Español</button><button data-lang="en" lang="en">English</button><button data-lang="ja" lang="ja">日本語</button></nav>
-  <h1 class="jiant-wordmark">ABRAMS <span class="jiant-tool">INSTALLER</span></h1>
+  <header class="abrams-masthead">
+    <h1 class="jiant-wordmark"><a href="../../" aria-label="Abrams home"><span class="abrams-logo">ABRAMS</span></a> <span class="jiant-tool">INSTALLER</span></h1>
+  </header>
   <p data-t="intro"></p>
-  <p class="jiant-notice"><strong data-t="warn"></strong></p>
-  <p data-t="samples" style="color:#ec6e50"></p>
-  <p data-t="dual" style="border-left:3px solid #ec6e50;padding:4px 0 4px 12px"></p>
+  <p class="abrams-warning"><strong data-t="warn"></strong></p>
+  <p data-t="samples" class="abrams-advisory"></p>
+  <p data-t="dual" class="abrams-advisory"></p>
   <p class="small" data-t="direct"></p>
   <p class="small" data-t="beta"></p>
   <p class="small"><span data-t="brick"></span>
@@ -81,7 +83,7 @@
     <p class="small"><label><input id="stock-recovery" type="checkbox"> <span data-t="stockRecovery"></span></label></p>
   </details>
   <progress id="bar" max="100" value="0"></progress>
-  <p id="active-warning" hidden><strong data-t="warn"></strong></p>
+  <p id="active-warning" class="abrams-warning" hidden><strong data-t="warn"></strong></p>
   <p id="status" role="status" aria-live="polite"></p>
   <div id="tip" class="tip" hidden><p style="font-weight:600" data-t="tipTitle"></p><ol id="tiptext"></ol></div>
   <!-- (0.9.11) what the installer saw and did: the report people paste when they ask for help -->
