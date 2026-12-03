@@ -38,7 +38,7 @@ with sync_playwright() as p:
   page.click(f'button[data-tab="{tab}"]');page.wait_for_timeout(150)
   for width in [360,412,1280]: capture('editor-'+tab,width)
  page.click('button[data-tab="sound"]')
- assert page.locator('#smpfactory').is_visible()
+ assert page.locator('#preset').is_visible()
  page.keyboard.press('Tab')
  page.goto('https://jiant.test/webapp/installer/index.html')
  page.wait_for_function('document.querySelector("#ver").options.length > 0')
