@@ -1,4 +1,4 @@
-# Abrams
+# ![Abrams](docs/abrams/logo.svg)
 
 Abrams is a fork of [JIANT FM](https://github.com/juanjiant-bit/JIANT) by Juan Jiant,
 for the M-VAVE FM-1 and based on the Jiant Classic v0.1 specification.
@@ -12,6 +12,16 @@ hold **HOME**, then go to **AUDIO → TRACKS → 6** to enable tracks 5 and 6.
 [Web flasher](https://drbscl.github.io/abrams/webapp/installer/) · [GitHub releases](https://github.com/drbscl/abrams/releases) ·
 [Build Abrams](BUILDING.md) · [Run the browser emulator](BUILDING.md#browser-emulator) · [Android USB probe](android/README.md) ·
 [Abrams changelog](CHANGELOG.md#abrams--unreleased) · [Contribute or report a bug](CONTRIBUTING.md)
+
+## Abrams screenshots
+
+Captured in the FM-1 browser emulator.
+
+| Tracks | DR-909 sequencer |
+| --- | --- |
+| ![Tracks view with six instruments and live waveforms](docs/abrams/tracks.png) | ![DR-909 drum grid with the kick lane selected](docs/abrams/sequencer.png) |
+| **J106 editor** | **PR5 editor** |
+| ![J106 DCO and filter controls for DCO Strings](docs/abrams/j106.png) | ![PR5 oscillator and Poly-Mod controls for Dual Brass](docs/abrams/pr5.png) |
 
 See [the baseline procedure](docs/CLASSIC_BASELINE.md) for the comparison build and on-device validation.
 
