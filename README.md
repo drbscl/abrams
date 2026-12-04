@@ -13,11 +13,14 @@ hold **HOME**, then go to **AUDIO → TRACKS → 6** to enable tracks 5 and 6.
 [Build Abrams](BUILDING.md) · [Run the browser emulator](BUILDING.md#browser-emulator) · [Android USB probe](android/README.md) ·
 [Abrams changelog](CHANGELOG.md#abrams--unreleased) · [Contribute or report a bug](CONTRIBUTING.md)
 
-![Tracks view with six instruments and live waveforms](docs/abrams/tracks.png)
-![DR-909 drum grid with the kick lane selected](docs/abrams/sequencer.png)
-
-![J106 DCO and filter controls for DCO Strings](docs/abrams/j106.png)
-![PR5 oscillator and Poly-Mod controls for Dual Brass](docs/abrams/pr5.png)
+<table>
+  <tr>
+    <td><img width="180" src="docs/abrams/tracks.png" alt="Tracks view with six instruments and live waveforms"></td>
+    <td><img width="180" src="docs/abrams/sequencer.png" alt="DR-909 drum grid with the kick lane selected"></td>
+    <td><img width="180" src="docs/abrams/j106.png" alt="J106 DCO and filter controls for DCO Strings"></td>
+    <td><img width="180" src="docs/abrams/pr5.png" alt="PR5 oscillator and Poly-Mod controls for Dual Brass"></td>
+  </tr>
+</table>
 
 See [the baseline procedure](docs/CLASSIC_BASELINE.md) for the comparison build and on-device validation.
 
