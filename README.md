@@ -17,10 +17,10 @@ hold **HOME**, then go to **AUDIO → TRACKS → 6** to enable tracks 5 and 6.
 
 Captured in the FM-1 browser emulator.
 
-| Tracks | DR-909 sequencer |
+| Tracks · GREY | DR-909 sequencer · FM ORANGE |
 | --- | --- |
 | ![Tracks view with six instruments and live waveforms](docs/abrams/tracks.png) | ![DR-909 drum grid with the kick lane selected](docs/abrams/sequencer.png) |
-| **J106 editor** | **PR5 editor** |
+| **J106 editor · FM BLUE** | **PR5 editor · FM GREEN** |
 | ![J106 DCO and filter controls for DCO Strings](docs/abrams/j106.png) | ![PR5 oscillator and Poly-Mod controls for Dual Brass](docs/abrams/pr5.png) |
 
 See [the baseline procedure](docs/CLASSIC_BASELINE.md) for the comparison build and on-device validation.
