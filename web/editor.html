@@ -9,6 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Abrams Editor</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
 <style>
   /* Fukiai: Hügelton Instruments' icon font (MIT, FUKIAI-LICENSE.txt). Icons are text in .ic spans;
      they stay hidden until the face has loaded (html.fk), so a missing font never shows boxes. */
@@ -152,6 +153,7 @@
   <button class="lang" id="lang"></button>
   <h1 class="jiant-wordmark abrams-masthead"><a href="../../" aria-label="Abrams home"><span class="abrams-logo">ABRAMS</span></a> <span class="jiant-tool">EDITOR</span></h1>
   <p class="dim"><a href="../installer/" style="color:inherit" data-t="installer"></a></p>
+  <p class="abrams-warning"><strong data-t="hardwareUntested">The Abrams web editor has not yet been tested on FM-1 hardware. Back up your projects and presets before using it.</strong></p>
   <!-- always visible: connection, version, sync mode, the tabs and (Sound / Sequencer / Tracks) the track selector -->
   <header class="top">
     <div class="bar">
@@ -2750,6 +2752,7 @@ const TEXT = {
     loadedUser: "音色を読み込みました（シーケンスはそのまま。パターンは本体の SEQ > PHRASES から。SAVE 長押しで元に戻せます）: ", reloaded: "本体で音色が変わったので読み直しました", readingBank: "スロットを読み込み中",
     badEngine: "このファームウェアにないエンジンです: ", flashFail: "書き込みに失敗しました（rc {rc}）",
     installer: "Abrams インストーラー",
+    hardwareUntested: "Abrams ウェブエディターは FM-1 実機で未検証です。使用前にプロジェクトとプリセットをバックアップしてください。",
     tabSeq: "シーケンサー", tabTracks: "トラック", tabSettings: "設定",
     needDevice: "FM-1 を接続すると編集できます。",
     bankConnect: "FM-1 を接続すると本体のユーザープリセットも扱えます。", bankNone: "このファームウェアにはユーザープリセットがありません。",
@@ -2854,6 +2857,7 @@ const TEXT = {
     loadedUser: "Sound loaded (the sequence stays; its pattern is on the device under SEQ > PHRASES; hold SAVE to undo): ", reloaded: "The sound changed on the device: read again", readingBank: "Reading the slots",
     badEngine: "This firmware has no such engine: ", flashFail: "Write failed (rc {rc})",
     installer: "Abrams installer",
+    hardwareUntested: "The Abrams web editor has not yet been tested on FM-1 hardware. Back up your projects and presets before using it.",
     tabSeq: "Sequencer", tabTracks: "Tracks", tabSettings: "Settings",
     needDevice: "Connect the FM-1 to edit.",
     bankConnect: "Connect the FM-1 to see its user presets too.", bankNone: "This firmware has no user presets.",

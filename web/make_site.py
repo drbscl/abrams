@@ -79,8 +79,8 @@ def earlier(prev, version, product):
     return out
 
 
-def boot_wordmark():
-    """Render the firmware's splash contours at web resolution."""
+def boot_brand():
+    """Render the firmware's splash wordmark and its first glyph at web resolution."""
     src = (HERE.parent / "firmware/src/ui_draw.c").read_text(encoding="utf-8")
     geometry = re.search(r"SPL_HEIGHT = (\d+), SPL_ADV = (\d+), SPL_SHEAR = (\d+), SPL_CELL = (\d+) \+ SPL_SHEAR", src)
     height, advance, shear, cell = map(int, geometry.groups())
@@ -95,9 +95,18 @@ def boot_wordmark():
         )
     glyphs = "".join(f'<path transform="translate({i * advance} 0)" d="{paths[c]}"/>'
                      for i, c in enumerate("abrams"))
-    return (f'<svg role="img" aria-label="Abrams" viewBox="0 0 {5 * advance + cell + shear} {height}" '
-            f'xmlns="http://www.w3.org/2000/svg" fill="currentColor" fill-rule="evenodd">'
-            f'<g transform="matrix(1 0 {-shear / height} 1 {shear} 0)">{glyphs}</g></svg>')
+    width = cell + shear
+    slant = f'matrix(1 0 {-shear / height} 1 {shear} 0)'
+    ns = 'xmlns="http://www.w3.org/2000/svg"'
+    wordmark = (f'<svg role="img" aria-label="Abrams" viewBox="0 0 {5 * advance + width} {height}" '
+                f'{ns} fill="currentColor" fill-rule="evenodd"><g transform="{slant}">{glyphs}</g></svg>')
+    size = width + 8
+    favicon = (f'<svg {ns} viewBox="0 0 {size} {size}">'
+               f'<rect width="{size}" height="{size}" rx="7" fill="#0e0e0e"/>'
+               f'<g transform="translate(4 {(size - height) / 2})">'
+               f'<path d="{paths["a"]}" transform="{slant}" fill="#e8e8e8" fill-rule="evenodd"/>'
+               '</g></svg>\n')
+    return wordmark, favicon
 
 
 MANUAL_FILES = ("index.html", "manual.js", "data.js", "nav.js", "sw.js", "tour.js", "tour.es.js", "tour.en.js", "tour.pt.js", "tour.fr.js",
@@ -184,7 +193,8 @@ def main(pkg, version, out, prev=None):
     for f in fw.glob("felucca-*.fwsc"):            # the current package and the earlier ones kept, nothing else
         f.unlink()
     brand = (HERE / "jiant-ui.css").read_text(encoding="utf-8")
-    logo = boot_wordmark()
+    logo, favicon = boot_brand()
+    (out / "favicon.svg").write_text(favicon, encoding="utf-8")
 
     def style(page):
         return page.replace("/*JIANT_UI*/", brand).replace(
