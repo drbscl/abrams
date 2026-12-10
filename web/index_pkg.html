@@ -73,6 +73,7 @@
     <p class="small" style="margin:0 0 8px" data-t="n085Risk"></p>
     <p class="small" style="margin:0 0 8px" data-t="n085Keep"></p>
   </div>
+  <p class="abrams-warning"><strong data-t="newFlash"></strong></p>
   <p><button id="go" disabled data-t="install"></button></p>
   <details id="stock" style="margin-top:24px">
     <summary data-t="stockTitle"></summary>
@@ -485,12 +486,15 @@ for (const L of Object.values(TEXT)) {
 /* Dual-core troubleshooting, shown above Install. */
 Object.assign(TEXT.en, {
   dual: "Abrams uses both FM-1 cores. If your FM-1 freezes, restarts or clicks more than before, hold REC while switching it on to run on one core. Check MENU > ABOUT for the core status.",
+  newFlash: "Newer FM-1 flash (JEDEC 0xB36014) is expected to work with builds that include the flash fix, but Abrams has yet to test it on hardware. The hosted stable release v0.1.0 lacks the fix. On these units, use only a build whose release notes confirm the fix and flash at your own risk.",
 });
 Object.assign(TEXT.es, {
   dual: "Abrams usa los dos núcleos del FM-1. Si se cuelga, se reinicia o hace más clicks que antes, mantené REC al prenderlo para usar un solo núcleo. Consultá el estado en MENU > ABOUT.",
+  newFlash: "Se espera que la memoria flash de los FM-1 más nuevos (JEDEC 0xB36014) funcione con las versiones que incluyen la corrección, pero Abrams aún no la ha probado en un equipo físico. La versión estable v0.1.0 disponible en este sitio no incluye la corrección. En estos equipos, usá solo una versión cuyas notas confirmen la corrección e instalala bajo tu propia responsabilidad.",
 });
 Object.assign(TEXT.ja, {
   dual: "Abrams は FM-1 の 2 つのコアを使います。フリーズ・再起動・クリックノイズが以前より多い場合は、REC を押しながら電源を入れると 1 コアで動きます。コアの状態は MENU > ABOUT で確認できます。",
+  newFlash: "新しい FM-1 のフラッシュメモリ（JEDEC 0xB36014）は、修正を含むビルドで動作する見込みですが、Abrams では実機で未検証です。このサイトで配布中の安定版 v0.1.0 には修正が含まれていません。該当する機種では、リリースノートに修正の記載があるビルドのみを使用し、書き込みは自己責任で行ってください。",
 });
 /* (V10.6z9) Return to official takes V16 (what M-VAVE offers now) or V15: the file's steps and the messages say so */
 Object.assign(TEXT.en, {

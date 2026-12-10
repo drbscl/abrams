@@ -30,6 +30,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 static void panel_setup(void) {}
 
 static uint8_t nor[0x100000], flash_ok = 1;
+static uint32_t jedec_id;
 static int erase_error, fail_after = -1;
 static uint32_t erases, as_erases;               /* (as_erases: the autosave's two sectors, 0xE5000 / 0xE6000) */
 static int st_read(uint32_t off, void *dst, uint32_t n) { memcpy(dst, nor + off, n); return 0; }
@@ -52,7 +53,7 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 }
 static uint32_t irq_save(void) { return 0; }
 static void irq_restore(uint32_t f) { (void)f; }
-static uint32_t fl_jedec_ram(void) { return 0; }
+static uint32_t fl_jedec_ram(void) { return jedec_id; }
 static void fl_plain_window_init(void) {}
 #define FL_FAR(fn) (fn)
 #include "../firmware/src/storage.c"
@@ -99,6 +100,40 @@ static void reset(void)
     fail_after = -1;
     up_gen = erases = 0;
     irq_start_race = irq_races = 0;
+}
+
+static int flash_boot_case(uint32_t id, int persistent, const char *label)
+{
+    static const step_t note = {{67, 0, 0, 0}, 1, ST_NOTE, 0, 95, 0, 0};
+    int ok;
+
+    reset();
+    jedec_id = id;
+    flash_ok = 0;
+    persist_boot();
+    settings_init();
+    trk[0].step[0] = note;
+    ok = !project_save_as(0, "FLASH TEST");
+    ok &= !strcmp(ui.msg, persistent ? "SAVED" : "SAVED (NO FLASH)");
+    ok &= persistent ? erases > 0 : erases == 0;
+
+    /* The slot is loadable in the same session even without flash. */
+    memset(&trk[0].step[0], 0, sizeof note);
+    project_load(0);
+    ok &= !memcmp(&trk[0].step[0], &note, sizeof note);
+
+    /* Discard the RAM slot and live step, keeping simulated NOR across boot. */
+    memset(proj_slot, 0, sizeof proj_slot);
+    memset(&trk[0].step[0], 0, sizeof note);
+    flash_ok = 0;
+    persist_boot();
+    ok &= !!project_used(0) == persistent;
+    project_load(0);
+    if (persistent)
+        ok &= !strcmp(proj_name, "FLASH TEST") && !memcmp(&trk[0].step[0], &note, sizeof note);
+    else
+        ok &= !strcmp(ui.msg, "EMPTY SLOT") && !erases;
+    return check(label, ok);
 }
 
 /* ---- 1.0.3: the retired FM6 bank's patches move into the user presets on the first boot (up_fm6.c) ---- */
@@ -550,6 +585,10 @@ int main(void)
     project_v5_t v5;
     up_bank_t bank;
     up_rec_t r;
+    bad += flash_boot_case(0x856014u, 1, "JEDEC 0x856014: saved project survives reboot");
+    bad += flash_boot_case(0xB36014u, 1, "JEDEC 0xB36014: saved project survives reboot");
+    bad += flash_boot_case(0xEF4014u, 0, "JEDEC 0xEF4014: unsupported, project is RAM-only");
+    bad += flash_boot_case(0xFFFFFFu, 0, "JEDEC 0xFFFFFF: missing flash, project is RAM-only");
     reset();
     settings_init();
     {
