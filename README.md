@@ -16,11 +16,14 @@ for the M-VAVE FM-1.
   </tr>
 </table>
 
-Abrams has a focus on emulating popular synthesizers and drum machines:
-- BL-303
-- DR-808
-- DR-909
-- J106
-- PR5
+Abrams implements five synths and drum machines. Their behavioral references are:
+
+- **BL-303** — [X0X bass303](https://github.com/charlesvestal/fm1-x0x/blob/512c0daaf25f82c5b70e9eceee195864e7da378c/firmware/src/dsp/bass303.c) and [Open303 via schwung-303](https://github.com/charlesvestal/schwung-303/tree/1c8e20381c1f23cbe20c618f248ac173b72d913e)
+- **DR-808** — [X0X drum808](https://github.com/charlesvestal/fm1-x0x/blob/512c0daaf25f82c5b70e9eceee195864e7da378c/firmware/src/dsp/drum808.c) and [8W8](https://github.com/athousanddetails/schwung-8W8/tree/1dbef27e13a6c63cb1fc078dd9b4d86172237c51)
+- **DR-909** — [X0X drum909](https://github.com/charlesvestal/fm1-x0x/blob/512c0daaf25f82c5b70e9eceee195864e7da378c/firmware/src/dsp/drum909.c) and [9W9](https://github.com/athousanddetails/schwung-9W9/tree/a9e030d9bad46e3e53aafce92c7104b8e7bba47f)
+- **J106** — [FM-106](https://github.com/patttf/fm-106/tree/48ca1b6ccc5d01540e9a36e9dce5f89073701cf6) and [Ultramaster KR-106](https://github.com/kayrockscreenprinting/ultramaster_kr106/tree/bc15caee5843ab238a25d0969e68d57db2b1615f)
+- **PR5** — [Melodee’s Prophet-5 engine](https://github.com/keremimo/melodee/blob/165d177a425944f3d30b0b669255a6ed0050c3a5/firmware/src/eng_prophet_test.c)
+
+These are behavioral references, not bundled code or assets. See [THIRD_PARTY.md](THIRD_PARTY.md) for provenance.
 
 It also introduces a new waveform based overview "home" screen, and themed pages for each synth's "edit" screen.
