@@ -27,3 +27,7 @@ Abrams implements five synths and drum machines. Their behavioral references are
 These are behavioral references, not bundled code or assets. See [THIRD_PARTY.md](THIRD_PARTY.md) for provenance.
 
 It also introduces a new waveform based overview "home" screen, and themed pages for each synth's "edit" screen.
+
+---
+
+Rest in peace, [Colonel](https://www.youtube.com/watch?v=tSNWeXGZMcU)
