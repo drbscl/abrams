@@ -10,6 +10,10 @@ Report Abrams bugs and ideas here, not to either upstream project.
 | A feature idea or request | [Abrams Issues](https://github.com/drbscl/abrams/issues/new/choose) with "idea" in the title |
 | How to use or build Abrams | [README](README.md) and [build guide](BUILDING.md), then an issue if it is still unclear |
 
+I'll try my best to respond / implement, but unfortunately I have limited free time to pick things up. 
+
+Of course, you're free to make a fork!
+
 ## Reporting a bug
 
 Include the Abrams version or commit and where you saw the problem: the browser emulator,
