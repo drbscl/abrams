@@ -114,8 +114,7 @@ MANUAL_FILES = ("index.html", "manual.js", "data.js", "nav.js", "sw.js", "tour.j
 
 
 def manual(out):
-    """(JIANT 0.9.12) the interactive manual at OUT/manual/ (the front page links it; the workflow puts it next to the
-    emulator): its five files and the screens they name, nothing else from web/manual"""
+    """Publish the upstream JIANT interactive manual and its referenced screenshots at OUT/manual/."""
     src, dst = HERE / "manual", Path(out) / "manual"
     names = set()
     for f in ("nav.js", "data.js", "tour.js"):

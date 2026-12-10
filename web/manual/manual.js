@@ -532,7 +532,7 @@ function init() {
     if (t.id === "emugo") {
       const f = document.createElement("iframe");
       f.src = $("#emubox a").href; f.title = "Upstream JIANT FM emulator"; f.allow = "autoplay"; f.loading = "lazy";
-      $("#emubox").replaceChildren(f);
+      t.replaceWith(f);
     }
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("#zoom").hidden = true; $("#pagebox").hidden = true; } });

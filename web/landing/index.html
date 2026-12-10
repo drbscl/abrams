@@ -211,7 +211,7 @@ footer .tm{flex-basis:100%;letter-spacing:0}
         <a class="btn" href="webapp/editor/" data-i18n="cta_editor">Open the editor</a>
         <a class="btn" href="webapp/installer/" data-i18n="cta_install">Open the installer</a>
       </div>
-      <p class="build"><a href="https://github.com/drbscl/abrams/blob/main/BUILDING.md" data-i18n="build">Build the current Abrams firmware and emulator →</a></p>
+      <p class="build"><span data-i18n="build_note">Hosted builds may differ from the current Abrams source.</span> <a href="https://github.com/drbscl/abrams/blob/main/BUILDING.md" data-i18n="build">Build Abrams from source →</a></p>
     </div>
     <figure class="device brk" style="margin:0">
       <div class="devwrap"><canvas id="fm1" role="img" aria-label="Drawing of the M-VAVE FM-1 with a rotating preview of historical JIANT FM screens"></canvas><img id="lcd" src="screens/home.webp" width="240" height="240" alt="" decoding="async"></div>
@@ -505,7 +505,8 @@ const BEAT=60/118,BAR=4*BEAT;
     kicker: 'Firmware alternativo para el M-VAVE FM-1', down: 'Explorá Abrams',
     lede: 'Abrams es un fork de JIANT Classic para el M-VAVE FM-1. Tocá cajas de ritmos, un bajo acid y sintes polifónicos junto a FM6, con instrumentos independientes en hasta seis pistas.',
     cta_emu: 'Abrir el emulador', cta_editor: 'Abrir el editor', cta_install: 'Abrir el instalador',
-    build: 'Compilá el firmware y el emulador actuales de Abrams →', dev_cap: 'M-VAVE FM-1 · Archivo de pantallas de JIANT FM',
+    build_note: 'Las versiones publicadas pueden diferir del código actual de Abrams.', build: 'Compilá Abrams desde el código fuente →',
+    dev_cap: 'M-VAVE FM-1 · Archivo de pantallas de JIANT FM',
     i_eb: 'Funciones', i_h2: 'Cajas de ritmos, bajos y sintes',
     i_in: 'Cada pista puede usar un instrumento distinto. La configuración inicial habilita cuatro pistas; elegí 6 en Tracks, dentro de los ajustes de audio, para usar las otras dos.',
     a_o: 'Instrumentos', a_p: 'Sonidos clásicos de caja de ritmos con una grilla de pasos para cada carril. Ajustá afinación, caída, tono y nivel por carril; se guardan con los proyectos y los presets de usuario.',
@@ -535,7 +536,8 @@ const BEAT=60/118,BAR=4*BEAT;
     kicker: 'Firmware alternativo para o M-VAVE FM-1', down: 'Explore o Abrams',
     lede: 'Abrams é um fork do JIANT Classic para o M-VAVE FM-1. Toque baterias eletrônicas, linhas de baixo acid e sintetizadores polifônicos junto com o FM6, com instrumentos independentes em até seis faixas.',
     cta_emu: 'Abrir o emulador', cta_editor: 'Abrir o editor', cta_install: 'Abrir o instalador',
-    build: 'Compile o firmware e o emulador atuais do Abrams →', dev_cap: 'M-VAVE FM-1 · Arquivo de telas do JIANT FM',
+    build_note: 'As versões publicadas podem ser diferentes do código atual do Abrams.', build: 'Compile o Abrams a partir do código-fonte →',
+    dev_cap: 'M-VAVE FM-1 · Arquivo de telas do JIANT FM',
     i_eb: 'Recursos', i_h2: 'Baterias eletrônicas, baixos e sintetizadores',
     i_in: 'Cada faixa pode usar um instrumento diferente. Quatro faixas começam ativas; selecione 6 em Tracks, nas configurações de áudio, para tocar as outras duas.',
     a_o: 'Instrumentos', a_p: 'Sons clássicos de bateria eletrônica com uma grade de passos por voz. Ajuste afinação, decay, tom e nível de cada voz; esses ajustes ficam nos projetos e nos presets do usuário.',
@@ -565,7 +567,8 @@ const BEAT=60/118,BAR=4*BEAT;
     kicker: 'Firmware alternatif pour le M-VAVE FM-1', down: 'Découvrir Abrams',
     lede: 'Abrams est un fork de JIANT Classic pour le M-VAVE FM-1. Jouez avec des boîtes à rythmes, une basse acid et des synthés polyphoniques aux côtés de FM6, avec des instruments indépendants sur six pistes au maximum.',
     cta_emu: 'Ouvrir l’émulateur', cta_editor: 'Ouvrir l’éditeur', cta_install: 'Ouvrir l’installeur',
-    build: 'Compiler le firmware et l’émulateur actuels d’Abrams →', dev_cap: 'M-VAVE FM-1 · Archives des écrans de JIANT FM',
+    build_note: 'Les versions hébergées peuvent différer du code source actuel d’Abrams.', build: 'Compiler Abrams depuis le code source →',
+    dev_cap: 'M-VAVE FM-1 · Archives des écrans de JIANT FM',
     i_eb: 'Fonctionnalités', i_h2: 'Boîtes à rythmes, basses et synthés',
     i_in: 'Chaque piste peut utiliser un instrument différent. Quatre pistes sont actives par défaut ; choisissez 6 dans Tracks, dans les réglages audio, pour jouer les deux autres.',
     a_o: 'Instruments', a_p: 'Des sons classiques de boîtes à rythmes avec une grille de pas par voix. Réglez l’accordage, la décroissance, le timbre et le niveau de chaque voix ; ces réglages sont conservés dans les projets et les presets utilisateur.',
@@ -595,7 +598,8 @@ const BEAT=60/118,BAR=4*BEAT;
     kicker: 'M-VAVE FM-1 的替代固件', down: '探索 Abrams',
     lede: 'Abrams 是面向 M-VAVE FM-1 的 JIANT Classic 分支。鼓机、Acid 贝斯、复音合成器和 FM6 可在最多六条音轨上独立使用。',
     cta_emu: '打开模拟器', cta_editor: '打开编辑器', cta_install: '打开安装器',
-    build: '构建当前的 Abrams 固件和模拟器 →', dev_cap: 'M-VAVE FM-1 · 上游 JIANT FM 画面存档',
+    build_note: '线上版本可能与当前的 Abrams 源代码不同。', build: '从源代码构建 Abrams →',
+    dev_cap: 'M-VAVE FM-1 · 上游 JIANT FM 画面存档',
     i_eb: '功能', i_h2: '鼓机、贝斯和合成器',
     i_in: '每条音轨可以使用不同的乐器。默认启用四条音轨；在音频设置中将 Tracks 设为 6，即可使用另外两条。',
     a_o: '乐器', a_p: '经典鼓机音色，每个鼓声都有自己的步进网格。每个鼓声的音高、衰减、音色和电平可单独调整，并随工程或用户预设保存。',
@@ -625,7 +629,8 @@ const BEAT=60/118,BAR=4*BEAT;
     kicker: 'M-VAVE FM-1 向けの代替ファームウェア', down: 'Abrams を見る',
     lede: 'Abrams は M-VAVE FM-1 用の JIANT Classic フォークです。ドラムマシン、アシッドベース、ポリシンセ、FM6 を最大 6 トラックで個別に使えます。',
     cta_emu: 'エミュレーターを開く', cta_editor: 'エディターを開く', cta_install: 'インストーラーを開く',
-    build: '現在の Abrams ファームウェアとエミュレーターをビルド →', dev_cap: 'M-VAVE FM-1 · 上流 JIANT FM の画面アーカイブ',
+    build_note: '公開ビルドは現在の Abrams ソースと異なる場合があります。', build: 'ソースから Abrams をビルド →',
+    dev_cap: 'M-VAVE FM-1 · 上流 JIANT FM の画面アーカイブ',
     i_eb: '機能', i_h2: 'ドラムマシン、ベースライン、シンセ',
     i_in: 'トラックごとに異なる音源を選べます。初期状態では 4 トラックが有効です。オーディオ設定の Tracks を 6 にすると、残りの 2 トラックを再生できます。',
     a_o: 'インストゥルメント', a_p: 'クラシックなドラムマシンの音色と、レーンごとのステップグリッド。各レーンのチューン、ディケイ、トーン、レベルはプロジェクトやユーザープリセットに保存されます。',
