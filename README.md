@@ -3,8 +3,8 @@
 Abrams is a emulation-focused fork of [JIANT FM](https://github.com/juanjiant-bit/JIANT) by Juan Jiant,
 for the M-VAVE FM-1.
 
-[Web flasher](https://drbscl.github.io/abrams/webapp/installer/) · [GitHub releases](https://github.com/drbscl/abrams/releases) ·
-[Build Abrams](BUILDING.md) · [Run the browser emulator](BUILDING.md#browser-emulator) · [Android USB probe](android/README.md) · 
+[Web flasher](https://drbscl.github.io/abrams/webapp/installer/) · [Browser emulator](https://drbscl.github.io/abrams/emu/) ·
+[GitHub releases](https://github.com/drbscl/abrams/releases) · [Build Abrams](BUILDING.md) · [Android USB probe](android/README.md) ·
 [Contribute or report a bug](CONTRIBUTING.md)
 
 <table>
@@ -25,6 +25,15 @@ Abrams implements five synths and drum machines:
 - **PR5** — Based on [Melodee’s Prophet-5 engine](https://github.com/keremimo/melodee/blob/165d177a425944f3d30b0b669255a6ed0050c3a5/firmware/src/eng_prophet_test.c)
 
 It also introduces a new waveform based overview "home" screen, and themed pages for each synth's "edit" screen.
+
+## Installing
+
+1. Back up your projects, presets, and settings with tools that support your current firmware.
+2. Connect the M-VAVE FM-1 directly to your computer with a USB data cable.
+3. Open the [Abrams web flasher](https://drbscl.github.io/abrams/webapp/installer/) in Chrome or Edge, select the latest release, and click **Install**. If the flasher blocks a direct update, follow its instructions to return to official firmware first.
+4. Keep the FM-1 powered on and connected until it restarts and the flasher says **Done**. A blank screen during flashing is normal.
+
+Flashing is at your own risk. See the [installation guide](BUILDING.md#install) for local builds, the command-line installer, and recovery.
 
 ---
 
