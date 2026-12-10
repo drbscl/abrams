@@ -1,16 +1,16 @@
-name: Publish Abrams flasher
+name: Publish Abrams flasher and emulator
 on:
   release:
     types: [published]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: ${{ (github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && 'pages' || format('abrams-pages-check-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
@@ -19,7 +19,28 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 6.0.11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify the browser emulator from the checked-out source
+        run: |
+          python3 -m pip install Pillow==12.3.0 numpy==2.3.5 fonttools==4.61.1
+          python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()"
+          EMU_PREVIEW=0 sh web/emu/build.sh
+          node web/emu/emu_test.mjs build/emu/felucca.wasm
+          # build.sh stages the worklet, stems, backup module, and licensed font.
+          mkdir -p build/pages/emu
+          cp -R build/emu/. build/pages/emu/
+          git rev-parse HEAD > build/pages/emu/SOURCE_COMMIT
       - name: Package the installer with the latest stable release asset
         env:
           GH_TOKEN: ${{ github.token }}
@@ -36,14 +57,20 @@ jobs:
           python3 web/make_site.py "build/release/$file" "$version" build/pages
           (cd build/pages/firmware && sha256sum "felucca-$version.fwsc" > SHA256SUMS)
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
         with:
           path: build/pages
   deploy:
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: build
     runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4

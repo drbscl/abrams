@@ -4,7 +4,7 @@
 # Portions Copyright (C) 2026 Juan Ignacio Antonucci (Juan Jiant)
 """Make the site (GitHub Pages):
 
-  index.html                  redirect to the installer (the old URL keeps working)
+  index.html                  Abrams home with links to the tools
   firmware/felucca-VER.fwsc   the package (+ LICENSE, LICENSING.md, THIRD_PARTY.md, LICENSES/: the package holds
                               JieLi SDK files under Apache-2.0, see LICENSING.md)
   webapp/installer/index.html index_pkg.html, self-contained (fm1pkg.js, fm1ota.js, fm1backup.js, fm1diag.js and the
@@ -230,8 +230,13 @@ def main(pkg, version, out, prev=None):
     bt.mkdir(parents=True, exist_ok=True)
     shutil.copy(HERE / "btcheck.html", bt / "index.html")
     shutil.copy(HERE / "404.html", out / "404.html")
-    (out / "index.html").write_text(
-        style((HERE / "abrams-home.html").read_text(encoding="utf-8")), encoding="utf-8")
+    home = (HERE / "abrams-home.html").read_text(encoding="utf-8")
+    emulator_link = ""
+    if (out / "emu" / "index.html").is_file():
+        emulator_link = ('<a href="emu/"><span>04 / TRY</span><strong>Browser emulator</strong>'
+                         '<small>Play Abrams in your browser.</small></a>')
+    home = home.replace("<!-- EMULATOR_LINK -->", emulator_link)
+    (out / "index.html").write_text(style(home), encoding="utf-8")
     print(f"site: {out}: webapp/installer ({len(html)} B), webapp/editor, firmware/{name} ({len(raw)} B, {product})"
           + (f", earlier: {' '.join(e['version'] for e, _ in old)}" if old else ""))
 
