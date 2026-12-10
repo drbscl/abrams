@@ -50,12 +50,22 @@ Run the commands from the repository root. A local build produces these files in
 The build prints its UTC timestamp and shows it on the device under **SYSTEM → ABOUT**.
 Set `SOURCE_DATE_EPOCH` to a Unix timestamp to pin the build time.
 
-`./build.sh --release 1.0` sets the package identity to `FM-1_910` and the firmware
-version to `v1.0`. It writes `build/felucca-1.0.fwsc` and collects the package,
-its timestamp, the app binary, `SHA256SUMS` and the licence files in `build/release-1.0/`.
-These are local artifact names. The hosted flasher takes `Abrams-<tag>-FM1.fwsc`,
-its `.timestamp` sidecar and a matching `SHA256SUMS` entry from the latest stable
-Abrams GitHub Release. See [THIRD_PARTY.md](THIRD_PARTY.md) before distributing a build.
+Set `FELUCCA_VERSION` in `firmware/src/felucca.c` to the intended GitHub release tag.
+The firmware splash and browser emulator both use that value. Build the release
+with the same tag as an explicit check:
+
+```sh
+./build.sh --release v0.1.2
+(cd build/release-v0.1.2 && shasum -a 256 -c SHA256SUMS)
+```
+
+The release build uses package identity `FM-1_900` and updater identity `ota-FM-1_900`.
+It writes `Abrams-v0.1.2-FM1.fwsc` and `Abrams-v0.1.2-FM1.fwsc.timestamp` to
+`build/` and to `build/release-v0.1.2/`. The release directory also includes
+`Abrams-v0.1.2-FM1-app.bin`, `SHA256SUMS` and the licence files.
+The hosted flasher takes the package, timestamp sidecar and matching package
+checksum from the latest stable Abrams GitHub Release.
+See [THIRD_PARTY.md](THIRD_PARTY.md) before distributing a build.
 
 Common build options (environment, `0` or `1`; defaults in the firmware sources):
 

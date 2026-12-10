@@ -44,9 +44,12 @@ function installerCheck() {
   ok(!isJiantInfo(info("FELUCCA 1.5.1", 4, [0x56, 1, 32])), "installer: Felucca 1.x (four tracks) is not");
   ok(!isJiantInfo(info("FELUCCA v1.3.2", 6, [0x56, 1, 32])), "installer: Skiff (six tracks, v1.x) is not");
   ok(!isJiantInfo(info("BAUDGIRL 2.0", 4, [])), "installer: another firmware is not");
-  ok(isJiantInfo(infoOf("Abrams v0.9.18", 6, { jiant: true })) &&
-     D.archiveInfo(infoOf("Abrams v0.9.18", 6, { jiant: true })).supported &&
-     !isJiantInfo(infoOf("Abrams v0.9.18", 6)), "installer: Abrams needs a compatible identity tag and retains backup support");
+  for (const version of ["v0.9.18", "v0.1.2"]) {
+    const name = `Abrams ${version}`;
+    const tagged = infoOf(name, 6, { jiant: true });
+    ok(isJiantInfo(tagged) && D.archiveInfo(tagged).supported && !isJiantInfo(infoOf(name, 6)),
+       `installer: ${name} needs a compatible identity tag and retains backup support`);
+  }
   /* (0.8.5) the release notice: before 0.8.5 is written, on the preview installer only, in every language it has */
   const ns = html.slice(html.indexOf("function releaseNotice"), html.indexOf("const noticeOf"));
   const releaseNotice = vm.runInNewContext(`(${ns.trim()})`);
